@@ -10,11 +10,12 @@ preview/test send, and a mail-status endpoint. No accounts, no database server.
 
 | Screen | What it is for |
 |---|---|
-| **My Day** | The day number and objective, what is happening right now, today's prep set and tonight's Apna College lecture with tick + outcome, the morning run, tonight's protein dinner, the timetable with every block filled, today's numbers (run and walk km, steps, total distance, active and total calories), tomorrow's plan in one line, and the close. Before Day 1 it shows the "Start Day 1" card with a preview of the first day. |
+| **My Day** | The day number and objective, what is happening right now, today's prep set and tonight's Apna College lecture with tick + outcome, the morning run, tonight's protein dinner, the timetable with every block filled, today's numbers (run and walk km, steps, total distance, active and total calories), tomorrow's plan in one line, and the close. **Edit day** changes one day's block times, skips a block, and moves any task to another block or to tomorrow, without touching the usual timetable. Before Day 1 it shows the "Start Day 1" card with a preview of the first day. |
 | **Surprise Prep** | Study for surprises: the Amazon SDE-1 tracker, worked before any interview call arrives. Today's planned set (P0–P3 tiers, a reason per item, LeetCode links, cold re-solves), the window, evidence counters, the 28-day curriculum, asked-problem bank, LP stories, resume and GenAI prep, the day-of checklist, and the status of the call (OA done 19 Oct 2026; invite / scheduled / done). |
 | **Roadmap** | The general programme after prep: Course 1 Apna College, Course 2 Five Minute Engineering, then practice (PPA, LB, DSA, LSP), with the Foundation Gate and the priority engine. Apna College already moves during prep, one module a night. |
 | **Projects** | The small number of defensible projects and their milestones. |
 | **Fitness** | Today's run (or a planned rest), today's numbers and the last seven days of them with totals and the walk streak, the session week, the protein dinner rotation, habits, sleep and weight. The honest note on fat loss lives here. |
+| **Focus** | Full screen, from the centre button of the bottom bar: today's tasks one at a time in timetable order, a ring timer that keeps the phone awake and survives a reload, outcome buttons for problems, Mark done for everything else, and a deep-work record of every session. |
 | **Progress** | Day scores, execution streak, DSA patterns, phase bars, weekly review. |
 | **Settings** | Day 1 date, timetable (freelance block, lecture block, revise-and-plan), walk target, mail times, the prep window and interview date, theme (light default, dark, system), sync passphrase, data tools, mail preview / test send / status. |
 

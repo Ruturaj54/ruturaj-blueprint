@@ -19,6 +19,20 @@ lecture 21:00–22:15, 5 km walk and a call home to 23:15, revise and plan tomor
 one tap with every log intact. An afternoon restart turns the rest of that day into
 study blocks (`program.kickoff`).
 
+**The day is editable, the usual day is not touched.** `state.dayEdits[date]`
+(`src/engine/day-edit.ts`) holds one day's changes: a block's new start (the block
+before it ends there; every day is a chain of touching blocks), skipped blocks (time
+kept, nothing placed), and moved tasks (into another block, placed whole before the
+planner fills the rest, or `'tomorrow'`: off that day's plan and score, carried first
+the next day). Always ask for a date's timetable through `scheduleFor` / `slotsFor`
+(`src/engine/day-plan.ts`) so the app, Focus and both mails see the same edited day.
+The planner's budgets ignore edits: an edit changes when, not how much.
+
+**Focus mode** (`#/focus`, `src/engine/focus.ts`): today's tasks one at a time in
+timetable order, a timer stored as timestamps in `state.focus` (survives a locked
+phone or a reload), and a finish that logs the task like its own screen would plus a
+deep-work session. The centre button of the mobile bottom bar opens it.
+
 **Naming.** In the UI and the mails it is "Surprise Prep" / "study for surprises", never
 "Amazon". The only exceptions are factual source labels on real data (official Amazon
 guidance, LeetCode's Amazon company tag, candidate reports), which must stay accurate.

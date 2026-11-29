@@ -1,55 +1,34 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import {
-  Activity,
-  BookOpen,
-  Briefcase,
-  ChevronDown,
-  Coffee,
-  Footprints,
-  ListChecks,
-  Moon,
-  Sunrise,
-  Utensils,
-  type LucideIcon,
-} from 'lucide-react';
+import { ChevronDown, PencilLine } from 'lucide-react';
 import { Chip, ProgressBar } from '@/components/ui/primitives';
 import { cn } from '@/lib/cn';
 import { spring, rowItem } from '@/lib/motion';
 import { formatHM, type Slot } from '@/engine/schedule';
-import type { EntryKind } from '@/data/routine';
+import { KIND_ICON as KIND } from '@/components/plan/kindIcons';
 import { SlotItemList } from './SlotItemList';
-
-/** One lucide icon and one rail tone per entry kind, so the day scans by colour. */
-const KIND: Record<EntryKind, { icon: LucideIcon; text: string; rail: string }> = {
-  wake: { icon: Sunrise, text: 'text-warn', rail: 'bg-warn/60' },
-  move: { icon: Activity, text: 'text-success', rail: 'bg-success' },
-  meal: { icon: Utensils, text: 'text-muted', rail: 'bg-line2' },
-  work: { icon: Briefcase, text: 'text-info', rail: 'bg-info' },
-  study: { icon: BookOpen, text: 'text-accent', rail: 'bg-accent' },
-  walk: { icon: Footprints, text: 'text-success', rail: 'bg-success/60' },
-  free: { icon: Coffee, text: 'text-muted', rail: 'bg-line2' },
-  routine: { icon: ListChecks, text: 'text-muted', rail: 'bg-line2' },
-  sleep: { icon: Moon, text: 'text-faint', rail: 'bg-line' },
-};
 
 export type RowTime = 'past' | 'now' | 'future';
 
 /**
  * One entry of the day. Study blocks show their items, done state and a fill
- * bar; every row keeps its note one tap away. The entry happening now is open
- * and highlighted, and entries already behind him dim.
+ * bar; the header opens the block's note. The entry happening now is open
+ * and highlighted, entries already behind him dim, a block he edited for the
+ * day carries a pencil, and a skipped one is struck through. With a `date`
+ * (the live day) each task can be moved.
  */
 export function TimelineRow({
   slot,
   time,
   completed,
   last,
+  date,
 }: {
   slot: Slot;
   time: RowTime;
   completed: ReadonlySet<string>;
   last: boolean;
+  date?: string;
 }) {
   const reduce = useReducedMotion();
   const now = time === 'now';
@@ -59,10 +38,11 @@ export function TimelineRow({
     if (now) setOpen(true);
   }, [now]);
   const study = slot.kind === 'study';
-  const holdsWork = slot.capacity > 0;
+  const holdsWork = slot.capacity > 0 || slot.items.length > 0;
+  const over = slot.capacity > 0 && slot.used > slot.capacity;
   const kind = KIND[slot.kind];
   const Icon = kind.icon;
-  const pct = holdsWork ? (slot.used / slot.capacity) * 100 : 0;
+  const pct = slot.capacity > 0 ? (slot.used / slot.capacity) * 100 : 0;
 
   return (
     // The outer layer enters with the stagger; the inner one keeps a past row dimmed.
@@ -85,37 +65,47 @@ export function TimelineRow({
         </div>
 
         <div className="min-w-0 flex-1 pb-2.5">
-          <motion.button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            whileTap={reduce ? undefined : { scale: 0.985 }}
-            transition={spring}
-            aria-expanded={open}
+          <div
             className={cn(
-              'min-h-[44px] w-full rounded-[12px] border px-3 py-2.5 text-left transition-colors',
-              now ? 'border-accent/40 bg-accent-soft' : study ? 'border-line bg-surface' : 'border-transparent hover:bg-raised',
+              'rounded-[12px] border transition-colors',
+              now ? 'border-accent/40 bg-accent-soft' : slot.skipped ? 'border-dashed border-line2' : study ? 'border-line bg-surface' : 'border-transparent',
             )}
           >
-            <div className="flex items-center gap-2">
+            <motion.button
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              whileTap={reduce ? undefined : { scale: 0.985 }}
+              transition={spring}
+              aria-expanded={open}
+              className="flex min-h-[44px] w-full items-center gap-2 rounded-[12px] px-3 py-2.5 text-left hover:bg-raised/60"
+            >
               <Icon size={15} className={cn('shrink-0', kind.text)} />
-              <p className={cn('min-w-0 flex-1 text-[14px] leading-snug text-fg', (study || now) && 'font-medium')}>{slot.label}</p>
+              <p className={cn('min-w-0 flex-1 text-[14px] leading-snug', slot.skipped ? 'text-faint line-through' : 'text-fg', (study || now) && 'font-medium')}>
+                {slot.label}
+              </p>
               {now && <Chip tone="accent">Now</Chip>}
-              {holdsWork && (
-                <span className="tnum shrink-0 font-mono text-[11px] text-faint">
-                  {formatHM(slot.used)}/{formatHM(slot.capacity)}
+              {slot.skipped && <Chip>Skipped today</Chip>}
+              {slot.edited && !slot.skipped && (
+                <span className="inline-flex shrink-0 text-accent" title="Changed for this day">
+                  <PencilLine size={13} />
                 </span>
               )}
-              <motion.span
-                animate={{ rotate: open ? 180 : 0 }}
-                transition={reduce ? { duration: 0 } : spring}
-                className="shrink-0 text-faint"
-              >
+              {holdsWork && (
+                <span className={cn('tnum shrink-0 font-mono text-[11px]', over ? 'text-warn' : 'text-faint')}>
+                  {slot.capacity > 0 ? `${formatHM(slot.used)}/${formatHM(slot.capacity)}` : formatHM(slot.used)}
+                </span>
+              )}
+              <motion.span animate={{ rotate: open ? 180 : 0 }} transition={reduce ? { duration: 0 } : spring} className="shrink-0 text-faint">
                 <ChevronDown size={14} />
               </motion.span>
-            </div>
+            </motion.button>
 
-            {holdsWork && <ProgressBar value={pct} tone="accent" className="mt-2" />}
-            {holdsWork && <SlotItemList slotId={slot.id} items={slot.items} completed={completed} />}
+            {holdsWork && (
+              <div className="px-3 pb-2.5">
+                {slot.capacity > 0 && <ProgressBar value={pct} tone={over ? 'warn' : 'accent'} />}
+                <SlotItemList slotId={slot.id} items={slot.items} completed={completed} date={date} />
+              </div>
+            )}
 
             <AnimatePresence initial={false}>
               {open && (
@@ -124,13 +114,13 @@ export function TimelineRow({
                   animate={{ height: 'auto', opacity: 1 }}
                   exit={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }}
                   transition={reduce ? { duration: 0 } : spring}
-                  className="overflow-hidden text-[12px] leading-relaxed text-muted"
+                  className="overflow-hidden px-3 text-[12px] leading-relaxed text-muted"
                 >
-                  <span className="block pt-2">{slot.note}</span>
+                  <span className="block pb-2.5">{slot.note}</span>
                 </motion.p>
               )}
             </AnimatePresence>
-          </motion.button>
+          </div>
         </div>
       </div>
     </motion.div>

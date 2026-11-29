@@ -7,6 +7,7 @@ import { isBehindSchedule } from './scoring';
 import { FOUNDATION_SUBJECTS, streamOf, type Stream } from '@/data/foundation';
 import { currentDay, addDays } from './dates';
 import { streamQueue, streamCapacity, budgetsFor, takeByBudget, type QueueSlot } from './streams';
+import { TOMORROW } from './day-edit';
 import type { FoundationMilestone, FoundationSubject } from './types';
 
 export { dayScore, dayExtras, plannedHits, executionStreak, isBehindSchedule } from './scoring';
@@ -88,15 +89,16 @@ function isDone(state: AppState, id: string): boolean {
 
 /**
  * Items planned on an earlier day and still open, mapped to the most recent
- * date they were planned for. This is what makes missed work reappear first.
+ * date they were planned for, plus tasks he sent to "tomorrow" in the day
+ * editor (they left that day's plan, so they would otherwise be missed). This
+ * is what makes missed and moved work reappear first.
  */
 export function carriedOver(state: AppState, date: string): Map<string, string> {
   const out = new Map<string, string>();
   for (let i = 1; i <= CARRY_LOOKBACK_DAYS; i += 1) {
     const d = addDays(date, -i);
-    const log = state.days[d];
-    if (!log) continue;
-    for (const id of log.planned) {
+    const moved = Object.entries(state.dayEdits[d]?.moves ?? {}).filter(([, t]) => t === TOMORROW).map(([id]) => id);
+    for (const id of [...moved, ...(state.days[d]?.planned ?? [])]) {
       if (!out.has(id) && !isDone(state, id)) out.set(id, d);
     }
   }

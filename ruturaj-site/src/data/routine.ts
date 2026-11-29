@@ -37,6 +37,8 @@ export interface RoutineEntry {
   when?: Condition;
   /** The label once surprise prep is complete and the general roadmap runs the day. */
   general?: string;
+  /** The label while the AI sprint gives this block to the AI track too. */
+  sprint?: string;
 }
 
 const PREP_NOTE = 'Timer on, phone in another room. Restate, brute force, improve, code, dry run, complexity. Log every outcome honestly.';
@@ -53,7 +55,7 @@ const WEEKDAY: RoutineEntry[] = [
   { id: 'block1', start: 'studyBlock1Start', end: 'dinnerStart', label: 'Surprise prep', general: 'AI track — revise, then the next module', kind: 'study', study: 'deep', when: 'nofreelance', note: PREP_NOTE },
   { id: 'freelance', start: 'studyBlock1End', end: 'dinnerStart', label: 'Startup & freelance', kind: 'work', when: 'freelance', note: 'Your startup or client work, timeboxed. Pick one thing a user or client can see, ship it, stop when the block ends.' },
   { id: 'dinner', start: 'dinnerStart', end: 'studyBlock2Start', label: 'Protein dinner', kind: 'meal', note: 'Tonight’s plate is on My Day. Protein first, vegetables next, roti or rice last. The kitchen closes after this.' },
-  { id: 'block2', start: 'studyBlock2Start', end: 'studyBlock2End', label: 'Lecture block', general: 'Java DSA — Alpha lecture and its questions', kind: 'study', study: 'lecture', note: 'One module, notes open, code along. Pause the video and type it yourself; watching is not learning.' },
+  { id: 'block2', start: 'studyBlock2Start', end: 'studyBlock2End', label: 'Lecture block', general: 'Java DSA — Alpha lecture and its questions', sprint: 'AI sprint — the next Apna module', kind: 'study', study: 'lecture', note: 'One module, notes open, code along. Pause the video and type it yourself; watching is not learning.' },
   { id: 'walk', start: 'studyBlock2End', end: 'walkEnd', label: 'Evening walk · call home', kind: 'walk', note: WALK_NOTE },
   { id: 'block3', start: 'walkEnd', end: 'studyBlock3End', label: 'Revise today · plan tomorrow', kind: 'study', study: 'review', when: 'block3', note: 'Ten minutes revising what you solved, five on the mistakes notebook, then log today’s numbers and write tomorrow’s plan in one line.' },
   { id: 'sleep', start: 'studyBlock3End', end: 'wakeTime', label: 'Sleep · lights out by 00:00', kind: 'sleep', when: 'block3', note: 'Screens off. Eight hours is what makes 17:30 sharp tomorrow.' },

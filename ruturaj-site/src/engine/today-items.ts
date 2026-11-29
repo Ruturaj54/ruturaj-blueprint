@@ -3,9 +3,10 @@ import type { SlotItem } from './schedule';
 import { buildAmazonDay, type AmazonDayPlan } from './amazon-plan';
 import { buildPlan, type DailyPlan } from './planner';
 import { programInfo } from './program';
-import { todayISO, clampDay, dayForDate } from './dates';
+import { todayISO, clampDay, dayForDate, addDays } from './dates';
 import { formatHM, type DayMode } from './schedule';
 import { lecturePlan, lectureSlotItems, type LectureModule } from './lecture';
+import { TOMORROW } from './day-edit';
 
 /**
  * What today's study blocks hold, whichever phase he is in. During surprise
@@ -27,6 +28,59 @@ export interface TodayWork {
   minutes: number;
   /** Item ids the day is scored against (same ids as the day snapshot). */
   plannedIds: string[];
+  /** Tasks he sent to tomorrow from this day: off its plan and its score, still listed so he can bring them back. */
+  deferred: DeferredItem[];
+}
+
+export interface DeferredItem {
+  id: string;
+  title: string;
+  minutes: number;
+  context: string;
+}
+
+const idOf = (m: DailyPlan['missions'][number]): string => (m.kind === 'foundation' ? m.milestone.id : m.scored.task.id);
+
+/**
+ * The day editor's "tomorrow" moves: those tasks leave the day's items, its
+ * plan and its score, and are listed as deferred. A task moved here from
+ * yesterday reads as carried over.
+ */
+function applyMoves(state: AppState, date: string, work: TodayWork): TodayWork {
+  const moves = state.dayEdits[date]?.moves ?? {};
+  const fromYesterday = state.dayEdits[addDays(date, -1)]?.moves ?? {};
+  const off = (id: string) => moves[id] === TOMORROW;
+  if (!work.items.some((i) => off(i.id) || fromYesterday[i.id] === TOMORROW)) return work;
+  const items = work.items.filter((i) => !off(i.id)).map((i) => (fromYesterday[i.id] === TOMORROW ? { ...i, carried: true } : i));
+  const amazonPlanned = work.amazon?.planned.filter((p) => !off(p.id));
+  return {
+    ...work,
+    items,
+    ...(work.amazon && amazonPlanned
+      ? {
+          amazon: {
+            ...work.amazon,
+            planned: amazonPlanned,
+            plannedIds: work.amazon.plannedIds.filter((id) => !off(id)),
+            totalMinutes: amazonPlanned.reduce((n, p) => n + p.minutes, 0),
+          },
+        }
+      : {}),
+    ...(work.general
+      ? {
+          general: {
+            ...work.general,
+            missions: work.general.missions.filter((m) => !off(idOf(m))),
+            recall: work.general.recall && off(work.general.recall.id) ? null : work.general.recall,
+            plannedIds: work.general.plannedIds.filter((id) => !off(id)),
+          },
+        }
+      : {}),
+    lecture: work.lecture.filter((l) => !off(l.milestone.id)),
+    plannedIds: work.plannedIds.filter((id) => !off(id)),
+    minutes: items.reduce((n, i) => n + i.minutes, 0),
+    deferred: work.items.filter((i) => off(i.id)).map(({ id, title, minutes, context }) => ({ id, title, minutes, context })),
+  };
 }
 
 export function amazonSlotItems(plan: AmazonDayPlan): SlotItem[] {
@@ -79,7 +133,7 @@ export function todayWork(state: AppState, date: string = todayISO()): TodayWork
     const amazon = buildAmazonDay(state, date);
     const lecture = amazon.mode === 'interview-day' ? [] : lecturePlan(state, date);
     const lectureItems = lectureSlotItems(lecture);
-    return {
+    return applyMoves(state, date, {
       phase: info.started ? 'amazon' : 'not-started',
       items: [...amazonSlotItems(amazon), ...lectureItems],
       amazon,
@@ -87,7 +141,8 @@ export function todayWork(state: AppState, date: string = todayISO()): TodayWork
       focus: amazon.focus,
       minutes: amazon.totalMinutes + lectureItems.reduce((n, i) => n + i.minutes, 0),
       plannedIds: [...amazon.plannedIds, ...lectureItems.map((i) => i.id)],
-    };
+      deferred: [],
+    });
   }
   const general = buildPlan(state, clampDay(dayForDate(date)));
   const items = generalSlotItems(general);
@@ -98,7 +153,16 @@ export function todayWork(state: AppState, date: string = todayISO()): TodayWork
       ? `${lead.subject.name} · ${lead.milestone.title}`
       : lead.scored.task.title
     : 'Roadmap';
-  return { phase: 'general', items, general, lecture: [], focus: `${focus} · ${formatHM(minutes)}`, minutes, plannedIds: general.plannedIds };
+  return applyMoves(state, date, {
+    phase: 'general',
+    items,
+    general,
+    lecture: [],
+    focus: `${focus} · ${formatHM(minutes)}`,
+    minutes,
+    plannedIds: general.plannedIds,
+    deferred: [],
+  });
 }
 
 /** Title for a planned id, for day logs and mails. */

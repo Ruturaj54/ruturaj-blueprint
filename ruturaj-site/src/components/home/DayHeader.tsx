@@ -1,4 +1,4 @@
-import { ArrowRight, Quote, Flame, Target, Code2 } from 'lucide-react';
+import { ArrowRight, Quote, Flame, Target, Code2, Timer } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Card } from '@/components/ui/primitives';
 import { ProgressRing } from '@/components/ui/ProgressRing';
@@ -136,16 +136,34 @@ export function DayHeader({
         )}
 
         {info.started && (
-          <motion.button
-            type="button"
-            whileTap={reduce ? undefined : { scale: 0.97 }}
-            transition={spring}
-            onClick={() => (amazon ? navigate('prep') : revealTimetable())}
-            className="mt-5 inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-[14px] bg-white px-5 text-[15px] font-semibold text-[#1E2969] shadow-card sm:w-auto"
-          >
-            {amazon ? 'Start today’s prep' : 'Open today’s timetable'}
-            <ArrowRight size={17} />
-          </motion.button>
+          <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <motion.button
+              type="button"
+              whileTap={reduce ? undefined : { scale: 0.97 }}
+              transition={spring}
+              onClick={() => navigate('focus')}
+              className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-white px-5 text-[15px] font-semibold text-[#1E2969] shadow-card sm:w-auto"
+            >
+              <Timer size={18} />
+              Start focus
+              <motion.span
+                className="inline-flex"
+                animate={reduce ? undefined : { x: [0, 4, 0] }}
+                transition={{ duration: 1.1, repeat: Infinity, repeatDelay: 2.6, ease: 'easeInOut' }}
+              >
+                <ArrowRight size={17} />
+              </motion.span>
+            </motion.button>
+            <motion.button
+              type="button"
+              whileTap={reduce ? undefined : { scale: 0.97 }}
+              transition={spring}
+              onClick={() => (amazon ? navigate('prep') : revealTimetable())}
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[14px] px-4 text-[14px] font-medium text-white/85 ring-1 ring-white/25 hover:bg-white/10"
+            >
+              {amazon ? 'Open Surprise Prep' : 'See today’s timetable'}
+            </motion.button>
+          </div>
         )}
       </div>
 

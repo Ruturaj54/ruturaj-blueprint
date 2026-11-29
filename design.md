@@ -27,7 +27,10 @@ default; Settings, Appearance offers Light, Dark or System, and the header has a
 
 Priority colors: P0 danger · P1 warn · P2 info · P3 faint.
 Radius: cards 16px, controls 12px, chips 999px. Shadows: `shadow-card` only.
-No gradients as fills. No dark surfaces inside the light theme. Accent is for emphasis, not decoration.
+No gradients as fills, with two deliberate exceptions that share one surface (`.hero-gradient`,
+deep navy to the accent blue): the My Day hero and the full-screen Focus mode, plus the Focus
+button that opens it. No other dark surfaces inside the light theme. Accent is for emphasis,
+not decoration.
 The Surprise Prep tab is the one place orange appears: its header band, active nav
 state, checkbox tone and primary button. Everything else is blue.
 
@@ -42,8 +45,11 @@ My Day is the day number. Nothing competes with it.
 
 ## Layout
 
-Mobile: bottom bar with My Day · Prep · Roadmap · Fitness · More (Projects, Progress,
-Settings); the sidebar spells it Surprise Prep. 16px gutters, 44px minimum touch targets, no horizontal scroll, long lists
+Mobile: bottom bar with two destinations, a raised round Focus button in the centre (it shows
+the time left while a session runs), two more destinations and More; which destinations sit
+there follows the phase (`navFor`). The desktop sidebar opens with a full-width Start focus
+button. Editors are bottom sheets on a phone and centred panels on a wide screen
+(`components/ui/Sheet.tsx`): spring up, close on backdrop, close button or Escape. 16px gutters, 44px minimum touch targets, no horizontal scroll, long lists
 collapse behind disclosures or segmented tabs. Desktop (`lg:`): left sidebar, 1080px
 max content. 24px between sections, 16px inside cards.
 
@@ -61,6 +67,11 @@ Framer Motion only. Default spring `{ stiffness: 400, damping: 30 }`; `popSpring
 - Right now: a breathing live dot and a bar for how much of the current block is left; the title cross-fades between blocks.
 - A live streak gets a small flickering flame (`StreakFlame`); the walk target gets one pop and a ring.
 - First sync: skeleton cards that breathe, not a bare spinner.
+- Focus: a watch face of sixty ticks lit as the session runs, an arc with a knob riding its end
+  (a rotation, so it stays on the compositor), a halo breathing behind it while running, the
+  task card sliding out left and the next one in from the right, a check that draws itself
+  when the day's list is done.
+- Sheets spring up from the bottom edge; their rows stagger in.
 - One tasteful bloom on a completed day; never confetti.
 
 Everything collapses to opacity-only (or stillness) under `prefers-reduced-motion`.

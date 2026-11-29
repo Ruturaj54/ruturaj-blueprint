@@ -73,6 +73,7 @@ function defaultState() {
     runs: [],
     exerciseOverrides: {},
     activity: {},
+    dayEdits: {},
     work: [],
     applications: [],
     health: { supplements: [], labs: [], sleep: {}, adherence: {}, focus: [], weight: {} },
@@ -84,16 +85,57 @@ function isStaleEpoch(state) {
   return state.dataEpoch < DATA_EPOCH;
 }
 
-// src/lib/parse.ts
+// src/lib/parse-edits.ts
 var isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-var arr = (v) => Array.isArray(v) ? v : [];
-var objs = (v) => arr(v).filter(isObj);
-var rec = (v) => isObj(v) ? v : {};
-var str = (v) => typeof v === "string" ? v : void 0;
-var num = (v) => typeof v === "number" && Number.isFinite(v) ? v : void 0;
 var ISO = /^\d{4}-\d{2}-\d{2}$/;
 var HHMM = /^\d{2}:\d{2}$/;
-var iso = (v) => typeof v === "string" && ISO.test(v) ? v : void 0;
+var ID = /^[A-Za-z0-9:_-]{1,80}$/;
+function strMap(raw, valueOk) {
+  if (!isObj(raw)) return void 0;
+  const out = Object.fromEntries(
+    Object.entries(raw).filter((e) => ID.test(e[0]) && typeof e[1] === "string" && valueOk(e[1]))
+  );
+  return Object.keys(out).length ? out : void 0;
+}
+function parseDayEdits(raw) {
+  const out = {};
+  if (!isObj(raw)) return out;
+  for (const [date, v] of Object.entries(raw)) {
+    if (!ISO.test(date) || !isObj(v)) continue;
+    const starts = strMap(v.starts, (t) => HHMM.test(t));
+    const moves = strMap(v.moves, (t) => ID.test(t));
+    const skipped = Array.isArray(v.skipped) ? v.skipped.filter((x) => typeof x === "string" && ID.test(x)) : [];
+    const edit = { ...starts ? { starts } : {}, ...moves ? { moves } : {}, ...skipped.length ? { skipped } : {} };
+    if (Object.keys(edit).length) out[date] = edit;
+  }
+  return out;
+}
+function parseFocus(raw) {
+  if (!isObj(raw) || typeof raw.date !== "string" || !ISO.test(raw.date)) return void 0;
+  const total = typeof raw.totalSeconds === "number" && Number.isFinite(raw.totalSeconds) ? Math.round(raw.totalSeconds) : 0;
+  const banked = typeof raw.bankedSeconds === "number" && Number.isFinite(raw.bankedSeconds) ? Math.max(0, Math.round(raw.bankedSeconds)) : 0;
+  if (total <= 0 || total > 6 * 3600) return void 0;
+  const startedAt = typeof raw.startedAt === "string" && !Number.isNaN(Date.parse(raw.startedAt)) ? raw.startedAt : void 0;
+  return {
+    date: raw.date,
+    ...typeof raw.itemId === "string" && ID.test(raw.itemId) ? { itemId: raw.itemId } : {},
+    label: typeof raw.label === "string" ? raw.label.slice(0, 200) : "Focus",
+    totalSeconds: total,
+    bankedSeconds: banked,
+    ...startedAt ? { startedAt } : {}
+  };
+}
+
+// src/lib/parse.ts
+var isObj2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var arr = (v) => Array.isArray(v) ? v : [];
+var objs = (v) => arr(v).filter(isObj2);
+var rec = (v) => isObj2(v) ? v : {};
+var str = (v) => typeof v === "string" ? v : void 0;
+var num = (v) => typeof v === "number" && Number.isFinite(v) ? v : void 0;
+var ISO2 = /^\d{4}-\d{2}-\d{2}$/;
+var HHMM2 = /^\d{2}:\d{2}$/;
+var iso = (v) => typeof v === "string" && ISO2.test(v) ? v : void 0;
 var strings = (v) => arr(v).filter((x) => typeof x === "string");
 var numbers = (v) => Object.fromEntries(
   Object.entries(rec(v)).filter(
@@ -105,7 +147,7 @@ var OUTCOMES = ["independent", "hint", "reviewed"];
 var KINDS = ["run", "walk", "strength", "mobility", "rest"];
 var TASK_STATUS = ["todo", "in_progress", "done", "skipped"];
 function parseSettings(raw) {
-  const s = isObj(raw) ? raw : {};
+  const s = isObj2(raw) ? raw : {};
   const version = num(s.settingsVersion) ?? 1;
   const out = { ...DEFAULT_SETTINGS };
   const keys = version >= SETTINGS_VERSION ? Object.keys(DEFAULT_SETTINGS) : [...PREFERENCE_KEYS];
@@ -113,7 +155,7 @@ function parseSettings(raw) {
     const v = s[k];
     const d = DEFAULT_SETTINGS[k];
     if (typeof v !== typeof d) continue;
-    if (typeof d === "string" && HHMM.test(d) && !HHMM.test(v)) continue;
+    if (typeof d === "string" && HHMM2.test(d) && !HHMM2.test(v)) continue;
     if (typeof d === "number" && !Number.isFinite(v)) continue;
     if (k === "theme" && v !== "light" && v !== "dark" && v !== "system") continue;
     out[k] = v;
@@ -129,7 +171,7 @@ function parseSettings(raw) {
 function parseDays(raw) {
   const out = {};
   for (const [date, v] of Object.entries(rec(raw))) {
-    if (!ISO.test(date) || !isObj(v)) continue;
+    if (!ISO2.test(date) || !isObj2(v)) continue;
     const closedAt = str(v.closedAt);
     const notes = str(v.notes);
     const blockers = str(v.blockers);
@@ -150,7 +192,7 @@ function parseDays(raw) {
 function parseTasks(raw) {
   const out = {};
   for (const [id, v] of Object.entries(rec(raw))) {
-    if (!isObj(v)) continue;
+    if (!isObj2(v)) continue;
     const status = TASK_STATUS.find((s) => s === v.status);
     if (!status) continue;
     out[id] = { ...v, status };
@@ -160,7 +202,7 @@ function parseTasks(raw) {
 function parseAmazonItems(raw) {
   const out = {};
   for (const [key, v] of Object.entries(rec(raw))) {
-    if (!isObj(v)) continue;
+    if (!isObj2(v)) continue;
     const doneOn = iso(v.doneOn);
     if (!doneOn) continue;
     const outcome = OUTCOMES.find((o) => o === v.outcome);
@@ -201,7 +243,7 @@ function cleanActivityValue(key, v) {
 function parseActivity(raw) {
   const out = {};
   for (const [date, v] of Object.entries(rec(raw))) {
-    if (!ISO.test(date) || !isObj(v)) continue;
+    if (!ISO2.test(date) || !isObj2(v)) continue;
     const log = {};
     for (const key of Object.keys(ACTIVITY_LIMITS)) {
       const clean = cleanActivityValue(key, v[key]);
@@ -225,10 +267,10 @@ function parseWorkouts(raw) {
 }
 function parseState(raw) {
   const base = defaultState();
-  if (!isObj(raw)) return base;
-  const health = isObj(raw.health) ? raw.health : {};
-  const program = isObj(raw.program) ? raw.program : {};
-  const amazon = isObj(raw.amazon) ? raw.amazon : {};
+  if (!isObj2(raw)) return base;
+  const health = isObj2(raw.health) ? raw.health : {};
+  const program = isObj2(raw.program) ? raw.program : {};
+  const amazon = isObj2(raw.amazon) ? raw.amazon : {};
   const startedOn = iso(program.startedOn);
   const amazonCompletedOn = iso(program.amazonCompletedOn);
   const generalStartedOn = iso(program.generalStartedOn);
@@ -236,8 +278,8 @@ function parseState(raw) {
   const interviewNote = str(amazon.interviewNote);
   const windowDays = num(program.amazonWindowDays);
   const amazonPausedOn = iso(program.amazonPausedOn);
-  const kickoffRaw = isObj(program.kickoff) ? program.kickoff : {};
-  const kickoff = iso(kickoffRaw.date) && typeof kickoffRaw.from === "string" && HHMM.test(kickoffRaw.from) ? { date: kickoffRaw.date, from: kickoffRaw.from } : void 0;
+  const kickoffRaw = isObj2(program.kickoff) ? program.kickoff : {};
+  const kickoff = iso(kickoffRaw.date) && typeof kickoffRaw.from === "string" && HHMM2.test(kickoffRaw.from) ? { date: kickoffRaw.date, from: kickoffRaw.from } : void 0;
   return {
     version: num(raw.version) ?? STATE_VERSION,
     dataEpoch: num(raw.dataEpoch) ?? 0,
@@ -277,10 +319,12 @@ function parseState(raw) {
     // Only rest days survive: runs are morning-only now, so an old 'evening' move means a normal morning.
     exerciseOverrides: Object.fromEntries(
       Object.entries(rec(raw.exerciseOverrides)).filter(
-        (e) => ISO.test(e[0]) && e[1] === "rest"
+        (e) => ISO2.test(e[0]) && e[1] === "rest"
       )
     ),
     activity: parseActivity(raw.activity),
+    dayEdits: parseDayEdits(raw.dayEdits),
+    ...parseFocus(raw.focus) ? { focus: parseFocus(raw.focus) } : {},
     work: objs(raw.work).filter((w) => typeof w.raw === "string"),
     applications: objs(raw.applications).filter((a) => typeof a.company === "string"),
     health: {
@@ -293,7 +337,7 @@ function parseState(raw) {
       weight: numbers(health.weight)
     },
     settings: parseSettings(raw.settings),
-    weeklyReviews: Object.fromEntries(Object.entries(rec(raw.weeklyReviews)).filter((e) => isObj(e[1])))
+    weeklyReviews: Object.fromEntries(Object.entries(rec(raw.weeklyReviews)).filter((e) => isObj2(e[1])))
   };
 }
 
@@ -6273,6 +6317,34 @@ function effectiveTier(item, solid) {
   if (item.phase === 1 && item.asked === 0 && solid.has(item.day)) return "P3";
   return item.tier;
 }
+function nextRevisit(outcome, asked, from, revisits) {
+  if (outcome === "hint") return addDays(from, 3);
+  if (outcome === "reviewed") return addDays(from, 2);
+  if (asked && revisits < 2) return addDays(from, 7);
+  return void 0;
+}
+function logAmazonItem(draft, key, input, today = todayISO()) {
+  const item = amazonItem(key);
+  const prev = draft.amazon.items[key];
+  const asked = item?.asked === 1;
+  const isRevisit = Boolean(prev);
+  const revisits = isRevisit ? (prev?.revisits ?? 0) + 1 : 0;
+  const outcome = item?.type === "lc" ? input.outcome ?? "independent" : void 0;
+  const revisitOn = outcome && item ? nextRevisit(outcome, asked, today, revisits) : void 0;
+  const history = prev ? [...prev.history ?? [], { on: today, ...prev.outcome ? { outcome: prev.outcome } : {}, ...prev.revisitOn ? { revisitOn: prev.revisitOn } : {} }] : void 0;
+  draft.amazon.items[key] = {
+    doneOn: prev?.doneOn ?? today,
+    ...history?.length ? { history } : {},
+    ...outcome ? { outcome } : {},
+    ...input.minutes !== void 0 ? { minutes: input.minutes } : prev?.minutes !== void 0 ? { minutes: prev.minutes } : {},
+    ...input.note ? { note: input.note } : prev?.note ? { note: prev.note } : {},
+    ...revisitOn ? { revisitOn } : {},
+    revisits
+  };
+  const log = draft.days[today] ??= { planned: [], completed: [] };
+  const id = isRevisit ? `rev:${key}` : key;
+  if (!log.completed.includes(id)) log.completed.push(id);
+}
 function revisionsDue(state, today = todayISO()) {
   return Object.entries(state.amazon.items).filter(([, log]) => log.revisitOn && log.revisitOn <= today).sort(([, a], [, b]) => (a.revisitOn ?? "").localeCompare(b.revisitOn ?? "")).map(([key]) => amazonItem(key)).filter((i) => Boolean(i));
 }
@@ -6291,7 +6363,7 @@ var WEEKDAY = [
   { id: "block1", start: "studyBlock1Start", end: "dinnerStart", label: "Surprise prep", general: "AI track \u2014 revise, then the next module", kind: "study", study: "deep", when: "nofreelance", note: PREP_NOTE },
   { id: "freelance", start: "studyBlock1End", end: "dinnerStart", label: "Startup & freelance", kind: "work", when: "freelance", note: "Your startup or client work, timeboxed. Pick one thing a user or client can see, ship it, stop when the block ends." },
   { id: "dinner", start: "dinnerStart", end: "studyBlock2Start", label: "Protein dinner", kind: "meal", note: "Tonight\u2019s plate is on My Day. Protein first, vegetables next, roti or rice last. The kitchen closes after this." },
-  { id: "block2", start: "studyBlock2Start", end: "studyBlock2End", label: "Lecture block", general: "Java DSA \u2014 Alpha lecture and its questions", kind: "study", study: "lecture", note: "One module, notes open, code along. Pause the video and type it yourself; watching is not learning." },
+  { id: "block2", start: "studyBlock2Start", end: "studyBlock2End", label: "Lecture block", general: "Java DSA \u2014 Alpha lecture and its questions", sprint: "AI sprint \u2014 the next Apna module", kind: "study", study: "lecture", note: "One module, notes open, code along. Pause the video and type it yourself; watching is not learning." },
   { id: "walk", start: "studyBlock2End", end: "walkEnd", label: "Evening walk \xB7 call home", kind: "walk", note: WALK_NOTE },
   { id: "block3", start: "walkEnd", end: "studyBlock3End", label: "Revise today \xB7 plan tomorrow", kind: "study", study: "review", when: "block3", note: "Ten minutes revising what you solved, five on the mistakes notebook, then log today\u2019s numbers and write tomorrow\u2019s plan in one line." },
   { id: "sleep", start: "studyBlock3End", end: "wakeTime", label: "Sleep \xB7 lights out by 00:00", kind: "sleep", when: "block3", note: "Screens off. Eight hours is what makes 17:30 sharp tomorrow." },
@@ -7074,8 +7146,8 @@ var MANDATORY_HOURS = Math.round(
   ) / 60
 );
 
-// src/engine/schedule.ts
-var HHMM2 = /^\d{1,2}:\d{2}$/;
+// src/engine/clock.ts
+var HHMM3 = /^\d{1,2}:\d{2}$/;
 var toMinutes = (hhmm2) => {
   const [h, m] = hhmm2.split(":").map(Number);
   return (h ?? 0) * 60 + (m ?? 0);
@@ -7084,6 +7156,7 @@ var toHHMM = (minutes) => {
   const m = (minutes % 1440 + 1440) % 1440;
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 };
+var forwardMinutes = (a, b) => ((toMinutes(b) - toMinutes(a)) % 1440 + 1440) % 1440;
 function blockMinutes(start, end) {
   const a = toMinutes(start);
   const b = toMinutes(end);
@@ -7092,12 +7165,131 @@ function blockMinutes(start, end) {
   const wrapped = 24 * 60 - a + b;
   return wrapped > 14 * 60 ? 0 : wrapped;
 }
+function formatHM(minutes) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m}m`;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
+
+// src/engine/day-edit.ts
+var TOMORROW = "tomorrow";
+var MIN_BLOCK = 5;
+var SKIPPABLE = /* @__PURE__ */ new Set(["study", "work", "walk"]);
+var TARGETS = /* @__PURE__ */ new Set(["study", "work", "free"]);
+var canSkip = (slot) => SKIPPABLE.has(slot.kind) && slot.study !== "office";
+var canTarget = (slot) => TARGETS.has(slot.kind) && slot.study !== "office" && !slot.skipped;
+function dayEditFor(state, date) {
+  const e = state.dayEdits[date];
+  if (!e) return void 0;
+  const any = Object.keys(e.starts ?? {}).length > 0 || (e.skipped?.length ?? 0) > 0 || Object.keys(e.moves ?? {}).length > 0;
+  return any ? e : void 0;
+}
+function previousOf(slots, i) {
+  const prev = slots[i === 0 ? slots.length - 1 : i - 1];
+  const slot = slots[i];
+  return prev && slot && prev !== slot && prev.end === slot.start ? prev : null;
+}
+function boundaryOk(slots, i, t) {
+  const slot = slots[i];
+  if (!slot || !HHMM3.test(t)) return false;
+  const prev = previousOf(slots, i);
+  if (!prev) {
+    const left = forwardMinutes(t, slot.end);
+    return left >= MIN_BLOCK && left <= blockMinutes(slot.start, slot.end) + forwardMinutes(t, slot.start);
+  }
+  const into = forwardMinutes(prev.start, t);
+  const span = forwardMinutes(prev.start, slot.end);
+  return into >= MIN_BLOCK && span - into >= MIN_BLOCK;
+}
+function applyDayEdit(slots, edit) {
+  if (!edit) return slots;
+  const out = slots.map((s) => ({ ...s }));
+  out.forEach((slot, i) => {
+    const t = edit.starts?.[slot.id];
+    if (!t || t === slot.start || !boundaryOk(out, i, t)) return;
+    const prev = previousOf(out, i);
+    if (prev) {
+      prev.end = t;
+      prev.edited = true;
+    }
+    slot.start = t;
+    slot.edited = true;
+  });
+  const skipped = new Set(edit.skipped ?? []);
+  for (const s of out) {
+    if (s.study && s.study !== "office" && s.study !== "review") s.capacity = blockMinutes(s.start, s.end);
+    if (skipped.has(s.id) && canSkip(s)) {
+      s.skipped = true;
+      s.capacity = 0;
+    }
+  }
+  return out;
+}
+function placePinned(slots, items, edit) {
+  const moves = edit?.moves;
+  if (!moves) return items;
+  const rest = [];
+  for (const item of items) {
+    const target = moves[item.id];
+    const slot = target && target !== TOMORROW ? slots.find((s) => s.id === target && canTarget(s)) : void 0;
+    if (!slot) {
+      rest.push(item);
+      continue;
+    }
+    slot.items.push({ ...item, pinned: true });
+    slot.used += item.minutes;
+  }
+  return rest;
+}
+var editOf = (draft, date) => draft.dayEdits[date] ??= {};
+function tidy(draft, date) {
+  const e = draft.dayEdits[date];
+  if (!e) return;
+  if (e.starts && Object.keys(e.starts).length === 0) delete e.starts;
+  if (e.skipped && e.skipped.length === 0) delete e.skipped;
+  if (e.moves && Object.keys(e.moves).length === 0) delete e.moves;
+  if (Object.keys(e).length === 0) delete draft.dayEdits[date];
+}
+function setBlockStart(draft, date, slotId, hhmm2) {
+  const e = editOf(draft, date);
+  if (hhmm2 && HHMM3.test(hhmm2)) (e.starts ??= {})[slotId] = hhmm2;
+  else if (e.starts) delete e.starts[slotId];
+  tidy(draft, date);
+}
+function setSkipped(draft, date, slotId, skipped) {
+  const e = editOf(draft, date);
+  const set = new Set(e.skipped ?? []);
+  if (skipped) set.add(slotId);
+  else set.delete(slotId);
+  e.skipped = [...set];
+  tidy(draft, date);
+}
+function moveItem(draft, date, itemId, target) {
+  const e = editOf(draft, date);
+  const was = e.moves?.[itemId];
+  if (target) (e.moves ??= {})[itemId] = target;
+  else if (e.moves) delete e.moves[itemId];
+  const log = draft.days[date];
+  if (log && target === TOMORROW) log.planned = log.planned.filter((id) => id !== itemId);
+  if (log && was === TOMORROW && target !== TOMORROW && !log.planned.includes(itemId)) log.planned.push(itemId);
+  tidy(draft, date);
+}
+function resetDay(draft, date) {
+  const log = draft.days[date];
+  for (const [id, target] of Object.entries(draft.dayEdits[date]?.moves ?? {})) {
+    if (log && target === TOMORROW && !log.planned.includes(id)) log.planned.push(id);
+  }
+  delete draft.dayEdits[date];
+}
+
+// src/engine/schedule.ts
 function resolveTime(ref, settings) {
-  if (HHMM2.test(ref)) return ref;
+  if (HHMM3.test(ref)) return ref;
   const match = /^([A-Za-z0-9]+)([+-]\d+)?$/.exec(ref);
   if (!match) return "00:00";
   const key = match[1];
-  const isTime = (v) => typeof v === "string" && HHMM2.test(v);
+  const isTime = (v) => typeof v === "string" && HHMM3.test(v);
   const raw = settings[key];
   const fallback = key === "kickoffFrom" || key === "sprintActive" ? void 0 : DEFAULT_SETTINGS[key];
   const base = isTime(raw) ? raw : isTime(fallback) ? fallback : "00:00";
@@ -7147,7 +7339,8 @@ function daySlots(settings, dayType, exercise = "morning", mode = "prep") {
     const start = resolveTime(e.start, settings);
     const end = resolveTime(e.end, settings);
     const capacity = e.study === "office" ? Math.round(settings.officeStudyHours * 60) : e.study && e.study !== "review" ? blockMinutes(start, end) : 0;
-    const label = mode === "general" && e.general ? e.general : e.label;
+    const general = settings.sprintActive && e.sprint ? e.sprint : e.general;
+    const label = mode === "general" && general ? general : e.label;
     return { id: e.id, label, kind: e.kind, study: e.study, start, end, capacity, items: [], used: 0, note: e.note };
   });
 }
@@ -7180,10 +7373,11 @@ function placementFor(kind, dayType, sprint) {
   return PLACEMENT[kind];
 }
 var MIN_PIECE_MINUTES = 20;
-function buildSchedule(settings, items, dayType, exercise = "morning", mode = "prep") {
-  const slots = daySlots(settings, dayType, exercise, mode);
+function buildSchedule(settings, items, dayType, exercise = "morning", mode = "prep", edit) {
+  const slots = applyDayEdit(daySlots(settings, dayType, exercise, mode), edit);
+  const placeable = placePinned(slots, items, edit);
   const overflow = [];
-  const ordered = [...items.filter((i) => i.kind === "lecture"), ...items.filter((i) => i.kind !== "lecture")];
+  const ordered = [...placeable.filter((i) => i.kind === "lecture"), ...placeable.filter((i) => i.kind !== "lecture")];
   for (const item of ordered) {
     const order = placementFor(item.kind, dayType, settings.sprintActive === true).flatMap((role) => slots.filter((x) => x.study === role && x.capacity > 0));
     let remaining = item.minutes;
@@ -7201,20 +7395,13 @@ function buildSchedule(settings, items, dayType, exercise = "morning", mode = "p
     for (const { slot, minutes } of pieces) slot.items.push({ ...item, minutes, totalMinutes: item.minutes, partial: split });
     if (remaining > 0) overflow.push({ ...item, minutes: remaining, totalMinutes: item.minutes, partial: true });
   }
-  const study = slots.filter((x) => x.capacity > 0);
   return {
     dayType,
     slots,
-    totalPlanned: study.reduce((n, x) => n + x.used, 0),
-    totalCapacity: study.reduce((n, x) => n + x.capacity, 0),
+    totalPlanned: slots.reduce((n, x) => n + x.used, 0),
+    totalCapacity: slots.reduce((n, x) => n + x.capacity, 0),
     overflow
   };
-}
-function formatHM(minutes) {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h === 0) return `${m}m`;
-  return m === 0 ? `${h}h` : `${h}h ${m}m`;
 }
 function weekdaySleepHours(settings) {
   const end = settings.studyBlock3Enabled ? settings.studyBlock3End : settings.walkEnd;
@@ -7385,6 +7572,15 @@ function lectureSlotItems(plan) {
     minutes: m.minutes,
     kind: "lecture"
   }));
+}
+function toggleLecture(draft, id, done, date, plannedIds) {
+  if (done) draft.foundation[id] = true;
+  else delete draft.foundation[id];
+  const log = draft.days[date] ??= { planned: plannedIds, completed: [] };
+  const set = new Set(log.completed);
+  if (done) set.add(id);
+  else set.delete(id);
+  log.completed = [...set];
 }
 
 // src/engine/amazon-plan.ts
@@ -9767,9 +9963,8 @@ function carriedOver(state, date) {
   const out = /* @__PURE__ */ new Map();
   for (let i = 1; i <= CARRY_LOOKBACK_DAYS; i += 1) {
     const d = addDays(date, -i);
-    const log = state.days[d];
-    if (!log) continue;
-    for (const id of log.planned) {
+    const moved = Object.entries(state.dayEdits[d]?.moves ?? {}).filter(([, t]) => t === TOMORROW).map(([id]) => id);
+    for (const id of [...moved, ...state.days[d]?.planned ?? []]) {
       if (!out.has(id) && !isDone(state, id)) out.set(id, d);
     }
   }
@@ -9894,6 +10089,39 @@ function buildPlan(state, day = currentDay()) {
 }
 
 // src/engine/today-items.ts
+var idOf = (m) => m.kind === "foundation" ? m.milestone.id : m.scored.task.id;
+function applyMoves(state, date, work) {
+  const moves = state.dayEdits[date]?.moves ?? {};
+  const fromYesterday = state.dayEdits[addDays(date, -1)]?.moves ?? {};
+  const off = (id) => moves[id] === TOMORROW;
+  if (!work.items.some((i) => off(i.id) || fromYesterday[i.id] === TOMORROW)) return work;
+  const items = work.items.filter((i) => !off(i.id)).map((i) => fromYesterday[i.id] === TOMORROW ? { ...i, carried: true } : i);
+  const amazonPlanned = work.amazon?.planned.filter((p) => !off(p.id));
+  return {
+    ...work,
+    items,
+    ...work.amazon && amazonPlanned ? {
+      amazon: {
+        ...work.amazon,
+        planned: amazonPlanned,
+        plannedIds: work.amazon.plannedIds.filter((id) => !off(id)),
+        totalMinutes: amazonPlanned.reduce((n, p) => n + p.minutes, 0)
+      }
+    } : {},
+    ...work.general ? {
+      general: {
+        ...work.general,
+        missions: work.general.missions.filter((m) => !off(idOf(m))),
+        recall: work.general.recall && off(work.general.recall.id) ? null : work.general.recall,
+        plannedIds: work.general.plannedIds.filter((id) => !off(id))
+      }
+    } : {},
+    lecture: work.lecture.filter((l) => !off(l.milestone.id)),
+    plannedIds: work.plannedIds.filter((id) => !off(id)),
+    minutes: items.reduce((n, i) => n + i.minutes, 0),
+    deferred: work.items.filter((i) => off(i.id)).map(({ id, title, minutes, context }) => ({ id, title, minutes, context }))
+  };
+}
 function amazonSlotItems(plan) {
   return plan.planned.map((p) => ({
     id: p.id,
@@ -9932,26 +10160,159 @@ function todayWork(state, date = todayISO()) {
     const amazon = buildAmazonDay(state, date);
     const lecture = amazon.mode === "interview-day" ? [] : lecturePlan(state, date);
     const lectureItems = lectureSlotItems(lecture);
-    return {
+    return applyMoves(state, date, {
       phase: info.started ? "amazon" : "not-started",
       items: [...amazonSlotItems(amazon), ...lectureItems],
       amazon,
       lecture,
       focus: amazon.focus,
       minutes: amazon.totalMinutes + lectureItems.reduce((n, i) => n + i.minutes, 0),
-      plannedIds: [...amazon.plannedIds, ...lectureItems.map((i) => i.id)]
-    };
+      plannedIds: [...amazon.plannedIds, ...lectureItems.map((i) => i.id)],
+      deferred: []
+    });
   }
   const general = buildPlan(state, clampDay(dayForDate(date)));
   const items = generalSlotItems(general);
   const minutes = items.reduce((n, i) => n + i.minutes, 0);
   const lead = general.missions.find((m) => m.kind === "foundation" && m.stream === "ai") ?? general.missions[0];
   const focus = lead ? lead.kind === "foundation" ? `${lead.subject.name} \xB7 ${lead.milestone.title}` : lead.scored.task.title : "Roadmap";
-  return { phase: "general", items, general, lecture: [], focus: `${focus} \xB7 ${formatHM(minutes)}`, minutes, plannedIds: general.plannedIds };
+  return applyMoves(state, date, {
+    phase: "general",
+    items,
+    general,
+    lecture: [],
+    focus: `${focus} \xB7 ${formatHM(minutes)}`,
+    minutes,
+    plannedIds: general.plannedIds,
+    deferred: []
+  });
 }
 function dayModeFor(state, date = todayISO()) {
   const info = programInfo(state, date);
   return info.started && info.phase === "general" ? "general" : "prep";
+}
+
+// src/engine/day-plan.ts
+function scheduleFor(state, date, items) {
+  return buildSchedule(
+    scheduleSettingsFor(state, date),
+    items,
+    dayTypeFor(state, date),
+    exerciseSlotFor(state, date),
+    dayModeFor(state, date),
+    dayEditFor(state, date)
+  );
+}
+function slotsFor(state, date) {
+  const blocks = daySlots(scheduleSettingsFor(state, date), dayTypeFor(state, date), exerciseSlotFor(state, date), dayModeFor(state, date));
+  return applyDayEdit(blocks, dayEditFor(state, date));
+}
+function usualSlotsFor(state, date) {
+  return daySlots(scheduleSettingsFor(state, date), dayTypeFor(state, date), exerciseSlotFor(state, date), dayModeFor(state, date));
+}
+
+// src/engine/focus.ts
+function focusQueue(state, date) {
+  const work = todayWork(state, date);
+  const schedule = scheduleFor(state, date, work.items);
+  const completed = new Set(state.days[date]?.completed ?? []);
+  const prep = new Map((work.amazon?.planned ?? []).map((p) => [p.id, p]));
+  const missions = new Map((work.general?.missions ?? []).map((m) => [m.kind === "foundation" ? m.milestone.id : m.scored.task.id, m]));
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  const add = (item, block) => {
+    if (seen.has(item.id)) return;
+    seen.add(item.id);
+    const p = prep.get(item.id);
+    const m = missions.get(item.id);
+    const lc = Boolean(p && p.item.type === "lc");
+    const reason = p ? p.reason : m ? m.kind === "foundation" ? `${m.subject.name} \xB7 ${m.carriedFrom ? "carried over" : "next in course order"}` : m.scored.reasons[0]?.label ?? "Ranked by the priority engine" : item.kind === "recall" ? "Revise first: write what you remember, then check" : item.context;
+    out.push({
+      id: item.id,
+      title: item.title,
+      minutes: item.totalMinutes ?? item.minutes,
+      kind: item.kind,
+      context: item.context,
+      reason,
+      ...lc && p?.item.slug ? { url: lcUrl(p.item.slug) } : {},
+      lc,
+      done: completed.has(item.id),
+      ...block ? { block } : {}
+    });
+  };
+  for (const slot of schedule.slots) for (const item of slot.items) add(item, { label: slot.label, start: slot.start, end: slot.end });
+  for (const item of schedule.overflow) add(item);
+  return out;
+}
+function focusElapsed(state, nowMs) {
+  const s = state.focus;
+  if (!s) return 0;
+  const running = s.startedAt ? Math.max(0, Math.floor((nowMs - Date.parse(s.startedAt)) / 1e3)) : 0;
+  return s.bankedSeconds + running;
+}
+function startFocus(draft, input, nowIso) {
+  const s = draft.focus;
+  if (s && s.itemId === input.itemId && s.date === input.date) {
+    if (!s.startedAt) s.startedAt = nowIso;
+    return;
+  }
+  draft.focus = { ...input, bankedSeconds: 0, startedAt: nowIso };
+}
+function pauseFocus(draft, nowMs) {
+  const s = draft.focus;
+  if (!s?.startedAt) return;
+  s.bankedSeconds += Math.max(0, Math.floor((nowMs - Date.parse(s.startedAt)) / 1e3));
+  delete s.startedAt;
+}
+function extendFocus(draft, seconds) {
+  if (draft.focus) draft.focus.totalSeconds = Math.min(6 * 3600, draft.focus.totalSeconds + seconds);
+}
+function endFocus(draft, nowMs, outcome) {
+  const s = draft.focus;
+  if (!s) return 0;
+  const minutes = Math.round(focusElapsed(draft, nowMs) / 60);
+  if (minutes >= 1) {
+    draft.deepWork.push({
+      id: `dw-${nowMs}`,
+      date: s.date,
+      ...s.itemId ? { taskId: s.itemId } : {},
+      label: s.label,
+      plannedMinutes: Math.round(s.totalSeconds / 60),
+      actualMinutes: minutes,
+      outcome
+    });
+  }
+  delete draft.focus;
+  return minutes;
+}
+function completeFocusItem(draft, item, date, plannedIds, opts = {}) {
+  const markDone = () => {
+    const log = draft.days[date] ??= { planned: plannedIds, completed: [] };
+    if (!log.completed.includes(item.id)) log.completed.push(item.id);
+  };
+  switch (item.kind) {
+    case "amazon":
+    case "revision": {
+      const key = item.id.startsWith("rev:") ? item.id.slice(4) : item.id;
+      logAmazonItem(draft, key, { ...item.lc ? { outcome: opts.outcome ?? "independent" } : {}, ...opts.minutes ? { minutes: opts.minutes } : {} }, date);
+      return;
+    }
+    case "lecture":
+      toggleLecture(draft, item.id, true, date, plannedIds);
+      return;
+    case "ai":
+    case "alpha":
+      draft.foundation[item.id] = true;
+      markDone();
+      return;
+    case "course":
+    case "build":
+      draft.tasks[item.id] = { ...draft.tasks[item.id], status: "done", completedOn: date };
+      markDone();
+      return;
+    default:
+      markDone();
+  }
 }
 
 // src/engine/praise.ts
@@ -10114,6 +10475,7 @@ export {
   PROTEIN_DINNERS,
   SETTINGS_VERSION,
   TARGET_DATE,
+  TOMORROW,
   activityFor,
   activityLine,
   activityWeek,
@@ -10122,15 +10484,19 @@ export {
   amazonLoggedOn,
   amazonSlotItems,
   amazonSummary,
+  applyDayEdit,
+  boundaryOk,
   buildAmazonDay,
   buildPlan,
   buildPraise,
   buildSchedule,
   coachFor,
+  completeFocusItem,
   configureMission,
   course1Goal,
   courseProgress,
   dailyBudget,
+  dayEditFor,
   dayExtras,
   dayModeFor,
   dayScore,
@@ -10142,10 +10508,14 @@ export {
   dinnerFor,
   dsaStreak,
   dsaTotals,
+  endFocus,
   executionStreak,
   exerciseSlotFor,
+  extendFocus,
   fitnessStreak,
   fitnessWeek,
+  focusElapsed,
+  focusQueue,
   formatHM,
   formatLong,
   formatShort,
@@ -10162,21 +10532,30 @@ export {
   lectureMinutes,
   lecturePlan,
   missionTotalDays,
+  moveItem,
   openApnaModules,
   parseState,
+  pauseFocus,
   plannedHits,
   prepCapacity,
   programInfo,
   quoteForDay,
+  resetDay,
   revisionsDue,
   roleCapacity,
+  scheduleFor,
   scheduleSettingsFor,
   sessionFor,
   setActivity,
+  setBlockStart,
+  setSkipped,
+  slotsFor,
+  startFocus,
   studyCapacity,
   taskById,
   todayISO,
   todayWork,
+  usualSlotsFor,
   walkStreak,
   weekdayOf,
   weekdaySleepHours,

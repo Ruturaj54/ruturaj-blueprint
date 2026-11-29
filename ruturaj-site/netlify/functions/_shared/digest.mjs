@@ -85,7 +85,8 @@ export function buildDigest(raw, now = new Date()) {
   const info = E.programInfo(state, today);
   const work = E.todayWork(state, today);
   const dayType = E.dayTypeFor(state, today);
-  const schedule = E.buildSchedule(E.scheduleSettingsFor(state, today), work.items, dayType, E.exerciseSlotFor(state, today), E.dayModeFor(state, today));
+  // His day edits (moved blocks, skips, moved tasks) are in the mail too.
+  const schedule = E.scheduleFor(state, today, work.items);
   const slots = E.withDinner(schedule.slots, today, state.settings.walkTargetKm);
   const session = E.sessionFor(state, today);
   const plan = work.amazon ?? null;

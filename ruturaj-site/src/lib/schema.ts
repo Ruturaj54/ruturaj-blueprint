@@ -3,6 +3,8 @@ import type {
   WorkoutLog,
   DayLog,
   ActivityLog,
+  DayEdit,
+  FocusSession,
   WorkAchievement,
   Application,
   HealthState,
@@ -18,6 +20,8 @@ export type {
   WorkoutLog,
   DayLog,
   ActivityLog,
+  DayEdit,
+  FocusSession,
   WorkAchievement,
   ApplicationStage,
   Application,
@@ -123,6 +127,10 @@ export interface AppState {
   exerciseOverrides: Record<string, ExerciseOverride>;
   /** ISO date -> the day's movement numbers (steps, km, calories). */
   activity: Record<string, ActivityLog>;
+  /** ISO date -> his edits to that day's timetable (block times, skips, moved tasks). */
+  dayEdits: Record<string, DayEdit>;
+  /** The focus session running or paused, if any. */
+  focus?: FocusSession;
   work: WorkAchievement[];
   applications: Application[];
   health: HealthState;
@@ -165,6 +173,7 @@ export function defaultState(): AppState {
     runs: [],
     exerciseOverrides: {},
     activity: {},
+    dayEdits: {},
     work: [],
     applications: [],
     health: { supplements: [], labs: [], sleep: {}, adherence: {}, focus: [], weight: {} },

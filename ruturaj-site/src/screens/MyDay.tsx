@@ -7,8 +7,7 @@ import { useAppState } from '@/hooks/useAppState';
 import { todayISO } from '@/engine/dates';
 import { programInfo } from '@/engine/program';
 import { todayWork } from '@/engine/today-items';
-import { daySlots, dayTypeFor, scheduleSettingsFor } from '@/engine/schedule';
-import { exerciseSlotFor } from '@/engine/fitness';
+import { slotsFor } from '@/engine/day-plan';
 import { DINNER_SLOT_IDS } from '@/data/meals';
 import { StartDayOne } from '@/components/home/StartDayOne';
 import { InstallHint } from '@/components/home/InstallHint';
@@ -26,6 +25,9 @@ import { DayNotes } from '@/components/today/DayNotes';
 import { CloseDay } from '@/components/today/CloseDay';
 import { ActivityCard } from '@/components/today/ActivityCard';
 import { TomorrowCard } from '@/components/today/TomorrowCard';
+import { DayEditSheet } from '@/components/plan/DayEditSheet';
+import { MoveSheet } from '@/components/plan/MoveSheet';
+import { DeferredStrip } from '@/components/plan/DeferredStrip';
 
 /**
  * The landing screen, in the order the day runs: what today is, what is
@@ -42,7 +44,7 @@ export function MyDay({ navigate }: { navigate: (id: string) => void }) {
   const work = todayWork(state, today);
   const completed = new Set(state.days[today]?.completed ?? []);
   const firstOpen = work.items.find((i) => !completed.has(i.id));
-  const slots = daySlots(scheduleSettingsFor(state, today), dayTypeFor(state, today), exerciseSlotFor(state, today));
+  const slots = slotsFor(state, today);
   const lectureStart = slots.find((s) => s.study === 'lecture')?.start ?? null;
   const dinnerAt = slots.find((s) => DINNER_SLOT_IDS.has(s.id))?.start ?? null;
 
@@ -68,8 +70,9 @@ export function MyDay({ navigate }: { navigate: (id: string) => void }) {
 
       <InstallHint />
       <DayHeader info={info} work={work} today={today} navigate={navigate} />
-      <NowCard items={work.items} date={today} onOpen={revealTimetable} />
+      <NowCard items={work.items} date={today} onOpen={revealTimetable} onFocus={() => navigate('focus')} />
       <TodayPlan work={work} date={today} lectureStart={lectureStart} navigate={navigate} />
+      <DeferredStrip date={today} items={work.deferred} />
       <ExerciseCard compact onOpen={() => navigate('fitness')} />
       <DinnerCard date={today} at={dinnerAt} />
       <DayTimetable items={work.items} date={today} />
@@ -85,6 +88,9 @@ export function MyDay({ navigate }: { navigate: (id: string) => void }) {
       <TomorrowCard date={today} />
       <DayNotes plannedIds={work.plannedIds} />
       <CloseDay />
+
+      <DayEditSheet />
+      <MoveSheet />
     </motion.div>
   );
 }

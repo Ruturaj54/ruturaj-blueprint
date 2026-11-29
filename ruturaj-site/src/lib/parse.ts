@@ -20,6 +20,7 @@ import {
   type WorkAchievement,
   type WorkoutLog,
 } from './schema';
+import { parseDayEdits, parseFocus } from './parse-edits';
 
 /* Hand-rolled rather than a schema library: the shapes are simple, this ships
    zero extra bytes, and a corrupt or hostile blob must degrade to defaults
@@ -250,6 +251,8 @@ export function parseState(raw: unknown): AppState {
       ),
     ),
     activity: parseActivity(raw.activity),
+    dayEdits: parseDayEdits(raw.dayEdits),
+    ...(parseFocus(raw.focus) ? { focus: parseFocus(raw.focus) } : {}),
     work: objs<WorkAchievement>(raw.work).filter((w) => typeof w.raw === 'string'),
     applications: objs<Application>(raw.applications).filter((a) => typeof a.company === 'string'),
     health: {

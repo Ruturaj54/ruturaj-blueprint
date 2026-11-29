@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { CalendarArrowUp } from 'lucide-react';
+import { CalendarArrowUp, PencilLine } from 'lucide-react';
 import { Card, SectionTitle, inputCls } from '@/components/ui/primitives';
 import { useAppState, useUpdateState } from '@/hooks/useAppState';
 import { addDays, formatWeekday } from '@/engine/dates';
 import { todayWork } from '@/engine/today-items';
 import { formatHM } from '@/engine/schedule';
+import { openDayEditor } from '@/components/plan/planEvents';
 
 const PREVIEW = 4;
 
@@ -58,7 +59,15 @@ export function TomorrowCard({ date }: { date: string }) {
             <li className="pt-1 text-[11.5px] text-faint">Built from what is still open; it moves on as you tick tonight&rsquo;s items.</li>
           </ul>
         )}
-        <label className="mt-4 block border-t border-line pt-4">
+        <button
+          type="button"
+          onClick={() => openDayEditor(tomorrow)}
+          className="mt-3 inline-flex min-h-[40px] items-center gap-1.5 text-[13px] font-medium text-accent"
+        >
+          <PencilLine size={14} />
+          Change tomorrow&rsquo;s times
+        </button>
+        <label className="mt-3 block border-t border-line pt-4">
           <span className="mb-1.5 block text-[12px] font-medium text-muted">Tomorrow in one line</span>
           <input
             value={text}

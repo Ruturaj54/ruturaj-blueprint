@@ -7,6 +7,8 @@ import { navFor } from '@/nav';
 import { useSyncStatus, useAppState, useUpdateState } from '@/hooks/useAppState';
 import { currentResolvedTheme } from '@/hooks/useTheme';
 import { programInfo } from '@/engine/program';
+import { FocusFab, FocusSideButton } from '@/components/focus/FocusFab';
+import type { NavItem } from '@/nav';
 
 /**
  * App chrome: sidebar on desktop, bottom bar plus an overflow sheet on mobile.
@@ -80,6 +82,43 @@ export function Shell({ route, navigate, children }: { route: string; navigate: 
     setSheetOpen(false);
   };
 
+  // Focus is full screen: no header, no bars, nothing between him and the task.
+  if (route === 'focus') return <div className="min-h-dvh bg-bg">{children}</div>;
+
+  const bottomItem = (item: NavItem) => {
+    const active = item.id === route;
+    const amazon = item.id === 'prep';
+    return (
+      <motion.button
+        key={item.id}
+        onClick={() => go(item.id)}
+        whileTap={reduce ? undefined : { scale: 0.88 }}
+        transition={spring}
+        aria-current={active ? 'page' : undefined}
+        className={cn(
+          'relative flex min-h-[58px] flex-col items-center justify-center gap-1 text-[10.5px] transition-colors',
+          active ? (amazon ? 'font-semibold text-amazon' : 'font-semibold text-accent') : 'text-muted',
+        )}
+      >
+        <motion.span
+          animate={reduce ? undefined : active ? { y: -2, scale: 1.12 } : { y: 0, scale: 1 }}
+          transition={{ type: 'spring', stiffness: 500, damping: 22 }}
+          className="inline-flex"
+        >
+          <item.icon size={20} />
+        </motion.span>
+        {item.short ?? item.label}
+        {active && (
+          <motion.span
+            layoutId="nav-underline"
+            transition={reduce ? { duration: 0 } : spring}
+            className={cn('absolute inset-x-4 top-0 h-[3px] rounded-full', amazon ? 'bg-amazon' : 'bg-accent')}
+          />
+        )}
+      </motion.button>
+    );
+  };
+
   return (
     <div className="min-h-dvh lg:flex">
       {/* ---- desktop sidebar ---- */}
@@ -90,6 +129,7 @@ export function Shell({ route, navigate, children }: { route: string; navigate: 
             <DayChip />
           </div>
         </div>
+        <FocusSideButton onClick={() => go('focus')} active={false} />
         <nav className="flex flex-1 flex-col gap-0.5">
           {NAV_ITEMS.map((item) => {
             const active = item.id === route;
@@ -139,40 +179,10 @@ export function Shell({ route, navigate, children }: { route: string; navigate: 
 
       {/* ---- mobile bottom bar ---- */}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur-xl lg:hidden">
-        <div className="mx-auto grid max-w-[560px] grid-cols-5 pb-safe">
-          {PRIMARY_NAV.map((item) => {
-            const active = item.id === route;
-            const amazon = item.id === 'prep';
-            return (
-              <motion.button
-                key={item.id}
-                onClick={() => go(item.id)}
-                whileTap={reduce ? undefined : { scale: 0.88 }}
-                transition={spring}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'relative flex min-h-[58px] flex-col items-center justify-center gap-1 text-[10.5px] transition-colors',
-                  active ? (amazon ? 'font-semibold text-amazon' : 'font-semibold text-accent') : 'text-muted',
-                )}
-              >
-                <motion.span
-                  animate={reduce ? undefined : active ? { y: -2, scale: 1.12 } : { y: 0, scale: 1 }}
-                  transition={{ type: 'spring', stiffness: 500, damping: 22 }}
-                  className="inline-flex"
-                >
-                  <item.icon size={20} />
-                </motion.span>
-                {item.short ?? item.label}
-                {active && (
-                  <motion.span
-                    layoutId="nav-underline"
-                    transition={reduce ? { duration: 0 } : spring}
-                    className={cn('absolute inset-x-5 top-0 h-[3px] rounded-full', amazon ? 'bg-amazon' : 'bg-accent')}
-                  />
-                )}
-              </motion.button>
-            );
-          })}
+        <div className="mx-auto grid max-w-[560px] grid-cols-[1fr_1fr_76px_1fr_1fr_1fr] pb-safe">
+          {PRIMARY_NAV.slice(0, 2).map(bottomItem)}
+          <FocusFab onClick={() => go('focus')} />
+          {PRIMARY_NAV.slice(2).map(bottomItem)}
           <motion.button
             whileTap={reduce ? undefined : { scale: 0.88 }}
             transition={spring}

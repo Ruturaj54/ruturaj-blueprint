@@ -16,6 +16,7 @@ import { Projects } from '@/screens/Projects';
 import { Fitness } from '@/screens/Fitness';
 import { Progress } from '@/screens/Progress';
 import { Settings } from '@/screens/Settings';
+import { Focus } from '@/screens/Focus';
 
 /** Route ids match the nav ids in src/nav.ts. An unknown hash falls back to My Day. */
 function screenFor(route: string, navigate: (id: string) => void): ReactElement {
@@ -27,6 +28,7 @@ function screenFor(route: string, navigate: (id: string) => void): ReactElement 
     fitness: () => <Fitness />,
     progress: () => <Progress navigate={navigate} />,
     settings: () => <Settings />,
+    focus: () => <Focus navigate={navigate} />,
   };
   return (screens[route] ?? screens.home!)();
 }

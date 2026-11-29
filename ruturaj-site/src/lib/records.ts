@@ -47,6 +47,32 @@ export interface ActivityLog {
   totalKcal?: number;
 }
 
+/**
+ * His changes to one day's plan, made in the day editor. The usual timetable
+ * in Settings is untouched; the next day starts from it again.
+ */
+export interface DayEdit {
+  /** Block id -> the time it starts that day. The block before it ends there too. */
+  starts?: Record<string, string>;
+  /** Blocks skipped that day: the time stays on the timetable, nothing is placed in it. */
+  skipped?: string[];
+  /** Task id -> the block id it goes in that day, or 'tomorrow' to take it off that day. */
+  moves?: Record<string, string>;
+}
+
+/** A focus session in progress. Timestamps, not a ticking counter, so a reload or a locked phone loses nothing. */
+export interface FocusSession {
+  date: string;
+  /** The planned task it is on; absent for free focus. */
+  itemId?: string;
+  label: string;
+  totalSeconds: number;
+  /** Seconds banked before the current run. */
+  bankedSeconds: number;
+  /** ISO time the current run started; absent while paused. */
+  startedAt?: string;
+}
+
 export interface WorkAchievement {
   id: string;
   date: string;

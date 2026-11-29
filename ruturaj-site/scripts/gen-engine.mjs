@@ -73,6 +73,8 @@ const required = [
   'activityFor', 'activityLine', 'activityWeek', 'walkStreak', 'hasActivity', 'setActivity',
   'lectureActive', 'lecturePlan', 'lectureMinutes', 'openApnaModules',
   'dinnerFor', 'withDinner', 'DINNER_SLOT_IDS', 'PROTEIN_DINNERS',
+  'focusQueue', 'focusElapsed', 'startFocus', 'pauseFocus', 'extendFocus', 'endFocus', 'completeFocusItem',
+  'scheduleFor', 'slotsFor', 'usualSlotsFor', 'dayEditFor', 'applyDayEdit', 'boundaryOk', 'setBlockStart', 'setSkipped', 'moveItem', 'resetDay', 'TOMORROW',
 ];
 const missing = required.filter((name) => !(name in mod));
 if (missing.length) {

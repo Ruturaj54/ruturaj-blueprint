@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { ArrowRight, ChevronDown, Clock } from 'lucide-react';
-import { Card } from '@/components/ui/primitives';
+import { ArrowRight, ChevronDown, Clock, PencilLine } from 'lucide-react';
+import { Card, Chip } from '@/components/ui/primitives';
 import { Segmented } from '@/components/ui/controls';
 import { spring, rowContainer } from '@/lib/motion';
 import { useAppState } from '@/hooks/useAppState';
@@ -19,6 +19,9 @@ import {
 } from '@/engine/schedule';
 import { exerciseSlotFor } from '@/engine/fitness';
 import { dayModeFor } from '@/engine/today-items';
+import { scheduleFor } from '@/engine/day-plan';
+import { dayEditFor } from '@/engine/day-edit';
+import { openDayEditor } from '@/components/plan/planEvents';
 import { DAY_TYPE_LABEL, type DayType } from '@/data/routine';
 import { withDinner } from '@/data/meals';
 import { TimelineRow, type RowTime } from './TimelineRow';
@@ -33,8 +36,9 @@ const startOpen = (): boolean => typeof window !== 'undefined' && window.matchMe
 
 /**
  * The whole day as a timetable: every entry with its time, today's work placed
- * into the study blocks, a marker on what is happening now. Other day types
- * can be previewed, so Friday night can see what Saturday asks for.
+ * into the study blocks, a marker on what is happening now. Today carries his
+ * day edits and an Edit button; each task can be moved. Other day types can be
+ * previewed, so Friday night can see what Saturday asks for.
  */
 export function DayTimetable({ items, date }: { items: SlotItem[]; date: string }) {
   const state = useAppState();
@@ -48,7 +52,8 @@ export function DayTimetable({ items, date }: { items: SlotItem[]; date: string 
   const live = view === todayType;
   // A preview of another day type assumes the usual morning run.
   const exercise: ExerciseSlot = live ? exerciseSlotFor(state, date) : 'morning';
-  const schedule = buildSchedule(scheduleSettingsFor(state, date), items, view, exercise, dayModeFor(state, date));
+  const schedule = live ? scheduleFor(state, date, items) : buildSchedule(scheduleSettingsFor(state, date), items, view, exercise, dayModeFor(state, date));
+  const edited = Boolean(dayEditFor(state, date));
   const slots = withDinner(schedule.slots, date, state.settings.walkTargetKm);
   const completed = new Set(state.days[date]?.completed ?? []);
 
@@ -68,21 +73,34 @@ export function DayTimetable({ items, date }: { items: SlotItem[]; date: string 
 
   return (
     <section id={TIMETABLE_ANCHOR_ID} className="scroll-mt-[64px]">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="mb-3 flex min-h-[44px] w-full items-center gap-3 text-left"
-      >
-        <h2 className="inline-flex items-center gap-1.5 font-display text-[13px] font-bold uppercase tracking-[0.12em] text-muted">
-          <Clock size={13} />
-          {live ? 'Today, hour by hour' : `${DAY_TYPE_LABEL[view]} preview`}
-        </h2>
-        <span className="tnum ml-auto text-[11px] text-faint">{summary}</span>
-        <motion.span animate={{ rotate: open ? 180 : 0 }} transition={reduce ? { duration: 0 } : spring} className="text-faint">
-          <ChevronDown size={16} />
-        </motion.span>
-      </button>
+      <div className="mb-3 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 text-left"
+        >
+          <h2 className="inline-flex min-w-0 items-center gap-1.5 font-display text-[13px] font-bold uppercase tracking-[0.12em] text-muted">
+            <Clock size={13} className="shrink-0" />
+            <span className="truncate">{live ? 'Today, hour by hour' : `${DAY_TYPE_LABEL[view]} preview`}</span>
+          </h2>
+          {edited && live && <Chip tone="accent">Edited</Chip>}
+          <span className="tnum ml-auto hidden text-[11px] text-faint sm:inline">{summary}</span>
+          <motion.span animate={{ rotate: open ? 180 : 0 }} transition={reduce ? { duration: 0 } : spring} className="ml-auto text-faint sm:ml-0">
+            <ChevronDown size={16} />
+          </motion.span>
+        </button>
+        <motion.button
+          type="button"
+          onClick={() => openDayEditor(date)}
+          whileTap={reduce ? undefined : { scale: 0.94 }}
+          transition={spring}
+          className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border border-accent/30 bg-accent-soft px-3.5 text-[12.5px] font-semibold text-accent"
+        >
+          <PencilLine size={14} />
+          Edit day
+        </motion.button>
+      </div>
 
       <AnimatePresence initial={false}>
         {open && (
@@ -115,6 +133,7 @@ export function DayTimetable({ items, date }: { items: SlotItem[]; date: string 
                   time={timeOf(slot)}
                   completed={completed}
                   last={i === slots.length - 1}
+                  date={live ? date : undefined}
                 />
               ))}
             </motion.div>

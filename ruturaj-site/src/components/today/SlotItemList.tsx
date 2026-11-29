@@ -1,7 +1,10 @@
-import { CornerDownRight } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { CornerDownRight, Pin, ArrowLeftRight } from 'lucide-react';
 import { Chip } from '@/components/ui/primitives';
 import { cn } from '@/lib/cn';
+import { spring } from '@/lib/motion';
 import { formatHM, type SlotItem } from '@/engine/schedule';
+import { openMoveSheet } from '@/components/plan/planEvents';
 
 const DOT: Record<SlotItem['kind'], string> = {
   amazon: 'bg-accent',
@@ -15,16 +18,23 @@ const DOT: Record<SlotItem['kind'], string> = {
   recall: 'bg-warn',
 };
 
-/** The work placed inside one study block, with its done state from the day log. */
+/**
+ * The work placed inside one block, with its done state from the day log. On
+ * the live day (a `date`) every open task has a Move button: another block,
+ * tomorrow, or back to the planner.
+ */
 export function SlotItemList({
   slotId,
   items,
   completed,
+  date,
 }: {
   slotId: string;
   items: SlotItem[];
   completed: ReadonlySet<string>;
+  date?: string;
 }) {
+  const reduce = useReducedMotion();
   if (items.length === 0) {
     return <p className="mt-2 text-[12px] text-faint">Nothing scheduled here yet.</p>;
   }
@@ -44,6 +54,12 @@ export function SlotItemList({
                     : formatHM(item.minutes)}
                 </Chip>
                 <Chip tone={item.kind === 'dsa' || item.kind === 'lecture' ? 'info' : item.kind === 'revision' ? 'warn' : 'default'}>{item.context}</Chip>
+                {item.pinned && (
+                  <Chip tone="accent">
+                    <Pin size={11} />
+                    Moved here
+                  </Chip>
+                )}
                 {item.carried && (
                   <Chip tone="accent">
                     <CornerDownRight size={11} />
@@ -53,6 +69,19 @@ export function SlotItemList({
                 {done && <Chip tone="success">Done</Chip>}
               </div>
             </div>
+            {date && !done && (
+              <motion.button
+                type="button"
+                onClick={() => openMoveSheet({ date, item: { id: item.id, title: item.title, minutes: item.totalMinutes ?? item.minutes } })}
+                whileTap={reduce ? undefined : { scale: 0.9 }}
+                transition={spring}
+                aria-label={`Move ${item.title}`}
+                className="-my-1 inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-full px-2.5 text-[12px] font-medium text-accent hover:bg-accent-soft"
+              >
+                <ArrowLeftRight size={13} />
+                Move
+              </motion.button>
+            )}
           </li>
         );
       })}

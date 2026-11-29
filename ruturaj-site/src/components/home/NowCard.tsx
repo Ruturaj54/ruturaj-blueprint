@@ -1,12 +1,12 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, PencilLine, Timer } from 'lucide-react';
 import { Card, Chip, ProgressBar } from '@/components/ui/primitives';
 import { useAppState } from '@/hooks/useAppState';
 import { useClock } from '@/hooks/useClock';
 import { spring } from '@/lib/motion';
-import { buildSchedule, dayTypeFor, scheduleSettingsFor, slotAt, nextSlot, formatHM, blockMinutes, dayClock, type SlotItem } from '@/engine/schedule';
-import { exerciseSlotFor } from '@/engine/fitness';
-import { dayModeFor } from '@/engine/today-items';
+import { slotAt, nextSlot, formatHM, blockMinutes, dayClock, type SlotItem } from '@/engine/schedule';
+import { scheduleFor } from '@/engine/day-plan';
+import { openDayEditor } from '@/components/plan/planEvents';
 import { DAY_TYPE_LABEL } from '@/data/routine';
 import { withDinner } from '@/data/meals';
 
@@ -30,13 +30,14 @@ function LiveDot({ reduce }: { reduce: boolean }) {
  * "What should I be doing right now?" without opening the full timetable:
  * the current entry with how much of it is left, the first open item inside
  * it, and what comes next. The title cross-fades when the block changes.
- * Tapping anywhere opens the timetable section.
+ * Tapping the card opens the timetable; the two actions underneath start a
+ * focus session or open the day editor.
  */
-export function NowCard({ items, date, onOpen }: { items: SlotItem[]; date: string; onOpen: () => void }) {
+export function NowCard({ items, date, onOpen, onFocus }: { items: SlotItem[]; date: string; onOpen: () => void; onFocus?: () => void }) {
   const state = useAppState();
   const reduce = useReducedMotion();
   const clock = useClock();
-  const schedule = buildSchedule(scheduleSettingsFor(state, date), items, dayTypeFor(state, date), exerciseSlotFor(state, date), dayModeFor(state, date));
+  const schedule = scheduleFor(state, date, items);
   const slots = withDinner(schedule.slots, date, state.settings.walkTargetKm);
   const now = slotAt(slots, clock);
   const next = nextSlot(slots, clock) ?? slots[0] ?? null;
@@ -111,6 +112,30 @@ export function NowCard({ items, date, onOpen }: { items: SlotItem[]; date: stri
           </div>
         )}
       </motion.button>
+      <div className="flex gap-2 border-t border-line px-4 py-3">
+        {onFocus && (
+          <motion.button
+            type="button"
+            onClick={onFocus}
+            whileTap={reduce ? undefined : { scale: 0.96 }}
+            transition={spring}
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-[12px] bg-accent px-4 text-[14px] font-semibold text-on-accent"
+          >
+            <Timer size={16} />
+            {lead ? 'Focus on this' : 'Start focus'}
+          </motion.button>
+        )}
+        <motion.button
+          type="button"
+          onClick={() => openDayEditor(date)}
+          whileTap={reduce ? undefined : { scale: 0.96 }}
+          transition={spring}
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[12px] border border-line2 bg-surface px-4 text-[14px] font-medium text-fg"
+        >
+          <PencilLine size={15} />
+          Edit day
+        </motion.button>
+      </div>
     </Card>
   );
 }

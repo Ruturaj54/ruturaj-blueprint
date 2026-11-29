@@ -1,8 +1,13 @@
 import type { AppState, Settings } from '@/lib/schema';
 import { DEFAULT_SETTINGS } from '@/lib/schema';
 import { ROUTINES, type DayType, type EntryKind, type StudyRole, type Condition } from '@/data/routine';
-import { weekdayOf, DAY_START_HOUR } from './dates';
+import type { DayEdit } from '@/lib/records';
+import { weekdayOf } from './dates';
 import { FOUNDATION_SUBJECTS } from '@/data/foundation';
+import { HHMM, toMinutes, toHHMM, blockMinutes, dayClock } from './clock';
+import { applyDayEdit, placePinned } from './day-edit';
+
+export { blockMinutes, dayClock, formatHM, formatRange } from './clock';
 
 /**
  * Turns the day's work into the whole day's timetable.
@@ -33,6 +38,8 @@ export interface SlotItem {
   totalMinutes?: number;
   partial?: boolean;
   carried?: boolean;
+  /** He moved it into this block himself (day editor). */
+  pinned?: boolean;
 }
 
 export interface Slot {
@@ -46,6 +53,10 @@ export interface Slot {
   items: SlotItem[];
   used: number;
   note: string;
+  /** Its times differ from his usual day because of a day edit. */
+  edited?: boolean;
+  /** Skipped for this day: the time stays, nothing is placed in it. */
+  skipped?: boolean;
 }
 
 export interface DaySchedule {
@@ -54,30 +65,6 @@ export interface DaySchedule {
   totalPlanned: number;
   totalCapacity: number;
   overflow: SlotItem[];
-}
-
-const HHMM = /^\d{1,2}:\d{2}$/;
-
-const toMinutes = (hhmm: string): number => {
-  const [h, m] = hhmm.split(':').map(Number);
-  return (h ?? 0) * 60 + (m ?? 0);
-};
-
-const toHHMM = (minutes: number): string => {
-  const m = ((minutes % 1440) + 1440) % 1440;
-  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-};
-
-/** Handles blocks that cross midnight, e.g. 23:30 → 01:00. */
-export function blockMinutes(start: string, end: string): number {
-  const a = toMinutes(start);
-  const b = toMinutes(end);
-  if (b === a) return 0;
-  if (b > a) return b - a;
-  // Crossing midnight (23:30 -> 01:00, sleep). An inverted pair from a bad
-  // setting (20:30 -> 20:00) would read as 23.5 h, so over 14 h counts as empty.
-  const wrapped = 24 * 60 - a + b;
-  return wrapped > 14 * 60 ? 0 : wrapped;
 }
 
 /** Settings plus the restart-day start and whether the AI sprint holds today. */
@@ -149,7 +136,8 @@ export function daySlots(settings: ScheduleSettings, dayType: DayType, exercise:
           : e.study && e.study !== 'review'
             ? blockMinutes(start, end)
             : 0;
-      const label = mode === 'general' && e.general ? e.general : e.label;
+      const general = settings.sprintActive && e.sprint ? e.sprint : e.general;
+      const label = mode === 'general' && general ? general : e.label;
       return { id: e.id, label, kind: e.kind, study: e.study, start, end, capacity, items: [], used: 0, note: e.note };
     });
 }
@@ -216,11 +204,14 @@ export function buildSchedule(
   dayType: DayType,
   exercise: ExerciseSlot = 'morning',
   mode: DayMode = 'prep',
+  edit?: DayEdit,
 ): DaySchedule {
-  const slots = daySlots(settings, dayType, exercise, mode);
+  // His edits first: block times and skips, then the tasks he moved by hand.
+  const slots = applyDayEdit(daySlots(settings, dayType, exercise, mode), edit);
+  const placeable = placePinned(slots, items, edit);
   const overflow: SlotItem[] = [];
   // The lecture claims its block before prep can spill into it.
-  const ordered = [...items.filter((i) => i.kind === 'lecture'), ...items.filter((i) => i.kind !== 'lecture')];
+  const ordered = [...placeable.filter((i) => i.kind === 'lecture'), ...placeable.filter((i) => i.kind !== 'lecture')];
 
   for (const item of ordered) {
     const order = placementFor(item.kind, dayType, settings.sprintActive === true).flatMap((role) => slots.filter((x) => x.study === role && x.capacity > 0));
@@ -242,20 +233,13 @@ export function buildSchedule(
     if (remaining > 0) overflow.push({ ...item, minutes: remaining, totalMinutes: item.minutes, partial: true });
   }
 
-  const study = slots.filter((x) => x.capacity > 0);
   return {
     dayType,
     slots,
-    totalPlanned: study.reduce((n, x) => n + x.used, 0),
-    totalCapacity: study.reduce((n, x) => n + x.capacity, 0),
+    totalPlanned: slots.reduce((n, x) => n + x.used, 0),
+    totalCapacity: slots.reduce((n, x) => n + x.capacity, 0),
     overflow,
   };
-}
-
-/** Minutes on the mission day's own clock: 01:00 sorts after 23:00. */
-export function dayClock(hhmm: string): number {
-  const m = toMinutes(hhmm);
-  return m < DAY_START_HOUR * 60 ? m + 1440 : m;
 }
 
 /** The entry happening at `hhmm`, or null between entries. */
@@ -275,17 +259,6 @@ export function slotAt(slots: Slot[], hhmm: string): Slot | null {
 export function nextSlot(slots: Slot[], hhmm: string): Slot | null {
   const now = dayClock(hhmm);
   return slots.find((x) => dayClock(x.start) > now) ?? null;
-}
-
-export function formatRange(slot: Pick<Slot, 'start' | 'end'>): string {
-  return `${slot.start} – ${slot.end}`;
-}
-
-export function formatHM(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h === 0) return `${m}m`;
-  return m === 0 ? `${h}h` : `${h}h ${m}m`;
 }
 
 /** Hours of sleep the weekday settings allow. */
