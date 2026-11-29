@@ -66,6 +66,6 @@ export const EVENING_LINES = {
   ],
   empty: [
     'Nothing logged yet. Start with the smallest item on the list, not the biggest.',
-    'The office took the day. The evening is yours; take it back one block at a time.',
+    'The day got away. The evening is still yours; take it back one block at a time.',
   ],
 } as const;

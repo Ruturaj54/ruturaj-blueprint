@@ -9,6 +9,7 @@ import { FAT_LOSS_NOTE } from '@/data/fitness';
 import { ExerciseCard } from '@/components/fitness/ExerciseCard';
 import { ActivityWeek } from '@/components/fitness/ActivityWeek';
 import { DinnerRotation } from '@/components/fitness/DinnerRotation';
+import { NutritionCard } from '@/components/fitness/NutritionCard';
 import { ActivityCard } from '@/components/today/ActivityCard';
 import { todayISO } from '@/engine/dates';
 import { WeekPlan } from '@/components/fitness/WeekPlan';
@@ -44,6 +45,7 @@ export function Fitness() {
         <p className="mt-1 text-muted">{FAT_LOSS_NOTE}</p>
       </Banner>
 
+      <NutritionCard />
       <DinnerRotation />
       <HabitsCard />
       <SleepCard />

@@ -2,90 +2,16 @@
 // Built by scripts/gen-engine.mjs from src/engine/server-entry.ts (one engine
 // for the app and the mail functions). Regenerated on every build; edit the
 // TypeScript sources under src/ and run `npm run gen:engine`.
-// src/engine/dates.ts
-var IST_OFFSET_MINUTES = 330;
-var MS_PER_DAY = 864e5;
-var DAY_START_HOUR = 4;
-var TARGET_DATE = "2027-02-28";
-var pad = (n) => String(n).padStart(2, "0");
-function parseDay(iso2) {
-  return /* @__PURE__ */ new Date(`${iso2}T12:00:00`);
-}
-function formatISO(d) {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-function todayISO(now = /* @__PURE__ */ new Date()) {
-  const shifted = new Date(now.getTime() + IST_OFFSET_MINUTES * 6e4 - DAY_START_HOUR * 36e5);
-  return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(shifted.getUTCDate())}`;
-}
-function istClock(now = /* @__PURE__ */ new Date()) {
-  const shifted = new Date(now.getTime() + IST_OFFSET_MINUTES * 6e4);
-  return `${pad(shifted.getUTCHours())}:${pad(shifted.getUTCMinutes())}`;
-}
-function istMinutes(now = /* @__PURE__ */ new Date()) {
-  const [h, m] = istClock(now).split(":").map(Number);
-  return (h ?? 0) * 60 + (m ?? 0);
-}
-function addDays(iso2, delta) {
-  const d = parseDay(iso2);
-  d.setDate(d.getDate() + delta);
-  return formatISO(d);
-}
-function daysBetween(from, to) {
-  return Math.round((parseDay(to).getTime() - parseDay(from).getTime()) / MS_PER_DAY);
-}
-var generalStart = null;
-function configureMission(start) {
-  generalStart = start ?? null;
-}
-function missionStart() {
-  return generalStart ?? todayISO();
-}
-function missionTotalDays() {
-  return Math.max(60, daysBetween(missionStart(), TARGET_DATE) + 1);
-}
-function dateForDay(n) {
-  return addDays(missionStart(), n - 1);
-}
-function dayForDate(iso2) {
-  return daysBetween(missionStart(), iso2) + 1;
-}
-function clampDay(n) {
-  const total = missionTotalDays();
-  if (n < 1) return 1;
-  if (n > total) return total;
-  return n;
-}
-function currentDay() {
-  return clampDay(dayForDate(todayISO()));
-}
-function weekdayOf(iso2) {
-  return parseDay(iso2).getDay();
-}
-function isSunday(iso2) {
-  return weekdayOf(iso2) === 0;
-}
-function weekOfDay(n) {
-  return Math.ceil(n / 7);
-}
-function formatLong(iso2) {
-  return parseDay(iso2).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
-}
-function formatShort(iso2) {
-  return parseDay(iso2).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-}
-function formatWeekday(iso2) {
-  return parseDay(iso2).toLocaleDateString("en-IN", { weekday: "long" });
-}
-
 // src/lib/settings.ts
 var SETTINGS_VERSION = 3;
 var DEFAULT_SETTINGS = {
   settingsVersion: SETTINGS_VERSION,
   name: "Ruturaj",
-  wakeTime: "08:00",
-  exerciseStart: "08:05",
-  exerciseEnd: "08:30",
+  // 29 Nov 2026: wake 07:15, ten minutes of warm-up at home, out at 07:30,
+  // run and the daily core set back by 08:15.
+  wakeTime: "07:15",
+  exerciseStart: "07:20",
+  exerciseEnd: "08:15",
   officeStart: "09:15",
   officeEnd: "17:15",
   officeStudyHours: 0,
@@ -102,6 +28,7 @@ var DEFAULT_SETTINGS = {
   weekendSleepTime: "23:45",
   walkTargetKm: 5,
   parallelLecture: true,
+  aiSprint: true,
   timezone: "Asia/Kolkata",
   morningEmailTime: "07:45",
   eveningEmailTime: "17:15",
@@ -114,7 +41,7 @@ var PREFERENCE_KEYS = ["emailEnabled", "dsaTargetPerDay", "deepWorkMinutes", "na
 
 // src/lib/schema.ts
 var STATE_VERSION = 3;
-var DATA_EPOCH = 6;
+var DATA_EPOCH = 7;
 var PREP_WINDOW_DAYS = 28;
 var DEFAULT_PROGRAM = {
   phase: "amazon",
@@ -155,39 +82,6 @@ function defaultState() {
 }
 function isStaleEpoch(state) {
   return state.dataEpoch < DATA_EPOCH;
-}
-function freshForNewEpoch(from, today = todayISO()) {
-  const fresh = defaultState();
-  for (const key of PREFERENCE_KEYS) {
-    fresh.settings[key] = from.settings[key];
-  }
-  fresh.amazon = structuredClone(from.amazon);
-  fresh.program = {
-    ...from.program,
-    amazonWindowDays: PREP_WINDOW_DAYS,
-    amazonExtendedDays: 0,
-    ...from.program.startedOn ? { startedOn: today } : {},
-    ...from.program.generalStartedOn ? { generalStartedOn: today } : {},
-    ...from.program.amazonCompletedOn ? { amazonCompletedOn: today } : {}
-  };
-  fresh.health.supplements = from.health.supplements;
-  fresh.health.labs = from.health.labs;
-  fresh.health.nextTestDate = from.health.nextTestDate;
-  fresh.health.focus = from.health.focus;
-  fresh.health.weight = from.health.weight;
-  fresh.health.sleep = from.health.sleep;
-  fresh.runs = from.runs;
-  fresh.activity = from.activity;
-  fresh.work = from.work;
-  fresh.applications = from.applications;
-  return fresh;
-}
-function freshKeepingSettings(from) {
-  const fresh = freshForNewEpoch(from);
-  fresh.settings = { ...DEFAULT_SETTINGS, ...from.settings };
-  fresh.amazon = { ...DEFAULT_AMAZON, items: {}, extras: {}, solidTopics: [] };
-  fresh.program = { ...DEFAULT_PROGRAM };
-  return fresh;
 }
 
 // src/lib/parse.ts
@@ -341,6 +235,9 @@ function parseState(raw) {
   const interviewDate = iso(amazon.interviewDate);
   const interviewNote = str(amazon.interviewNote);
   const windowDays = num(program.amazonWindowDays);
+  const amazonPausedOn = iso(program.amazonPausedOn);
+  const kickoffRaw = isObj(program.kickoff) ? program.kickoff : {};
+  const kickoff = iso(kickoffRaw.date) && typeof kickoffRaw.from === "string" && HHMM.test(kickoffRaw.from) ? { date: kickoffRaw.date, from: kickoffRaw.from } : void 0;
   return {
     version: num(raw.version) ?? STATE_VERSION,
     dataEpoch: num(raw.dataEpoch) ?? 0,
@@ -352,7 +249,9 @@ function parseState(raw) {
       amazonWindowDays: windowDays !== void 0 && windowDays >= 1 ? Math.round(windowDays) : DEFAULT_PROGRAM.amazonWindowDays,
       amazonExtendedDays: Math.max(0, num(program.amazonExtendedDays) ?? 0),
       ...amazonCompletedOn ? { amazonCompletedOn } : {},
-      ...generalStartedOn ? { generalStartedOn } : {}
+      ...generalStartedOn ? { generalStartedOn } : {},
+      ...amazonPausedOn ? { amazonPausedOn } : {},
+      ...kickoff ? { kickoff } : {}
     },
     amazon: {
       stage: STAGES.find((s) => s === amazon.stage) ?? DEFAULT_AMAZON.stage,
@@ -398,6 +297,142 @@ function parseState(raw) {
   };
 }
 
+// src/engine/dates.ts
+var IST_OFFSET_MINUTES = 330;
+var MS_PER_DAY = 864e5;
+var DAY_START_HOUR = 4;
+var TARGET_DATE = "2027-02-28";
+var pad = (n) => String(n).padStart(2, "0");
+function parseDay(iso2) {
+  return /* @__PURE__ */ new Date(`${iso2}T12:00:00`);
+}
+function formatISO(d) {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+function todayISO(now = /* @__PURE__ */ new Date()) {
+  const shifted = new Date(now.getTime() + IST_OFFSET_MINUTES * 6e4 - DAY_START_HOUR * 36e5);
+  return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(shifted.getUTCDate())}`;
+}
+function istClock(now = /* @__PURE__ */ new Date()) {
+  const shifted = new Date(now.getTime() + IST_OFFSET_MINUTES * 6e4);
+  return `${pad(shifted.getUTCHours())}:${pad(shifted.getUTCMinutes())}`;
+}
+function istMinutes(now = /* @__PURE__ */ new Date()) {
+  const [h, m] = istClock(now).split(":").map(Number);
+  return (h ?? 0) * 60 + (m ?? 0);
+}
+function addDays(iso2, delta) {
+  const d = parseDay(iso2);
+  d.setDate(d.getDate() + delta);
+  return formatISO(d);
+}
+function daysBetween(from, to) {
+  return Math.round((parseDay(to).getTime() - parseDay(from).getTime()) / MS_PER_DAY);
+}
+var generalStart = null;
+function configureMission(start) {
+  generalStart = start ?? null;
+}
+function missionStart() {
+  return generalStart ?? todayISO();
+}
+function missionTotalDays() {
+  return Math.max(60, daysBetween(missionStart(), TARGET_DATE) + 1);
+}
+function dateForDay(n) {
+  return addDays(missionStart(), n - 1);
+}
+function dayForDate(iso2) {
+  return daysBetween(missionStart(), iso2) + 1;
+}
+function clampDay(n) {
+  const total = missionTotalDays();
+  if (n < 1) return 1;
+  if (n > total) return total;
+  return n;
+}
+function currentDay() {
+  return clampDay(dayForDate(todayISO()));
+}
+function weekdayOf(iso2) {
+  return parseDay(iso2).getDay();
+}
+function isSunday(iso2) {
+  return weekdayOf(iso2) === 0;
+}
+function weekOfDay(n) {
+  return Math.ceil(n / 7);
+}
+function formatLong(iso2) {
+  return parseDay(iso2).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
+}
+function formatShort(iso2) {
+  return parseDay(iso2).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+}
+function formatWeekday(iso2) {
+  return parseDay(iso2).toLocaleDateString("en-IN", { weekday: "long" });
+}
+
+// src/lib/restart.ts
+function keepRecords(fresh, from) {
+  fresh.health.supplements = from.health.supplements;
+  fresh.health.labs = from.health.labs;
+  fresh.health.nextTestDate = from.health.nextTestDate;
+  fresh.health.focus = from.health.focus;
+  fresh.health.weight = from.health.weight;
+  fresh.health.sleep = from.health.sleep;
+  fresh.runs = from.runs;
+  fresh.activity = from.activity;
+  fresh.work = from.work;
+  fresh.applications = from.applications;
+}
+var hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+function kickoffFor(now, today, settings) {
+  if (todayISO(now) !== today) return void 0;
+  const [dh, dm] = settings.dinnerStart.split(":").map(Number);
+  const dinner = (dh ?? 20) * 60 + (dm ?? 0);
+  const from = Math.floor(istMinutes(now) / 15) * 15;
+  if (from < 12 * 60 || from > dinner - 45) return void 0;
+  return { date: today, from: hhmm(from) };
+}
+function freshForNewEpoch(from, today = todayISO(), now = /* @__PURE__ */ new Date()) {
+  const fresh = defaultState();
+  if (from.updatedAt === (/* @__PURE__ */ new Date(0)).toISOString()) return fresh;
+  fresh.settings = { ...from.settings };
+  fresh.settings.wakeTime = DEFAULT_SETTINGS.wakeTime;
+  fresh.settings.exerciseStart = DEFAULT_SETTINGS.exerciseStart;
+  fresh.settings.exerciseEnd = DEFAULT_SETTINGS.exerciseEnd;
+  fresh.amazon = structuredClone(from.amazon);
+  if (from.dataEpoch >= 6) {
+    fresh.foundation = { ...from.foundation };
+    fresh.tasks = structuredClone(from.tasks);
+    if (from.foundationUnlockedAt) fresh.foundationUnlockedAt = from.foundationUnlockedAt;
+    if (from.foundationOverride) fresh.foundationOverride = true;
+  }
+  keepRecords(fresh, from);
+  const { amazonCompletedOn: _done, kickoff: _kick, ...program } = from.program;
+  fresh.program = {
+    ...program,
+    amazonWindowDays: from.program.amazonWindowDays || PREP_WINDOW_DAYS,
+    amazonExtendedDays: 0,
+    startedOn: today,
+    phase: "general",
+    generalStartedOn: today,
+    amazonPausedOn: today
+  };
+  const kickoff = kickoffFor(now, today, fresh.settings);
+  if (kickoff) fresh.program.kickoff = kickoff;
+  return fresh;
+}
+function freshKeepingSettings(from) {
+  const fresh = defaultState();
+  fresh.settings = { ...DEFAULT_SETTINGS, ...from.settings };
+  fresh.amazon = { ...DEFAULT_AMAZON, items: {}, extras: {}, solidTopics: [] };
+  fresh.program = { ...DEFAULT_PROGRAM };
+  keepRecords(fresh, from);
+  return fresh;
+}
+
 // src/engine/program.ts
 function programInfo(state, today = todayISO()) {
   const p = state.program;
@@ -415,6 +450,7 @@ function programInfo(state, today = todayISO()) {
     startedOn,
     day,
     phase: p.phase,
+    amazonPaused: p.phase === "general" && Boolean(p.amazonPausedOn),
     amazon: {
       day: Math.max(1, daysBetween(startedOn, today) + 1),
       windowDays,
@@ -6246,16 +6282,16 @@ var PREP_NOTE = "Timer on, phone in another room. Restate, brute force, improve,
 var WALK_NOTE = "An easy pace in the society, about an hour. Call home while you walk; you come back lighter and the day settles.";
 var WEEKDAY = [
   { id: "wake", start: "wakeTime", end: "exerciseStart", label: "Wake \xB7 water \xB7 shoes on", kind: "wake", note: "A glass of water and straight out. The run decides itself once you are through the gate." },
-  { id: "am-move", start: "exerciseStart", end: "exerciseEnd", label: "Morning run", kind: "move", when: "am-run", note: "Easy pace, the session on the Fitness tab. Log the km when you are back; it goes into today\u2019s numbers." },
+  { id: "am-move", start: "exerciseStart", end: "exerciseEnd", label: "Home warm-up \xB7 run \xB7 core", kind: "move", when: "am-run", note: "Ten minutes of warm-up at home, out of the door by 07:30, an easy run, then the belly and side core set. The session is on the Fitness tab; log the km when you are back." },
   { id: "am-rest", start: "exerciseStart", end: "exerciseEnd", label: "Rest morning \xB7 stretch", kind: "routine", when: "am-rest", note: "Planned rest. Ten minutes of stretching and daylight; the evening walk still stands." },
   { id: "ready", start: "exerciseEnd", end: "officeStart", label: "Shower \xB7 protein breakfast \xB7 get ready", kind: "meal", note: "Protein first: eggs, paneer, curd or a besan chilla before anything sweet." },
   { id: "office", start: "officeStart", end: "officeEnd", label: "Office \xB7 commute both ways", kind: "work", study: "office", note: "The job comes first; the resume lines come from here. Pack fruit or chana so the 4 pm craving already has an answer." },
   { id: "settle", start: "officeEnd", end: "studyBlock1Start", label: "Home \xB7 your own time", kind: "free", note: "Change, wash your face, eat something small. Fifteen minutes that are yours, then the block starts on time." },
-  { id: "block1", start: "studyBlock1Start", end: "studyBlock1End", label: "Surprise prep", general: "Deep block \u2014 DSA and builds", kind: "study", study: "deep", when: "freelance", note: PREP_NOTE },
-  { id: "block1", start: "studyBlock1Start", end: "dinnerStart", label: "Surprise prep", general: "Deep block \u2014 DSA and builds", kind: "study", study: "deep", when: "nofreelance", note: PREP_NOTE },
+  { id: "block1", start: "studyBlock1Start", end: "studyBlock1End", label: "Surprise prep", general: "AI track \u2014 revise, then the next module", kind: "study", study: "deep", when: "freelance", note: PREP_NOTE },
+  { id: "block1", start: "studyBlock1Start", end: "dinnerStart", label: "Surprise prep", general: "AI track \u2014 revise, then the next module", kind: "study", study: "deep", when: "nofreelance", note: PREP_NOTE },
   { id: "freelance", start: "studyBlock1End", end: "dinnerStart", label: "Startup & freelance", kind: "work", when: "freelance", note: "Your startup or client work, timeboxed. Pick one thing a user or client can see, ship it, stop when the block ends." },
   { id: "dinner", start: "dinnerStart", end: "studyBlock2Start", label: "Protein dinner", kind: "meal", note: "Tonight\u2019s plate is on My Day. Protein first, vegetables next, roti or rice last. The kitchen closes after this." },
-  { id: "block2", start: "studyBlock2Start", end: "studyBlock2End", label: "Lecture block", kind: "study", study: "lecture", note: "One module, notes open, code along. Pause the video and type it yourself; watching is not learning." },
+  { id: "block2", start: "studyBlock2Start", end: "studyBlock2End", label: "Lecture block", general: "Java DSA \u2014 Alpha lecture and its questions", kind: "study", study: "lecture", note: "One module, notes open, code along. Pause the video and type it yourself; watching is not learning." },
   { id: "walk", start: "studyBlock2End", end: "walkEnd", label: "Evening walk \xB7 call home", kind: "walk", note: WALK_NOTE },
   { id: "block3", start: "walkEnd", end: "studyBlock3End", label: "Revise today \xB7 plan tomorrow", kind: "study", study: "review", when: "block3", note: "Ten minutes revising what you solved, five on the mistakes notebook, then log today\u2019s numbers and write tomorrow\u2019s plan in one line." },
   { id: "sleep", start: "studyBlock3End", end: "wakeTime", label: "Sleep \xB7 lights out by 00:00", kind: "sleep", when: "block3", note: "Screens off. Eight hours is what makes 17:30 sharp tomorrow." },
@@ -6265,14 +6301,14 @@ var SATURDAY = [
   { id: "sat-wake", start: "weekendWakeTime", end: "weekendWakeTime+15", label: "Wake slow \xB7 water", kind: "wake", note: "No alarm panic. Water, then shoes." },
   { id: "sat-move", start: "weekendWakeTime+15", end: "weekendWakeTime+75", label: "Longer easy run", kind: "move", note: "Slower and longer than a weekday, at a pace where you could still talk." },
   { id: "sat-breakfast", start: "weekendWakeTime+75", end: "weekendWakeTime+120", label: "Shower \xB7 protein breakfast", kind: "meal", note: "A proper meal before the long block." },
-  { id: "sat-a", start: "weekendWakeTime+120", end: "weekendWakeTime+300", label: "Surprise prep \u2014 the week\u2019s hardest set", general: "Study A \u2014 the week\u2019s hardest set", kind: "study", study: "deep", note: "Three uninterrupted hours, the longest block of your week. Mocks and asked problems go here." },
+  { id: "sat-a", start: "weekendWakeTime+120", end: "weekendWakeTime+300", label: "Surprise prep \u2014 the week\u2019s hardest set", general: "AI track \u2014 the long block", kind: "study", study: "deep", note: "Three uninterrupted hours, the longest block of your week. Mocks and asked problems go here." },
   { id: "sat-lunch", start: "weekendWakeTime+300", end: "weekendWakeTime+390", label: "Lunch \xB7 rest", kind: "meal", note: "Eat, walk ten minutes, lie down for twenty if you need it." },
-  { id: "sat-lecture", start: "weekendWakeTime+390", end: "weekendWakeTime+510", label: "Lecture block", kind: "study", study: "lecture", note: "The longer lecture of the week. Code along and finish the module\u2019s exercise before you stop." },
+  { id: "sat-lecture", start: "weekendWakeTime+390", end: "weekendWakeTime+510", label: "Lecture block", general: "AI track \u2014 lecture block", kind: "study", study: "lecture", note: "The longer lecture of the week. Code along and finish the module\u2019s exercise before you stop." },
   { id: "sat-freelance", start: "weekendWakeTime+510", end: "weekendWakeTime+630", label: "Startup & freelance", kind: "work", when: "freelance", note: "The week\u2019s biggest startup block. Ship one thing a user or client can see." },
   { id: "sat-free", start: "weekendWakeTime+630", end: "20:30", label: "Free evening \u2014 family, friends, rest", kind: "free", when: "freelance", note: "Fully earned. No laptop." },
   { id: "sat-free", start: "weekendWakeTime+510", end: "20:30", label: "Free evening \u2014 family, friends, rest", kind: "free", when: "nofreelance", note: "Fully earned. No laptop." },
   { id: "sat-dinner", start: "20:30", end: "21:15", label: "Protein dinner", kind: "meal", note: "Eating out is fine: paneer or egg dishes, grilled over fried, no dessert, no cold drinks." },
-  { id: "sat-c", start: "21:15", end: "22:15", label: "Light block \u2014 revision", kind: "study", study: "light", note: "Re-solves, an LP story said out loud, the mistakes notebook." },
+  { id: "sat-c", start: "21:15", end: "22:15", label: "Light block \u2014 revision", general: "Java DSA \u2014 Alpha part", kind: "study", study: "light", note: "Re-solves, an LP story said out loud, the mistakes notebook." },
   { id: "sat-walk", start: "22:15", end: "23:15", label: "Evening walk \xB7 call home", kind: "walk", note: WALK_NOTE },
   { id: "sat-plan", start: "23:15", end: "weekendSleepTime", label: "Log today \xB7 plan Sunday", kind: "routine", note: "Today\u2019s numbers in, tomorrow in one line, screens off." },
   { id: "sat-sleep", start: "weekendSleepTime", end: "weekendWakeTime", label: "Sleep", kind: "sleep", note: "A full night." }
@@ -6281,257 +6317,42 @@ var SUNDAY = [
   { id: "sun-wake", start: "weekendWakeTime", end: "weekendWakeTime+15", label: "Wake slow \xB7 water", kind: "wake", note: "Another full night behind you." },
   { id: "sun-move", start: "weekendWakeTime+15", end: "weekendWakeTime+60", label: "Recovery walk + stretch", kind: "move", note: "Legs rest today. A brisk walk and twenty minutes of stretching keep the habit without the load." },
   { id: "sun-breakfast", start: "weekendWakeTime+60", end: "weekendWakeTime+120", label: "Shower \xB7 breakfast", kind: "meal", note: "Unhurried." },
-  { id: "sun-a", start: "weekendWakeTime+120", end: "weekendWakeTime+300", label: "Surprise prep \u2014 clear the carry-over", general: "Study A \u2014 clear the carry-over", kind: "study", study: "deep", note: "Anything still open from the week goes first, so Monday starts clean." },
+  { id: "sun-a", start: "weekendWakeTime+120", end: "weekendWakeTime+300", label: "Surprise prep \u2014 clear the carry-over", general: "AI track \u2014 clear the carry-over", kind: "study", study: "deep", note: "Anything still open from the week goes first, so Monday starts clean." },
   { id: "sun-lunch", start: "weekendWakeTime+300", end: "weekendWakeTime+390", label: "Lunch \xB7 rest", kind: "meal", note: "Home food if you can. Cook extra for Monday." },
-  { id: "sun-mock", start: "weekendWakeTime+390", end: "weekendWakeTime+510", label: "Mock or timed set", kind: "study", study: "dsa", note: "Two problems under time, out loud, no hints. Log the solve times." },
+  { id: "sun-mock", start: "weekendWakeTime+390", end: "weekendWakeTime+510", label: "Mock or timed set", general: "Java DSA \u2014 Alpha part, then a timed question", kind: "study", study: "dsa", note: "Two problems under time, out loud, no hints. Log the solve times." },
   { id: "sun-freelance", start: "weekendWakeTime+510", end: "weekendWakeTime+630", label: "Startup & freelance", kind: "work", when: "freelance", note: "Close the week\u2019s startup and client loose ends so Monday evening is free for prep." },
   { id: "sun-free", start: "weekendWakeTime+630", end: "19:30", label: "Free time", kind: "free", when: "freelance", note: "Back by 19:30 so Sunday night resets the week." },
   { id: "sun-free", start: "weekendWakeTime+510", end: "19:30", label: "Free time", kind: "free", when: "nofreelance", note: "Back by 19:30 so Sunday night resets the week." },
   { id: "sun-dinner", start: "19:30", end: "20:15", label: "Protein dinner", kind: "meal", note: "Light and early." },
   { id: "sun-review", start: "20:15", end: "21:00", label: "Weekly review \xB7 plan the week", kind: "study", study: "review", note: "Progress tab. Name one thing that slipped and the one change that fixes it." },
-  { id: "sun-lecture", start: "21:00", end: "22:00", label: "Lecture block", kind: "study", study: "lecture", note: "A shorter lecture to end the week warm." },
+  { id: "sun-lecture", start: "21:00", end: "22:00", label: "Lecture block", general: "AI track \u2014 lecture block", kind: "study", study: "lecture", note: "A shorter lecture to end the week warm." },
   { id: "sun-walk", start: "22:00", end: "23:00", label: "Evening walk \xB7 call home", kind: "walk", note: WALK_NOTE },
   { id: "sun-prep", start: "23:00", end: "weekendSleepTime", label: "Prep Monday \xB7 log today", kind: "routine", note: "Bag, clothes, office snacks; today\u2019s numbers in; Monday in one line." },
   { id: "sun-sleep", start: "weekendSleepTime", end: "wakeTime", label: "Sleep \u2014 Monday starts at wake-up", kind: "sleep", note: "Screens off." }
 ];
+var KICKOFF = [
+  { id: "k-a", start: "kickoffFrom", end: "kickoffFrom+120", label: "Block 1 \u2014 AI track, revise then new", kind: "study", study: "deep", when: "kick-long", note: "First 20\u201330 minutes: write what you remember from your last modules, then check. Then the next module, typed, not watched." },
+  { id: "k-break", start: "kickoffFrom+120", end: "kickoffFrom+150", label: "Break \xB7 water \xB7 10-minute walk", kind: "free", when: "kick-long", note: "Away from the screen. Not the phone." },
+  { id: "k-b", start: "kickoffFrom+150", end: "dinnerStart", label: "Block 2 \u2014 AI track, next module", kind: "study", study: "deep", when: "kick-long", note: "Finish the module and push the notebook before dinner." },
+  { id: "k-one", start: "kickoffFrom", end: "dinnerStart", label: "Study block \u2014 AI track, revise then new", kind: "study", study: "deep", when: "kick-short", note: "Recall first, then the next module." },
+  { id: "k-dinner", start: "dinnerStart", end: "studyBlock2Start", label: "Protein dinner", kind: "meal", note: "Tonight\u2019s plate is on My Day. The kitchen closes after this." },
+  { id: "k-night", start: "studyBlock2Start", end: "studyBlock2End", label: "Java DSA \u2014 Alpha, lecture 1", kind: "study", study: "lecture", note: "Set up Java, then the first Alpha parts and their questions. Type every line." },
+  { id: "k-walk", start: "studyBlock2End", end: "walkEnd", label: "Evening walk \xB7 call home", kind: "walk", note: WALK_NOTE },
+  { id: "k-plan", start: "walkEnd", end: "studyBlock3End", label: "Revise today \xB7 plan tomorrow \xB7 lay out running kit", kind: "study", study: "review", note: "One page of what you learned today from memory, tomorrow in one line, shoes by the door." },
+  { id: "k-sleep", start: "studyBlock3End", end: "wakeTime", label: "Sleep", kind: "sleep", note: "Tomorrow starts with the warm-up and the run at 07:30." }
+];
 var ROUTINES = {
   weekday: WEEKDAY,
   saturday: SATURDAY,
-  sunday: SUNDAY
+  sunday: SUNDAY,
+  kickoff: KICKOFF
 };
 var DAY_TYPE_LABEL = {
   weekday: "Weekday",
   saturday: "Saturday",
-  sunday: "Sunday"
+  sunday: "Sunday",
+  kickoff: "Restart day"
 };
-
-// src/engine/schedule.ts
-var HHMM2 = /^\d{1,2}:\d{2}$/;
-var toMinutes = (hhmm) => {
-  const [h, m] = hhmm.split(":").map(Number);
-  return (h ?? 0) * 60 + (m ?? 0);
-};
-var toHHMM = (minutes) => {
-  const m = (minutes % 1440 + 1440) % 1440;
-  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-};
-function blockMinutes(start, end) {
-  const a = toMinutes(start);
-  const b = toMinutes(end);
-  if (b === a) return 0;
-  if (b > a) return b - a;
-  const wrapped = 24 * 60 - a + b;
-  return wrapped > 14 * 60 ? 0 : wrapped;
-}
-function resolveTime(ref, settings) {
-  if (HHMM2.test(ref)) return ref;
-  const match = /^([A-Za-z0-9]+)([+-]\d+)?$/.exec(ref);
-  if (!match) return "00:00";
-  const key = match[1];
-  const isTime = (v) => typeof v === "string" && HHMM2.test(v);
-  const raw = settings[key];
-  const fallback = DEFAULT_SETTINGS[key];
-  const base = isTime(raw) ? raw : isTime(fallback) ? fallback : "00:00";
-  return toHHMM(toMinutes(base) + Number(match[2] ?? 0));
-}
-function dayTypeOf(iso2) {
-  const dow = weekdayOf(iso2);
-  return dow === 6 ? "saturday" : dow === 0 ? "sunday" : "weekday";
-}
-function conditionHolds(when, exercise, settings) {
-  switch (when) {
-    case void 0:
-      return true;
-    case "am-run":
-      return exercise === "morning";
-    case "am-rest":
-      return exercise === "rest";
-    case "block3":
-      return settings.studyBlock3Enabled;
-    case "noblock3":
-      return !settings.studyBlock3Enabled;
-    case "freelance":
-      return settings.freelanceEnabled;
-    case "nofreelance":
-      return !settings.freelanceEnabled;
-  }
-}
-function daySlots(settings, dayType, exercise = "morning", mode = "prep") {
-  return ROUTINES[dayType].filter((e) => conditionHolds(e.when, exercise, settings)).map((e) => {
-    const start = resolveTime(e.start, settings);
-    const end = resolveTime(e.end, settings);
-    const capacity = e.study === "office" ? Math.round(settings.officeStudyHours * 60) : e.study && e.study !== "review" ? blockMinutes(start, end) : 0;
-    const label = mode === "general" && e.general ? e.general : e.label;
-    return { id: e.id, label, kind: e.kind, study: e.study, start, end, capacity, items: [], used: 0, note: e.note };
-  });
-}
-function studyCapacity(settings, dayType, exercise = "morning") {
-  return daySlots(settings, dayType, exercise).filter((s) => s.capacity > 0 && s.study !== "office").reduce((n, s) => n + s.capacity, 0);
-}
-function roleCapacity(settings, dayType, role, exercise = "morning") {
-  return daySlots(settings, dayType, exercise).filter((s) => s.study === role).reduce((n, s) => n + s.capacity, 0);
-}
-var PLACEMENT = {
-  amazon: ["deep", "dsa", "course", "light", "lecture"],
-  revision: ["deep", "dsa", "course", "light", "lecture"],
-  lecture: ["lecture"],
-  course: ["lecture", "course", "office", "deep", "light"],
-  build: ["deep", "course", "light", "lecture"],
-  dsa: ["dsa", "deep", "course", "lecture"]
-};
-var MIN_PIECE_MINUTES = 20;
-function buildSchedule(settings, items, dayType, exercise = "morning", mode = "prep") {
-  const slots = daySlots(settings, dayType, exercise, mode);
-  const overflow = [];
-  const ordered = [...items.filter((i) => i.kind === "lecture"), ...items.filter((i) => i.kind !== "lecture")];
-  for (const item of ordered) {
-    const order = PLACEMENT[item.kind].flatMap((role) => slots.filter((x) => x.study === role && x.capacity > 0));
-    let remaining = item.minutes;
-    const pieces = [];
-    for (const slot of order) {
-      if (remaining <= 0) break;
-      const take = Math.min(slot.capacity - slot.used, remaining);
-      if (take <= 0 || take < MIN_PIECE_MINUTES && take < remaining) continue;
-      pieces.push({ slot, minutes: take });
-      slot.used += take;
-      remaining -= take;
-    }
-    const split = pieces.length > 1 || remaining > 0;
-    for (const { slot, minutes } of pieces) slot.items.push({ ...item, minutes, totalMinutes: item.minutes, partial: split });
-    if (remaining > 0) overflow.push({ ...item, minutes: remaining, totalMinutes: item.minutes, partial: true });
-  }
-  const study = slots.filter((x) => x.capacity > 0);
-  return {
-    dayType,
-    slots,
-    totalPlanned: study.reduce((n, x) => n + x.used, 0),
-    totalCapacity: study.reduce((n, x) => n + x.capacity, 0),
-    overflow
-  };
-}
-function formatHM(minutes) {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h === 0) return `${m}m`;
-  return m === 0 ? `${h}h` : `${h}h ${m}m`;
-}
-function weekdaySleepHours(settings) {
-  const end = settings.studyBlock3Enabled ? settings.studyBlock3End : settings.walkEnd;
-  return Math.round(blockMinutes(end, settings.wakeTime) / 60 * 10) / 10;
-}
-
-// src/data/fitness.ts
-var WARM_UP = {
-  id: "warm",
-  label: "Warm-up",
-  minutes: 3,
-  detail: "Brisk walk 1 min, then leg swings, hip circles and 10 bodyweight squats."
-};
-var CORE = {
-  id: "core",
-  label: "Core",
-  minutes: 6,
-  detail: "Plank 3\xD730 s \xB7 dead bug 2\xD710 \xB7 glute bridge 2\xD712. Back home or at the gate."
-};
-var SESSIONS = [
-  {
-    id: "run-core",
-    name: "Easy run + core",
-    kind: "run",
-    minutes: 25,
-    parts: [
-      WARM_UP,
-      { id: "run", label: "Easy run", minutes: 16, detail: "Conversational pace. New to running? Run 2 min, walk 1 min, five times." },
-      CORE
-    ],
-    note: "Add two minutes of running each week while it feels easy, taking them from the walk breaks. Never more than a 10% jump in a week."
-  },
-  {
-    id: "run-easy",
-    name: "Easy run",
-    kind: "run",
-    minutes: 25,
-    parts: [
-      WARM_UP,
-      { id: "run", label: "Easy run or run-walk", minutes: 19, detail: "Lighter than yesterday. Legs heavy? Walk briskly instead; it still counts." },
-      { id: "stretch", label: "Stretch", minutes: 3, detail: "Calves, hamstrings, quads, hip flexors, 30 s each." }
-    ],
-    note: "The easy day is what lets the hard days happen. Do not turn it into a race."
-  },
-  {
-    id: "long-run",
-    name: "Long easy run",
-    kind: "run",
-    minutes: 60,
-    parts: [
-      { ...WARM_UP, minutes: 5 },
-      { id: "run", label: "Long run", minutes: 40, detail: "Slower than a weekday run. Could you talk in full sentences? That is the pace." },
-      { id: "cool", label: "Cool-down", minutes: 7, detail: "Walk 3 min, then the four stretches, 40 s each." },
-      { ...CORE, minutes: 8 }
-    ],
-    note: "Fuel first: a banana or two dates before you leave. Water after, not during, for runs under an hour."
-  },
-  {
-    id: "recovery",
-    name: "Recovery walk + stretch",
-    kind: "walk",
-    minutes: 45,
-    parts: [
-      { id: "walk", label: "Brisk walk", minutes: 30, detail: "Outside, daylight, no agenda." },
-      { id: "stretch", label: "Full stretch", minutes: 15, detail: "Every stretch from the week, held a little longer." }
-    ],
-    note: "Rest is part of the plan. Let Monday\u2019s run feel fresh."
-  }
-];
-var WEEKLY_SESSION = {
-  0: "recovery",
-  1: "run-core",
-  2: "run-easy",
-  3: "run-core",
-  4: "run-easy",
-  5: "run-core",
-  6: "long-run"
-};
-var FAT_LOSS_NOTE = "Core work strengthens the muscles under the belly; it does not burn the fat on top of it. Fat comes off everywhere at once when you stay in a modest calorie deficit for weeks: the morning runs, the 5 km walk, enough sleep, protein at dinner and a kitchen that closes after it do more than any abdominal exercise.";
-function sessionById(id) {
-  return SESSIONS.find((s) => s.id === id);
-}
-
-// src/engine/fitness.ts
-function exerciseSlotFor(state, date) {
-  return state.exerciseOverrides[date] === "rest" ? "rest" : "morning";
-}
-function sessionFor(state, date = todayISO()) {
-  const slot = exerciseSlotFor(state, date);
-  const id = WEEKLY_SESSION[weekdayOf(date)] ?? "run-easy";
-  const session = sessionById(id) ?? SESSIONS[0];
-  const logged = state.runs.find((r) => r.date === date && r.kind !== "rest") ?? null;
-  return { date, session, slot, logged, done: Boolean(logged) };
-}
-function fitnessWeek(state, today = todayISO()) {
-  const days = Array.from({ length: 7 }, (_, i) => addDays(today, -6 + i)).map((date) => ({
-    date,
-    logged: state.runs.find((r) => r.date === date && r.kind !== "rest") ?? null,
-    planned: sessionById(WEEKLY_SESSION[weekdayOf(date)] ?? "run-easy") ?? SESSIONS[0]
-  }));
-  const logs = days.map((d) => d.logged).filter((l) => Boolean(l));
-  return {
-    days,
-    sessions: logs.length,
-    minutes: logs.reduce((n, l) => n + l.minutes, 0),
-    km: Math.round(logs.reduce((n, l) => n + (l.km ?? 0), 0) * 10) / 10
-  };
-}
-function fitnessStreak(state, today = todayISO()) {
-  const dates = new Set(state.runs.filter((r) => r.kind !== "rest").map((r) => r.date));
-  let streak = 0;
-  let cursor = dates.has(today) ? today : addDays(today, -1);
-  while (dates.has(cursor)) {
-    streak += 1;
-    cursor = addDays(cursor, -1);
-  }
-  return streak;
-}
 
 // src/data/foundation/apna.ts
 var part = (n, title, minutes = 90) => ({
@@ -6809,12 +6630,12 @@ var CORE_SUBJECTS = [
     name: "Logic Building (LB)",
     source: "LB problem set",
     track: "dsa",
-    blurb: "Smaller to bigger problems. Three to five a day builds the problem-solving reflex.",
+    blurb: "Optional since 29 Nov 2026: the Alpha DSA track covers the same ground with its own questions. Tick a level if you do it as extra practice.",
     milestones: [
-      { id: "lb-1", title: "Level 1 \u2014 patterns, factorial/Fibonacci/GCD, prime, palindrome, digits (15 problems)", proof: "exercise", mandatory: true, estMinutes: 180 },
-      { id: "lb-2", title: "Level 2 \u2014 arrays: rotate, sorting, two-pointer, sliding window (20 problems)", proof: "exercise", mandatory: true, estMinutes: 240 },
-      { id: "lb-3", title: "Level 3 \u2014 strings: anagram, palindrome, prefix, roman, parentheses (15 problems)", proof: "exercise", mandatory: true, estMinutes: 180 },
-      { id: "lb-4", title: "Level 4 \u2014 recursion: power, Hanoi, subsets, permutations, merge/quick sort (15 problems)", proof: "exercise", mandatory: true, estMinutes: 240 }
+      { id: "lb-1", title: "Level 1 \u2014 patterns, factorial/Fibonacci/GCD, prime, palindrome, digits (15 problems)", proof: "exercise", mandatory: false, estMinutes: 180 },
+      { id: "lb-2", title: "Level 2 \u2014 arrays: rotate, sorting, two-pointer, sliding window (20 problems)", proof: "exercise", mandatory: false, estMinutes: 240 },
+      { id: "lb-3", title: "Level 3 \u2014 strings: anagram, palindrome, prefix, roman, parentheses (15 problems)", proof: "exercise", mandatory: false, estMinutes: 180 },
+      { id: "lb-4", title: "Level 4 \u2014 recursion: power, Hanoi, subsets, permutations, merge/quick sort (15 problems)", proof: "exercise", mandatory: false, estMinutes: 240 }
     ]
   },
   {
@@ -6823,13 +6644,13 @@ var CORE_SUBJECTS = [
     name: "DSA Basics",
     source: "LB Level 5 \u2014 DS problems",
     track: "dsa",
-    blurb: "The highest-weight item for Amazon, Google and Microsoft. The daily DSA block keeps running alongside all of this.",
+    blurb: "Optional since 29 Nov 2026: every topic here is a chapter of the Alpha DSA track. Use these as revision sets once that chapter is done.",
     milestones: [
-      { id: "dsa-1", title: "Linked list \u2014 reverse, detect cycle", proof: "exercise", mandatory: true, estMinutes: 120 },
-      { id: "dsa-2", title: "Stack using array, queue using stack", proof: "implement", mandatory: true, estMinutes: 90 },
-      { id: "dsa-3", title: "Binary tree \u2014 BFS, DFS, height", proof: "exercise", mandatory: true, estMinutes: 120 },
-      { id: "dsa-4", title: "HashMap problems \u2014 two-sum, anagram groups", proof: "exercise", mandatory: true, estMinutes: 90 },
-      { id: "dsa-5", title: "Basic DP \u2014 Fibonacci table, climbing stairs", proof: "exercise", mandatory: true, estMinutes: 90 }
+      { id: "dsa-1", title: "Linked list \u2014 reverse, detect cycle", proof: "exercise", mandatory: false, estMinutes: 120 },
+      { id: "dsa-2", title: "Stack using array, queue using stack", proof: "implement", mandatory: false, estMinutes: 90 },
+      { id: "dsa-3", title: "Binary tree \u2014 BFS, DFS, height", proof: "exercise", mandatory: false, estMinutes: 120 },
+      { id: "dsa-4", title: "HashMap problems \u2014 two-sum, anagram groups", proof: "exercise", mandatory: false, estMinutes: 90 },
+      { id: "dsa-5", title: "Basic DP \u2014 Fibonacci table, climbing stairs", proof: "exercise", mandatory: false, estMinutes: 90 }
     ]
   },
   {
@@ -6850,8 +6671,249 @@ var CORE_SUBJECTS = [
   }
 ];
 
+// src/data/foundation/alpha.ts
+var part2 = (n, title, minutes, proof = "exercise", mandatory = true) => ({
+  id: `al-${String(n).padStart(2, "0")}`,
+  title,
+  proof,
+  mandatory,
+  estMinutes: minutes
+});
+var ALPHA_SUBJECTS = [
+  {
+    id: "al-basics",
+    tier: 0,
+    name: "Java \xB7 Basics of Programming",
+    source: "Apna Alpha \xB7 Java",
+    track: "java",
+    blurb: "You already program in C and Python, so this is about Java syntax and speed, not new ideas.",
+    milestones: [
+      part2(1, "Flowcharts & pseudocode \u2014 decision making, examples", 45, "watch"),
+      part2(2, "Variables & data types \u2014 first Java program, input/output, how Java code runs", 60, "implement"),
+      part2(3, "Conditional statements \u2014 if/else, else-if, nested, switch", 60),
+      part2(4, "Operators \u2014 arithmetic, relational, logical, assignment", 45)
+    ]
+  },
+  {
+    id: "al-loops",
+    tier: 0,
+    name: "Java \xB7 Loops & Functions",
+    source: "Apna Alpha \xB7 Java",
+    track: "java",
+    blurb: "Loops, the pattern problems that train nested-loop thinking, and functions.",
+    milestones: [
+      part2(5, "Loops \u2014 for, while, do-while, break & continue", 60),
+      part2(6, "Patterns \u2014 nested loops, basic patterns", 60),
+      part2(7, "Advanced patterns \u2014 butterfly, Floyd\u2019s triangle, rhombus", 75),
+      part2(8, "Functions \u2014 calling, pass by value, scope", 60)
+    ]
+  },
+  {
+    id: "al-arrays",
+    tier: 0,
+    name: "Java \xB7 Arrays",
+    source: "Apna Alpha \xB7 Java",
+    track: "dsa",
+    blurb: "Where interview DSA starts: arrays in memory, then searching and sorting.",
+    milestones: [
+      part2(9, "Arrays \u2014 arrays in memory, passing arrays to functions", 60),
+      part2(10, "Arrays \u2014 interview problems", 90),
+      part2(11, "Searching \u2014 linear search, binary search", 75),
+      part2(12, "Sorting \u2014 selection, bubble, insertion, counting sort", 90)
+    ]
+  },
+  {
+    id: "al-2d-strings",
+    tier: 0,
+    name: "Java \xB7 2D Arrays & Strings",
+    source: "Apna Alpha \xB7 Java",
+    track: "dsa",
+    blurb: "Matrix problems and strings \u2014 the two places off-by-one bugs live.",
+    milestones: [
+      part2(13, "2D arrays \u2014 arrays in memory, examples", 90),
+      part2(14, "Strings & StringBuilder \u2014 storage, inbuilt functions", 90)
+    ]
+  },
+  {
+    id: "al-recursion",
+    tier: 0,
+    name: "DSA \xB7 Recursion, Backtracking, Divide & Conquer",
+    source: "Apna Alpha \xB7 DSA",
+    track: "dsa",
+    blurb: "The chapter the rest of DSA leans on \u2014 trees, graphs and DP are all recursion underneath.",
+    milestones: [
+      part2(15, "Recursion basics \u2014 mathematical induction, factorial, Fibonacci", 90),
+      part2(16, "Recursion on arrays, strings and 2D arrays", 105),
+      part2(17, "Divide & conquer \u2014 merge sort, quick sort", 105),
+      part2(18, "Backtracking", 105)
+    ]
+  },
+  {
+    id: "al-techniques",
+    tier: 0,
+    name: "DSA \xB7 Bits, Complexity & Greedy",
+    source: "Apna Alpha \xB7 DSA",
+    track: "dsa",
+    blurb: "Bit tricks, the complexity analysis every interviewer asks for, and greedy problems.",
+    milestones: [
+      part2(19, "Bit manipulation \u2014 binary, bitwise operators, fast exponentiation", 90),
+      part2(20, "Time & space complexity \u2014 order analysis, recursive algorithms, merge sort space", 90),
+      part2(21, "Greedy algorithms \u2014 the approach and classical problems", 105)
+    ]
+  },
+  {
+    id: "al-oop",
+    tier: 0,
+    name: "DSA \xB7 Object-Oriented Programming",
+    source: "Apna Alpha \xB7 DSA",
+    track: "java",
+    blurb: "Basic to advanced OOP in Java \u2014 the language of low-level design rounds.",
+    milestones: [
+      part2(22, "Classes & objects \u2014 getters/setters, constructors, static members", 90),
+      part2(23, "Overloading, abstraction, encapsulation, inheritance, polymorphism", 90),
+      part2(24, "Abstract classes & interfaces", 75)
+    ]
+  },
+  {
+    id: "al-linear",
+    tier: 0,
+    name: "DSA \xB7 Linear Data Structures",
+    source: "Apna Alpha \xB7 DSA",
+    track: "dsa",
+    blurb: "ArrayLists, linked lists, stacks and queues \u2014 implemented by hand, then with the collections.",
+    milestones: [
+      part2(25, "ArrayLists \u2014 the collections framework, solved questions", 90),
+      part2(26, "Linked list \u2014 insert, delete, midpoint", 90),
+      part2(27, "Linked list \u2014 merge two sorted lists, merge sort, reverse", 105),
+      part2(28, "Stacks \u2014 array, dynamic, linked-list and inbuilt stacks", 90),
+      part2(29, "Queues \u2014 array and dynamic queues, circular queue", 90)
+    ]
+  },
+  {
+    id: "al-trees",
+    tier: 0,
+    name: "DSA \xB7 Binary Trees & BST",
+    source: "Apna Alpha \xB7 DSA",
+    track: "dsa",
+    blurb: "Tree recursion until it is automatic: traversals, height, diameter, LCA, then BSTs.",
+    milestones: [
+      part2(30, "Binary trees \u2014 construction, traversals", 90),
+      part2(31, "Binary trees \u2014 height, diameter, LCA", 105),
+      part2(32, "BST \u2014 search, insert, delete, the BST class", 105),
+      part2(33, "Types of balanced BSTs", 60, "notes")
+    ]
+  },
+  {
+    id: "al-advanced",
+    tier: 0,
+    name: "DSA \xB7 Advanced Data Structures",
+    source: "Apna Alpha \xB7 DSA",
+    track: "dsa",
+    blurb: "Heaps, hashing, tries, graphs and segment trees. Graphs get four parts because the PDF lists the most under them.",
+    milestones: [
+      part2(34, "Heaps \u2014 complete binary trees, min/max heap, insert/delete, heap sort", 105),
+      part2(35, "Priority queues \u2014 implementing one, the inbuilt PriorityQueue", 75),
+      part2(36, "Hashing \u2014 HashMap and HashSet, inbuilt versions, examples", 90),
+      part2(37, "Hashing \u2014 hash functions, implementing insert and delete", 90),
+      part2(38, "Tries \u2014 node class, insert, search, remove, questions", 105),
+      part2(39, "Graphs \u2014 terminology, implementation, BFS and DFS", 105),
+      part2(40, "Graphs \u2014 weighted and directed graphs, cycle detection", 105),
+      part2(41, "Graphs \u2014 Dijkstra and Bellman-Ford", 105),
+      part2(42, "Graphs \u2014 minimum spanning trees, Prim and Kruskal", 105),
+      // Kept optional on our judgement: segment trees are rarely the focus of
+      // an SDE-1 loop. Tick it if you do it; it never holds the gate shut.
+      part2(43, "Segment trees \u2014 creation, range queries, mutable and immutable", 90, "exercise", false)
+    ]
+  },
+  {
+    id: "al-dp",
+    tier: 0,
+    name: "DSA \xB7 Dynamic Programming",
+    source: "Apna Alpha \xB7 DSA",
+    track: "dsa",
+    blurb: "Memoization, then tabulation, then the classic families the PDF names.",
+    milestones: [
+      part2(44, "DP fundamentals \u2014 memoization vs tabulation, factorial, Fibonacci", 90),
+      part2(45, "Knapsack", 105),
+      part2(46, "LCS and edit distance", 105),
+      part2(47, "Catalan numbers and matrix chain multiplication", 105)
+    ]
+  }
+];
+
+// src/data/foundation/coach-alpha.ts
+var ALPHA_COACH = {
+  "al-basics": {
+    doThis: "Run these lectures at 1.5x\u20132x and type every example. Create one public alpha-java-dsa repo today and commit each chapter\u2019s code into its own folder.",
+    why: "You already write C and Python, so the ideas are known; what is new is Java syntax. Speed through it and save the hours for the DSA chapters, where interviews are decided.",
+    harder: "Solve every practice question in the chapter without looking at the solution first. If one takes more than 20 minutes, mark it for Sunday.",
+    proof: "Repo created \xB7 chapter folder committed \xB7 questions solved"
+  },
+  "al-loops": {
+    doThis: "Do every pattern problem by hand on paper first \u2014 rows, columns, what prints at (i, j) \u2014 then code it.",
+    why: "Pattern problems are not asked in SDE interviews, but they train exactly the nested-loop index reasoning that matrix and DP problems need later.",
+    harder: "Write the butterfly and rhombus patterns with one function that takes n, no copy-paste between halves.",
+    proof: "All patterns committed \xB7 one function per pattern"
+  },
+  "al-arrays": {
+    doThis: "For every array problem, say the brute force first, then the better approach, then the time and space complexity \u2014 out loud, before coding.",
+    why: "Arrays, searching and sorting are the base of most SDE-1 coding rounds, and interviewers score the reasoning, not only the final code.",
+    harder: "Implement binary search from memory three ways: iterative, recursive, and lower-bound. Then solve LeetCode 704 and 35.",
+    proof: "Sorting algorithms written from memory \xB7 binary search variants committed"
+  },
+  "al-2d-strings": {
+    doThis: "Dry-run every 2D problem on a 3x3 grid on paper before coding \u2014 spiral order and boundary traversal especially.",
+    why: "Matrix traversal and string manipulation are where off-by-one errors cost the most time in a timed round.",
+    harder: "Learn why String is immutable and when StringBuilder matters; explain it in two sentences.",
+    proof: "Spiral matrix and string problems committed \xB7 StringBuilder note written"
+  },
+  "al-recursion": {
+    doThis: "Draw the recursion tree for every problem before writing code: base case, the work at each call, what returns.",
+    why: "Trees, backtracking, merge sort and DP are all recursion underneath; candidates who cannot draw the call tree usually stall later in the course.",
+    harder: "Write merge sort and quick sort from a blank file without notes, and state their time and space complexity.",
+    proof: "Recursion trees drawn \xB7 merge sort and quick sort from memory"
+  },
+  "al-techniques": {
+    doThis: "After every problem from here on, write its time and space complexity as a comment at the top of the file.",
+    why: "Complexity analysis is asked in almost every coding round; making it a habit now costs nothing later.",
+    harder: "For each greedy problem, write one sentence on why the greedy choice is safe, or find the counter-example that breaks it.",
+    proof: "Complexity comment on every file \xB7 greedy proofs written"
+  },
+  "al-oop": {
+    doThis: "Model one real thing from your work \u2014 a test runner, a job queue \u2014 as Java classes using inheritance and an interface.",
+    why: "OOP concepts come up in low-level design and Java interviews, and a model of something you know is easier to explain than a textbook Animal class.",
+    harder: "Explain the difference between an abstract class and an interface, and when you would choose each.",
+    proof: "One small class model committed \xB7 the two-sentence answer written"
+  },
+  "al-linear": {
+    doThis: "Implement each structure by hand first \u2014 your own linked list, stack and queue \u2014 and only then use the collections version.",
+    why: "Linked-list pointer problems and stack or queue design questions are common in SDE-1 loops, and they test whether you understand the structure, not the library.",
+    harder: "Reverse a linked list iteratively and recursively from memory; then do LeetCode 206, 21 and 141.",
+    proof: "Own LinkedList, Stack and Queue classes committed"
+  },
+  "al-trees": {
+    doThis: "Write every traversal recursively and iteratively, and solve each tree question by asking what the function returns for a single node.",
+    why: 'Tree questions appear often in SDE interviews, and "what does this return for one node" is the reasoning that cracks most of them.',
+    harder: "Do LeetCode 104, 543 and 236 (height, diameter, LCA) after this chapter, timed at 25 minutes each.",
+    proof: "Traversals both ways \xB7 three LeetCode tree problems logged"
+  },
+  "al-advanced": {
+    doThis: "For every graph problem, first write down whether it is BFS, DFS, shortest path or MST, and why \u2014 before coding.",
+    why: "Hash maps show up inside a large share of interview solutions, and graph problems are where pattern recognition matters most.",
+    harder: "Implement Dijkstra with a PriorityQueue from memory and state its complexity. Then do LeetCode 200 and 207.",
+    proof: "HashMap, Trie and graph implementations committed \xB7 two graph problems logged"
+  },
+  "al-dp": {
+    doThis: "For each DP problem, write the recursive solution first, then add memoization, then convert to tabulation \u2014 three versions, one file.",
+    why: "Dynamic programming is the topic candidates fear most; the recursion \u2192 memo \u2192 table progression is the method that makes it repeatable.",
+    harder: "State the DP state and transition in one line before coding. Then do LeetCode 70, 198 and 1143.",
+    proof: "Three versions per DP problem committed \xB7 three LeetCode DP problems logged"
+  }
+};
+
 // src/data/foundation/coach.ts
 var COACH = {
+  ...ALPHA_COACH,
   /* ---- Course 1 — Apna College Prime AI/ML ---- */
   "ap-python": {
     doThis: "Run these parts at 1.5x and type every example into one notebook per part. Push it to a public apna-ai-ml repo the same night.",
@@ -6976,11 +7038,27 @@ function coachFor(subjectId) {
 
 // src/data/foundation/index.ts
 var FOUNDATION_SUBJECTS = [
+  ...ALPHA_SUBJECTS,
   ...APNA_SUBJECTS,
   ...FIVEME_SUBJECTS,
   ...CORE_SUBJECTS
 ];
-var SEQUENTIAL_TIERS = /* @__PURE__ */ new Set([1, 2]);
+var TIER_LABEL = {
+  0: "DSA track \xB7 Apna Alpha (Java)",
+  1: "Course 1 \xB7 Apna College Prime AI/ML",
+  2: "Course 2 \xB7 Five Minute Engineering",
+  3: "Practice \xB7 PPA \xB7 LB \xB7 DSA \xB7 LSP"
+};
+var TIER_SHORT = {
+  0: "DSA \xB7 Alpha",
+  1: "Course 1 \xB7 Apna",
+  2: "Course 2 \xB7 5ME",
+  3: "Practice"
+};
+var SEQUENTIAL_TIERS = /* @__PURE__ */ new Set([0, 1, 2]);
+var DSA_TIERS = [0];
+var AI_TIERS = [1, 2, 3];
+var streamOf = (tier) => tier === 0 ? "dsa" : "ai";
 var MANDATORY_MILESTONE_COUNT = FOUNDATION_SUBJECTS.reduce(
   (sum, s) => sum + s.milestones.filter((m) => m.mandatory).length,
   0
@@ -6995,6 +7073,276 @@ var MANDATORY_HOURS = Math.round(
     0
   ) / 60
 );
+
+// src/engine/schedule.ts
+var HHMM2 = /^\d{1,2}:\d{2}$/;
+var toMinutes = (hhmm2) => {
+  const [h, m] = hhmm2.split(":").map(Number);
+  return (h ?? 0) * 60 + (m ?? 0);
+};
+var toHHMM = (minutes) => {
+  const m = (minutes % 1440 + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+};
+function blockMinutes(start, end) {
+  const a = toMinutes(start);
+  const b = toMinutes(end);
+  if (b === a) return 0;
+  if (b > a) return b - a;
+  const wrapped = 24 * 60 - a + b;
+  return wrapped > 14 * 60 ? 0 : wrapped;
+}
+function resolveTime(ref, settings) {
+  if (HHMM2.test(ref)) return ref;
+  const match = /^([A-Za-z0-9]+)([+-]\d+)?$/.exec(ref);
+  if (!match) return "00:00";
+  const key = match[1];
+  const isTime = (v) => typeof v === "string" && HHMM2.test(v);
+  const raw = settings[key];
+  const fallback = key === "kickoffFrom" || key === "sprintActive" ? void 0 : DEFAULT_SETTINGS[key];
+  const base = isTime(raw) ? raw : isTime(fallback) ? fallback : "00:00";
+  return toHHMM(toMinutes(base) + Number(match[2] ?? 0));
+}
+function dayTypeOf(iso2) {
+  const dow = weekdayOf(iso2);
+  return dow === 6 ? "saturday" : dow === 0 ? "sunday" : "weekday";
+}
+function dayTypeFor(state, iso2) {
+  return state.program.kickoff?.date === iso2 ? "kickoff" : dayTypeOf(iso2);
+}
+function sprintActive(state) {
+  if (!state.settings.aiSprint) return false;
+  return FOUNDATION_SUBJECTS.some((s) => s.tier === 1 && s.milestones.some((m) => m.mandatory && !state.foundation[m.id]));
+}
+function scheduleSettingsFor(state, iso2) {
+  const k = state.program.kickoff;
+  return { ...state.settings, sprintActive: sprintActive(state), ...k?.date === iso2 ? { kickoffFrom: k.from } : {} };
+}
+function conditionHolds(when, exercise, settings) {
+  switch (when) {
+    case "kick-long":
+    case "kick-short": {
+      const from = toMinutes(settings.kickoffFrom ?? settings.studyBlock1Start);
+      const long = from + 180 <= toMinutes(settings.dinnerStart);
+      return when === "kick-long" ? long : !long;
+    }
+    case void 0:
+      return true;
+    case "am-run":
+      return exercise === "morning";
+    case "am-rest":
+      return exercise === "rest";
+    case "block3":
+      return settings.studyBlock3Enabled;
+    case "noblock3":
+      return !settings.studyBlock3Enabled;
+    case "freelance":
+      return settings.freelanceEnabled;
+    case "nofreelance":
+      return !settings.freelanceEnabled;
+  }
+}
+function daySlots(settings, dayType, exercise = "morning", mode = "prep") {
+  return ROUTINES[dayType].filter((e) => conditionHolds(e.when, exercise, settings)).map((e) => {
+    const start = resolveTime(e.start, settings);
+    const end = resolveTime(e.end, settings);
+    const capacity = e.study === "office" ? Math.round(settings.officeStudyHours * 60) : e.study && e.study !== "review" ? blockMinutes(start, end) : 0;
+    const label = mode === "general" && e.general ? e.general : e.label;
+    return { id: e.id, label, kind: e.kind, study: e.study, start, end, capacity, items: [], used: 0, note: e.note };
+  });
+}
+function studyCapacity(settings, dayType, exercise = "morning") {
+  return daySlots(settings, dayType, exercise).filter((s) => s.capacity > 0 && s.study !== "office").reduce((n, s) => n + s.capacity, 0);
+}
+function roleCapacity(settings, dayType, role, exercise = "morning") {
+  return daySlots(settings, dayType, exercise).filter((s) => s.study === role).reduce((n, s) => n + s.capacity, 0);
+}
+var PLACEMENT = {
+  amazon: ["deep", "dsa", "course", "light", "lecture"],
+  revision: ["deep", "dsa", "course", "light", "lecture"],
+  lecture: ["lecture"],
+  course: ["lecture", "course", "office", "deep", "light"],
+  build: ["deep", "course", "light", "lecture"],
+  dsa: ["dsa", "deep", "course", "lecture"],
+  ai: ["deep", "course", "light", "lecture"],
+  recall: ["deep", "course", "light", "lecture"],
+  alpha: ["lecture", "dsa", "light", "deep"]
+};
+function trackRoles(track, dayType, sprint = false) {
+  const aiGetsLecture = dayType === "saturday" || dayType === "sunday" || sprint && dayType === "weekday";
+  if (track === "ai") return aiGetsLecture ? ["deep", "course", "lecture"] : ["deep", "course"];
+  return aiGetsLecture ? ["dsa", "light"] : ["lecture", "dsa", "light"];
+}
+var uniq = (roles) => roles.filter((r, i) => roles.indexOf(r) === i);
+function placementFor(kind, dayType, sprint) {
+  if (kind === "ai" || kind === "recall") return uniq([...trackRoles("ai", dayType, sprint), "light", "lecture", "dsa"]);
+  if (kind === "alpha") return uniq([...trackRoles("dsa", dayType, sprint), "lecture", "deep"]);
+  return PLACEMENT[kind];
+}
+var MIN_PIECE_MINUTES = 20;
+function buildSchedule(settings, items, dayType, exercise = "morning", mode = "prep") {
+  const slots = daySlots(settings, dayType, exercise, mode);
+  const overflow = [];
+  const ordered = [...items.filter((i) => i.kind === "lecture"), ...items.filter((i) => i.kind !== "lecture")];
+  for (const item of ordered) {
+    const order = placementFor(item.kind, dayType, settings.sprintActive === true).flatMap((role) => slots.filter((x) => x.study === role && x.capacity > 0));
+    let remaining = item.minutes;
+    const pieces = [];
+    for (const slot of order) {
+      if (remaining <= 0) break;
+      let take = Math.min(slot.capacity - slot.used, remaining);
+      if (take <= 0 || take < MIN_PIECE_MINUTES && take < remaining) continue;
+      if (remaining - take > 0 && remaining - take < MIN_PIECE_MINUTES) take = remaining;
+      pieces.push({ slot, minutes: take });
+      slot.used += take;
+      remaining -= take;
+    }
+    const split = pieces.length > 1 || remaining > 0;
+    for (const { slot, minutes } of pieces) slot.items.push({ ...item, minutes, totalMinutes: item.minutes, partial: split });
+    if (remaining > 0) overflow.push({ ...item, minutes: remaining, totalMinutes: item.minutes, partial: true });
+  }
+  const study = slots.filter((x) => x.capacity > 0);
+  return {
+    dayType,
+    slots,
+    totalPlanned: study.reduce((n, x) => n + x.used, 0),
+    totalCapacity: study.reduce((n, x) => n + x.capacity, 0),
+    overflow
+  };
+}
+function formatHM(minutes) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m}m`;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
+function weekdaySleepHours(settings) {
+  const end = settings.studyBlock3Enabled ? settings.studyBlock3End : settings.walkEnd;
+  return Math.round(blockMinutes(end, settings.wakeTime) / 60 * 10) / 10;
+}
+
+// src/data/fitness.ts
+var WARM_UP = {
+  id: "warm",
+  label: "Home warm-up",
+  minutes: 10,
+  detail: "March on the spot 1 min \xB7 arm circles 10 each way \xB7 leg swings 10 each leg \xB7 hip circles 10 \xB7 bodyweight squats 12 \xB7 reverse lunges 6 each leg \xB7 high knees 30 s \xB7 butt kicks 30 s."
+};
+var STRENGTH = {
+  id: "strength",
+  label: "Strength set",
+  minutes: 10,
+  detail: "Squats 2\xD715 \xB7 push-ups 2\xD710 (knees or incline if needed) \xB7 glute bridge 2\xD715 \xB7 reverse lunges 2\xD78 each leg."
+};
+var BELLY_CORE = {
+  id: "core",
+  label: "Belly + side core",
+  minutes: 10,
+  detail: "Plank 3\xD740 s \xB7 side plank 2\xD725 s each side \xB7 bicycle crunch 2\xD715 each side \xB7 lying leg raises 2\xD712 \xB7 Russian twist 2\xD720 \xB7 mountain climbers 2\xD730 s. Rest 20 s between moves; add 5 s to every hold each week."
+};
+var SESSIONS = [
+  {
+    id: "run-core",
+    name: "Run + strength + core",
+    kind: "run",
+    minutes: 53,
+    parts: [
+      WARM_UP,
+      { id: "run", label: "Easy run", minutes: 20, detail: "Conversational pace. New to running? Run 3 min, walk 1 min, five times." },
+      { id: "cool", label: "Walk back", minutes: 3, detail: "The last three minutes at a walk." },
+      STRENGTH,
+      BELLY_CORE
+    ],
+    note: "Add two minutes of running each week while it feels easy. Never more than a 10% jump in a week."
+  },
+  {
+    id: "run-easy",
+    name: "Easy run + core",
+    kind: "run",
+    minutes: 50,
+    parts: [
+      WARM_UP,
+      { id: "run", label: "Easy run or run-walk", minutes: 25, detail: "Lighter than yesterday. Legs heavy? Walk briskly instead; it still counts." },
+      { id: "stretch", label: "Stretch", minutes: 5, detail: "Calves, hamstrings, quads, hip flexors, 30 s each." },
+      BELLY_CORE
+    ],
+    note: "The easy day is what lets the hard days happen. Do not turn it into a race."
+  },
+  {
+    id: "long-run",
+    name: "Long easy run + core",
+    kind: "run",
+    minutes: 67,
+    parts: [
+      WARM_UP,
+      { id: "run", label: "Long run", minutes: 40, detail: "Slower than a weekday run. Could you talk in full sentences? That is the pace." },
+      { id: "cool", label: "Cool-down", minutes: 7, detail: "Walk 3 min, then the four stretches, 40 s each." },
+      BELLY_CORE
+    ],
+    note: "Fuel first: a banana or two dates before you leave. Water after, not during, for runs under an hour."
+  },
+  {
+    id: "recovery",
+    name: "Recovery walk + core",
+    kind: "walk",
+    minutes: 45,
+    parts: [
+      { id: "walk", label: "Brisk walk", minutes: 25, detail: "Outside, daylight, no agenda." },
+      { id: "stretch", label: "Full stretch", minutes: 10, detail: "Every stretch from the week, held a little longer." },
+      BELLY_CORE
+    ],
+    note: "Legs rest today; the core set does not. Let Monday\u2019s run feel fresh."
+  }
+];
+var WEEKLY_SESSION = {
+  0: "recovery",
+  1: "run-core",
+  2: "run-easy",
+  3: "run-core",
+  4: "run-easy",
+  5: "run-core",
+  6: "long-run"
+};
+var FAT_LOSS_NOTE = "Core work strengthens the muscles under the belly; it does not burn the fat on top of it. Fat comes off everywhere at once when you stay in a modest calorie deficit for weeks: the morning runs, the 5 km walk, enough sleep, protein at dinner and a kitchen that closes after it do more than any abdominal exercise.";
+function sessionById(id) {
+  return SESSIONS.find((s) => s.id === id);
+}
+
+// src/engine/fitness.ts
+function exerciseSlotFor(state, date) {
+  return state.exerciseOverrides[date] === "rest" ? "rest" : "morning";
+}
+function sessionFor(state, date = todayISO()) {
+  const slot = exerciseSlotFor(state, date);
+  const id = WEEKLY_SESSION[weekdayOf(date)] ?? "run-easy";
+  const session = sessionById(id) ?? SESSIONS[0];
+  const logged = state.runs.find((r) => r.date === date && r.kind !== "rest") ?? null;
+  return { date, session, slot, logged, done: Boolean(logged) };
+}
+function fitnessWeek(state, today = todayISO()) {
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today, -6 + i)).map((date) => ({
+    date,
+    logged: state.runs.find((r) => r.date === date && r.kind !== "rest") ?? null,
+    planned: sessionById(WEEKLY_SESSION[weekdayOf(date)] ?? "run-easy") ?? SESSIONS[0]
+  }));
+  const logs = days.map((d) => d.logged).filter((l) => Boolean(l));
+  return {
+    days,
+    sessions: logs.length,
+    minutes: logs.reduce((n, l) => n + l.minutes, 0),
+    km: Math.round(logs.reduce((n, l) => n + (l.km ?? 0), 0) * 10) / 10
+  };
+}
+function fitnessStreak(state, today = todayISO()) {
+  const dates = new Set(state.runs.filter((r) => r.kind !== "rest").map((r) => r.date));
+  let streak = 0;
+  let cursor = dates.has(today) ? today : addDays(today, -1);
+  while (dates.has(cursor)) {
+    streak += 1;
+    cursor = addDays(cursor, -1);
+  }
+  return streak;
+}
 
 // src/engine/lecture.ts
 var INTERVIEW_FOCUS_DAYS = 10;
@@ -7380,7 +7728,7 @@ function dinnerById(id) {
 function dinnerFor(date) {
   return dinnerById(BY_WEEKDAY[weekdayOf(date)] ?? "") ?? PROTEIN_DINNERS[0];
 }
-var DINNER_SLOT_IDS = /* @__PURE__ */ new Set(["dinner", "sat-dinner", "sun-dinner"]);
+var DINNER_SLOT_IDS = /* @__PURE__ */ new Set(["dinner", "sat-dinner", "sun-dinner", "k-dinner"]);
 function withDinner(slots, date, walkKm) {
   const d = dinnerFor(date);
   return slots.map((s) => {
@@ -7444,16 +7792,16 @@ var EVENING_LINES = {
   ],
   empty: [
     "Nothing logged yet. Start with the smallest item on the list, not the biggest.",
-    "The office took the day. The evening is yours; take it back one block at a time."
+    "The day got away. The evening is still yours; take it back one block at a time."
   ]
 };
 
 // src/engine/mission.ts
 var SHAPE = [
-  { id: "m1", label: "P1", title: "Foundation Gate", share: 0.26, focus: "FINISH WHAT YOU ALREADY STARTED", description: "Close out the courses already in flight \u2014 Apna College Prime AI/ML, the Five Minute Engineering core, PPA/C/C++, LSP and DSA basics. Nothing new gets added. Each subject is proven by an implementation, not a completion percentage." },
-  { id: "m2", label: "P2", title: "SDE Fundamentals + AI Engineering", share: 0.3, focus: "DEPTH OVER COVERAGE", description: "DSA moves to daily patterns. OS, networking and DBMS get formal treatment. Docker, Kubernetes, Jenkins and CI/CD build on the pipelines you already own. The first real AI engineering work starts: embeddings, retrieval, evaluation." },
-  { id: "m3", label: "P3", title: "Interview-Level Preparation", share: 0.26, focus: "MEDIUM-HEAVY DSA \xB7 LLD \xB7 SYSTEM DESIGN \xB7 SHIP A PROJECT", description: "DSA shifts medium-heavy with timed sets. Low-level and system design become a daily thread. The flagship project reaches a deployed, defensible state." },
-  { id: "m4", label: "P4", title: "Interview Execution", share: 0.18, focus: "APPLY \xB7 MOCK \xB7 NEGOTIATE", description: "Company-specific preparation, mock interviews, behavioural stories, resume and portfolio polish, and applications going out in waves." }
+  { id: "m1", label: "P1", title: "Foundation Gate", share: 0.57, focus: "TWO TRACKS EVERY DAY \xB7 AI FIRST", description: "The AI track every day, first: Apna College Prime AI/ML (goal: 30 days), then the Five Minute Engineering core, then PPA, C/C++ and LSP. The DSA track alongside it: Apna Alpha, Java, chapter by chapter with its questions. Each subject is proven by code you can show, not a completion percentage." },
+  { id: "m2", label: "P2", title: "SDE Fundamentals + AI Engineering", share: 0.17, focus: "DEPTH OVER COVERAGE", description: "DSA moves to daily patterns. OS, networking and DBMS get formal treatment. Docker, Kubernetes, Jenkins and CI/CD build on the pipelines you already own. The first real AI engineering work starts: embeddings, retrieval, evaluation." },
+  { id: "m3", label: "P3", title: "Interview-Level Preparation", share: 0.15, focus: "MEDIUM-HEAVY DSA \xB7 LLD \xB7 SYSTEM DESIGN \xB7 SHIP A PROJECT", description: "DSA shifts medium-heavy with timed sets. Low-level and system design become a daily thread. The flagship project reaches a deployed, defensible state." },
+  { id: "m4", label: "P4", title: "Interview Execution", share: 0.11, focus: "APPLY \xB7 MOCK \xB7 NEGOTIATE", description: "Company-specific preparation, mock interviews, behavioural stories, resume and portfolio polish, and applications going out in waves." }
 ];
 function missionPhases() {
   const total = missionTotalDays();
@@ -7491,6 +7839,123 @@ function dayContext(n) {
     isSunday: isSunday(date),
     isReviewDay: isSunday(date),
     daysLeft: Math.max(0, missionTotalDays() - day)
+  };
+}
+
+// src/engine/streams.ts
+var GRACE = 1.1;
+function takeByBudget(queue, minutesOf, budget) {
+  const out = [];
+  let used = 0;
+  for (const item of queue) {
+    const m = minutesOf(item);
+    if (out.length > 0 && used + m > budget * GRACE) break;
+    out.push(item);
+    used += m;
+    if (used >= budget) break;
+  }
+  return out;
+}
+var tiersOf = (stream) => stream === "dsa" ? DSA_TIERS : AI_TIERS;
+function tierQueue(tier, open) {
+  const queues = FOUNDATION_SUBJECTS.filter((s) => s.tier === tier).map(
+    (subject) => subject.milestones.filter((m) => m.mandatory && open(m.id)).map((milestone) => ({ subject, milestone }))
+  );
+  if (SEQUENTIAL_TIERS.has(tier)) return queues.flat();
+  const out = [];
+  const longest = Math.max(0, ...queues.map((q) => q.length));
+  for (let i = 0; i < longest; i += 1) {
+    for (const q of queues) {
+      const slot = q[i];
+      if (slot) out.push(slot);
+    }
+  }
+  return out;
+}
+function streamQueue(stream, open) {
+  return tiersOf(stream).flatMap((t) => tierQueue(t, open));
+}
+function streamCapacity(state, date) {
+  const type = dayTypeFor(state, date);
+  const settings = scheduleSettingsFor(state, date);
+  const slots = daySlots(settings, type, exerciseSlotFor(state, date), "general");
+  const sum = (stream) => {
+    const roles = trackRoles(stream, type, settings.sprintActive === true);
+    return slots.filter((x) => x.study !== void 0 && roles.includes(x.study)).reduce((n, x) => n + x.capacity, 0);
+  };
+  return { ai: sum("ai"), dsa: sum("dsa") };
+}
+function budgetsFor(cap, aiOpen, dsaOpen) {
+  if (!dsaOpen) return { ai: cap.ai + cap.dsa, dsa: 0 };
+  if (!aiOpen) return { ai: 0, dsa: cap.ai + cap.dsa };
+  return { ...cap };
+}
+
+// src/engine/courses.ts
+var COURSE1_GOAL_DAYS = 30;
+function forecast(state, fromDay) {
+  const open = (id) => !state.foundation[id];
+  const queues = { ai: streamQueue("ai", open), dsa: streamQueue("dsa", open) };
+  const lastOf = /* @__PURE__ */ new Map();
+  for (const q of Object.values(queues)) for (const x of q) lastOf.set(x.subject.tier, x.milestone.id);
+  const eta = /* @__PURE__ */ new Map();
+  const horizon = fromDay + 400;
+  const RECALL = 25;
+  for (let day = fromDay; day < horizon && (queues.ai.length || queues.dsa.length); day += 1) {
+    const date = dateForDay(day);
+    const cap = streamCapacity(state, date);
+    const budget = budgetsFor({ ai: Math.max(0, cap.ai - RECALL), dsa: cap.dsa }, queues.ai.length > 0, queues.dsa.length > 0);
+    for (const stream of ["ai", "dsa"]) {
+      if (budget[stream] <= 0 || queues[stream].length === 0) continue;
+      const taken = takeByBudget(queues[stream], (x) => x.milestone.estMinutes, budget[stream]);
+      queues[stream] = queues[stream].slice(taken.length);
+      for (const x of taken) if (lastOf.get(x.subject.tier) === x.milestone.id) eta.set(x.subject.tier, day);
+    }
+  }
+  return eta;
+}
+function courseProgress(state, day = currentDay()) {
+  const total = missionTotalDays();
+  const eta = forecast(state, day);
+  const seen = { ai: 0, dsa: 0 };
+  return [1, 2, 3, 0].map((tier) => {
+    const stream = streamOf(tier);
+    const milestones = FOUNDATION_SUBJECTS.filter((s) => s.tier === tier).flatMap((s) => s.milestones.filter((m) => m.mandatory));
+    const count2 = milestones.length;
+    const open = milestones.filter((m) => !state.foundation[m.id]);
+    const left = open.length;
+    const status = left === 0 ? "done" : ["active", "next"][seen[stream]] ?? "queued";
+    if (left > 0) seen[stream] += 1;
+    const etaDay = left === 0 ? null : eta.get(tier) ?? null;
+    return {
+      tier,
+      stream,
+      label: TIER_LABEL[tier],
+      short: TIER_SHORT[tier],
+      total: count2,
+      done: count2 - left,
+      pct: count2 === 0 ? 100 : Math.round((count2 - left) / count2 * 100),
+      minutesLeft: open.reduce((n, m) => n + m.estMinutes, 0),
+      status,
+      etaDay,
+      etaDate: etaDay === null || etaDay > total ? null : dateForDay(etaDay)
+    };
+  });
+}
+function course1Goal(state, day = currentDay()) {
+  const c1 = courseProgress(state, day).find((c) => c.tier === 1);
+  const goalDate = dateForDay(COURSE1_GOAL_DAYS);
+  const expected = Math.min(c1.total, Math.round(c1.total * Math.min(day, COURSE1_GOAL_DAYS) / COURSE1_GOAL_DAYS));
+  return {
+    goalDay: COURSE1_GOAL_DAYS,
+    goalDate,
+    etaDay: c1.etaDay,
+    done: c1.status === "done",
+    expected,
+    ticked: c1.done,
+    total: c1.total,
+    behind: expected - c1.done,
+    daysLeft: Math.max(0, daysBetween(dateForDay(day), goalDate) + 1)
   };
 }
 
@@ -9290,9 +9755,11 @@ function isBehindSchedule(state) {
 }
 
 // src/engine/planner.ts
+var RECALL_ID = "recall";
 var MISSIONS_PER_DAY = 3;
 var CARRY_LOOKBACK_DAYS = 7;
 function isDone(state, id) {
+  if (id === RECALL_ID) return true;
   const task = state.tasks[id]?.status;
   return Boolean(state.foundation[id]) || task === "done" || task === "skipped";
 }
@@ -9308,40 +9775,56 @@ function carriedOver(state, date) {
   }
   return out;
 }
-function openInTier(state, tier) {
-  const subjects = FOUNDATION_SUBJECTS.filter((s) => s.tier === tier);
-  const queues = subjects.map(
-    (subject) => subject.milestones.filter((m) => m.mandatory && !state.foundation[m.id]).map((milestone) => ({ subject, milestone }))
-  );
-  if (SEQUENTIAL_TIERS.has(tier)) return queues.flat();
-  const out = [];
-  const longest = Math.max(0, ...queues.map((q) => q.length));
-  for (let i = 0; i < longest; i += 1) {
-    for (const q of queues) {
-      const slot = q[i];
-      if (slot) out.push(slot);
-    }
-  }
-  return out;
-}
-function nextFoundationMissions(state, date) {
+function nextFoundationMissions(state, date, recallMinutes = 0) {
   const carried = carriedOver(state, date);
-  const out = [];
-  const seen = /* @__PURE__ */ new Set();
-  const take = ({ subject, milestone }) => {
-    if (out.length >= MISSIONS_PER_DAY || seen.has(milestone.id)) return;
-    seen.add(milestone.id);
-    out.push({ kind: "foundation", subject, milestone, carriedFrom: carried.get(milestone.id) });
+  const doneToday = new Set(state.days[date]?.completed ?? []);
+  const openToday = (id) => !state.foundation[id] || doneToday.has(id);
+  const mission = ({ subject, milestone }) => ({
+    kind: "foundation",
+    subject,
+    milestone,
+    stream: streamOf(subject.tier),
+    carriedFrom: carried.get(milestone.id)
+  });
+  const queue = (stream) => {
+    const all = streamQueue(stream, openToday);
+    return [...all.filter((x) => carried.has(x.milestone.id)), ...all.filter((x) => !carried.has(x.milestone.id))];
   };
-  const everything = FOUNDATION_SUBJECTS.flatMap(
-    (subject) => subject.milestones.map((milestone) => ({ subject, milestone }))
-  );
-  for (const s of everything) {
-    if (carried.has(s.milestone.id) && !state.foundation[s.milestone.id]) take(s);
+  const ai = queue("ai");
+  const dsa = queue("dsa");
+  if (ai.length === 0 && dsa.length === 0) {
+    return FOUNDATION_SUBJECTS.flatMap((subject) => subject.milestones.map((milestone) => ({ subject, milestone }))).filter((x) => openToday(x.milestone.id)).slice(0, MISSIONS_PER_DAY).map(mission);
   }
-  for (const tier of [1, 2, 3]) openInTier(state, tier).forEach(take);
-  for (const s of everything) if (!state.foundation[s.milestone.id]) take(s);
-  return out;
+  const cap = streamCapacity(state, date);
+  const budget = budgetsFor({ ai: Math.max(0, cap.ai - recallMinutes), dsa: cap.dsa }, ai.length > 0, dsa.length > 0);
+  const minutes = (x) => x.milestone.estMinutes;
+  return [
+    ...budget.ai > 0 ? takeByBudget(ai, minutes, budget.ai) : [],
+    ...budget.dsa > 0 ? takeByBudget(dsa, minutes, budget.dsa) : []
+  ].map(mission);
+}
+function milestoneTitle(id) {
+  for (const s of FOUNDATION_SUBJECTS) {
+    const m = s.milestones.find((x) => x.id === id);
+    if (m) return m.title;
+  }
+  return null;
+}
+function buildRecall(state, date) {
+  const recent = [1, 3, 7].flatMap((n) => state.days[addDays(date, -n)]?.completed ?? []).filter((id, i, all) => all.indexOf(id) === i && milestoneTitle(id) !== null);
+  let ids = recent.slice(0, 4);
+  if (ids.length === 0) {
+    const finished = streamQueue("ai", (id) => Boolean(state.foundation[id]));
+    ids = finished.slice(-2).map((x) => x.milestone.id);
+  }
+  if (ids.length === 0) return null;
+  const modules = ids.map((id) => milestoneTitle(id));
+  return {
+    id: RECALL_ID,
+    title: `Revise first: ${modules.join(" \xB7 ")}`,
+    modules,
+    minutes: Math.min(30, 15 + 5 * modules.length)
+  };
 }
 function nextTaskMissions(state, ctx) {
   const carried = carriedOver(state, ctx.date);
@@ -9359,11 +9842,13 @@ function nextTaskMissions(state, ctx) {
 }
 function buildDsaMission(state, ctx) {
   const target = state.settings.dsaTargetPerDay;
+  const active = streamQueue("dsa", (id) => !state.foundation[id]).length === 0;
   if (ctx.isSunday) {
     return {
       headline: "Weekly timed set",
       note: "Three problems under time, no hints. Log your solve times \u2014 that number is the one that matters.",
-      target: 3
+      target: 3,
+      active
     };
   }
   const weak = weakPatternIds(state, 1);
@@ -9374,23 +9859,27 @@ function buildDsaMission(state, ctx) {
         headline: `${stats.pattern.name} \u2014 ${target} problems`,
         pattern: stats.pattern.id,
         note: `Flagged as your weakest pattern. ${stats.uniqueProblems} of ${stats.pattern.targetProblems} covered so far.`,
-        target
+        target,
+        active
       };
     }
   }
   return {
     headline: `${target} problems, pattern-tagged`,
     note: "Then re-solve one older problem cold. Retention is the metric, not the running total.",
-    target
+    target,
+    active
   };
 }
 function buildPlan(state, day = currentDay()) {
   const ctx = dayContext(day);
   const gateOpen = gateStatus(state).unlocked;
-  const missions = gateOpen ? nextTaskMissions(state, ctx) : nextFoundationMissions(state, ctx.date);
-  const plannedIds = missions.map(
-    (m) => m.kind === "foundation" ? m.milestone.id : m.scored.task.id
-  );
+  const recall = gateOpen ? null : buildRecall(state, ctx.date);
+  const missions = gateOpen ? nextTaskMissions(state, ctx) : nextFoundationMissions(state, ctx.date, recall?.minutes ?? 0);
+  const plannedIds = [
+    ...recall ? [recall.id] : [],
+    ...missions.map((m) => m.kind === "foundation" ? m.milestone.id : m.scored.task.id)
+  ];
   return {
     ctx,
     gateOpen,
@@ -9398,11 +9887,9 @@ function buildPlan(state, day = currentDay()) {
     dsa: buildDsaMission(state, ctx),
     completedToday: state.days[ctx.date]?.completed ?? [],
     plannedIds,
-    estimatedMinutes: missions.reduce(
-      (sum, m) => sum + (m.kind === "task" ? m.scored.task.estMinutes : m.milestone.estMinutes),
-      0
-    ),
-    carriedCount: missions.filter((m) => m.carriedFrom).length
+    estimatedMinutes: (recall?.minutes ?? 0) + missions.reduce((sum, m) => sum + (m.kind === "task" ? m.scored.task.estMinutes : m.milestone.estMinutes), 0),
+    carriedCount: missions.filter((m) => m.carriedFrom).length,
+    recall
   };
 }
 
@@ -9417,21 +9904,15 @@ function amazonSlotItems(plan) {
   }));
 }
 function generalSlotItems(plan) {
-  const dsa = {
-    id: "dsa-today",
-    title: plan.dsa.headline,
-    context: "DSA",
-    minutes: plan.dsa.target * 25,
-    kind: "dsa"
-  };
   const low = /* @__PURE__ */ new Set(["watch", "notes"]);
+  const recall = plan.recall ? [{ id: plan.recall.id, title: plan.recall.title, context: "Revision", minutes: plan.recall.minutes, kind: "recall" }] : [];
   const missions = plan.missions.map(
     (m) => m.kind === "foundation" ? {
       id: m.milestone.id,
       title: m.milestone.title,
       context: m.subject.name,
       minutes: m.milestone.estMinutes,
-      kind: low.has(m.milestone.proof) ? "course" : "build",
+      kind: m.stream === "dsa" ? "alpha" : "ai",
       carried: Boolean(m.carriedFrom)
     } : {
       id: m.scored.task.id,
@@ -9442,7 +9923,8 @@ function generalSlotItems(plan) {
       carried: Boolean(m.carriedFrom)
     }
   );
-  return [dsa, ...missions];
+  const dsa = plan.dsa.active ? [{ id: "dsa-today", title: plan.dsa.headline, context: "DSA", minutes: plan.dsa.target * 25, kind: "dsa" }] : [];
+  return [...recall, ...missions, ...dsa];
 }
 function todayWork(state, date = todayISO()) {
   const info = programInfo(state, date);
@@ -9463,7 +9945,7 @@ function todayWork(state, date = todayISO()) {
   const general = buildPlan(state, clampDay(dayForDate(date)));
   const items = generalSlotItems(general);
   const minutes = items.reduce((n, i) => n + i.minutes, 0);
-  const lead = general.missions[0];
+  const lead = general.missions.find((m) => m.kind === "foundation" && m.stream === "ai") ?? general.missions[0];
   const focus = lead ? lead.kind === "foundation" ? `${lead.subject.name} \xB7 ${lead.milestone.title}` : lead.scored.task.title : "Roadmap";
   return { phase: "general", items, general, lecture: [], focus: `${focus} \xB7 ${formatHM(minutes)}`, minutes, plannedIds: general.plannedIds };
 }
@@ -9619,6 +10101,7 @@ export {
   AMAZON_DAYOF,
   AMAZON_DAYS,
   AMAZON_ITEMS,
+  COURSE1_GOAL_DAYS,
   DATA_EPOCH,
   DAY_START_HOUR,
   DAY_TYPE_LABEL,
@@ -9645,11 +10128,14 @@ export {
   buildSchedule,
   coachFor,
   configureMission,
+  course1Goal,
+  courseProgress,
   dailyBudget,
   dayExtras,
   dayModeFor,
   dayScore,
   daySlots,
+  dayTypeFor,
   dayTypeOf,
   daysBetween,
   defaultState,
@@ -9684,6 +10170,7 @@ export {
   quoteForDay,
   revisionsDue,
   roleCapacity,
+  scheduleSettingsFor,
   sessionFor,
   setActivity,
   studyCapacity,

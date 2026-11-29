@@ -4,25 +4,28 @@ import { gateStatus } from './foundation';
 import { rankTasks, type ScoredTask } from './priority';
 import { weakPatternIds, patternStats } from './dsa';
 import { isBehindSchedule } from './scoring';
-import { FOUNDATION_SUBJECTS, SEQUENTIAL_TIERS } from '@/data/foundation';
+import { FOUNDATION_SUBJECTS, streamOf, type Stream } from '@/data/foundation';
 import { currentDay, addDays } from './dates';
-import type { FoundationMilestone, FoundationSubject, FoundationTier } from './types';
+import { streamQueue, streamCapacity, budgetsFor, takeByBudget, type QueueSlot } from './streams';
+import type { FoundationMilestone, FoundationSubject } from './types';
 
 export { dayScore, dayExtras, plannedHits, executionStreak, isBehindSchedule } from './scoring';
 
 /**
  * Turns state into "what should Ruturaj do today".
  *
- * Before the Foundation Gate opens this walks his courses in order; after it
- * opens the priority engine takes over. Either way the answer is three things,
- * and anything planned on an earlier day but not finished comes first — missed
- * work carries forward instead of silently dropping off the list.
+ * Before the Foundation Gate opens, a day is: revise recent modules first,
+ * then the AI track (Apna Prime, then 5ME, then practice) and the DSA track
+ * (Apna Alpha) to their budgets in streams.ts. After the gate the priority
+ * engine takes over. Either way, anything planned on an earlier day and not
+ * finished comes first: missed work carries forward instead of dropping off.
  */
 
 export interface FoundationMission {
   kind: 'foundation';
   subject: FoundationSubject;
   milestone: FoundationMilestone;
+  stream: Stream;
   /** Date this was originally planned on, when it is carried over unfinished. */
   carriedFrom?: string;
 }
@@ -40,7 +43,23 @@ export interface DsaMission {
   pattern?: string;
   note: string;
   target: number;
+  /**
+   * False while the Alpha DSA track is running: each Alpha part already
+   * includes that chapter's questions, so a separate problem count would
+   * double-book the evening.
+   */
+  active: boolean;
 }
+
+/** Revise first: recent modules, recalled from memory before anything new. */
+export interface RecallItem {
+  id: typeof RECALL_ID;
+  title: string;
+  modules: string[];
+  minutes: number;
+}
+
+export const RECALL_ID = 'recall';
 
 export interface DailyPlan {
   ctx: DayContext;
@@ -53,6 +72,7 @@ export interface DailyPlan {
   estimatedMinutes: number;
   /** How many of today's missions are carried over from an earlier day. */
   carriedCount: number;
+  recall: RecallItem | null;
 }
 
 const MISSIONS_PER_DAY = 3;
@@ -60,6 +80,8 @@ const MISSIONS_PER_DAY = 3;
 const CARRY_LOOKBACK_DAYS = 7;
 
 function isDone(state: AppState, id: string): boolean {
+  // Revision is a fresh item every day; yesterday's is never carried.
+  if (id === RECALL_ID) return true;
   const task = state.tasks[id]?.status;
   return Boolean(state.foundation[id]) || task === 'done' || task === 'skipped';
 }
@@ -81,59 +103,79 @@ export function carriedOver(state: AppState, date: string): Map<string, string> 
   return out;
 }
 
-type Slot = { subject: FoundationSubject; milestone: FoundationMilestone };
-
 /**
- * Open mandatory milestones for one tier. Courses (tiers 1–2) come back in
- * module order — module 12 assumes module 11. Practice (tier 3) is
- * interleaved across subjects so C, C++, LB, DSA and LSP all move together.
+ * Today's course missions. A milestone ticked today stays in today's plan, so
+ * a ticked item shows as done instead of vanishing and pulling the next one
+ * in. Carried work leads its track; each track then fills to its budget.
  */
-function openInTier(state: AppState, tier: FoundationTier): Slot[] {
-  const subjects = FOUNDATION_SUBJECTS.filter((s) => s.tier === tier);
-  const queues = subjects.map((subject) =>
-    subject.milestones
-      .filter((m) => m.mandatory && !state.foundation[m.id])
-      .map((milestone) => ({ subject, milestone })),
-  );
-  if (SEQUENTIAL_TIERS.has(tier)) return queues.flat();
+function nextFoundationMissions(state: AppState, date: string, recallMinutes = 0): FoundationMission[] {
+  const carried = carriedOver(state, date);
+  const doneToday = new Set(state.days[date]?.completed ?? []);
+  const openToday = (id: string) => !state.foundation[id] || doneToday.has(id);
+  const mission = ({ subject, milestone }: QueueSlot): FoundationMission => ({
+    kind: 'foundation',
+    subject,
+    milestone,
+    stream: streamOf(subject.tier),
+    carriedFrom: carried.get(milestone.id),
+  });
 
-  const out: Slot[] = [];
-  const longest = Math.max(0, ...queues.map((q) => q.length));
-  for (let i = 0; i < longest; i += 1) {
-    for (const q of queues) {
-      const slot = q[i];
-      if (slot) out.push(slot);
-    }
+  const queue = (stream: Stream): QueueSlot[] => {
+    const all = streamQueue(stream, openToday);
+    return [...all.filter((x) => carried.has(x.milestone.id)), ...all.filter((x) => !carried.has(x.milestone.id))];
+  };
+  const ai = queue('ai');
+  const dsa = queue('dsa');
+
+  if (ai.length === 0 && dsa.length === 0) {
+    // Every mandatory milestone is done: optional work, any tier, three a day.
+    return FOUNDATION_SUBJECTS.flatMap((subject) => subject.milestones.map((milestone) => ({ subject, milestone })))
+      .filter((x) => openToday(x.milestone.id))
+      .slice(0, MISSIONS_PER_DAY)
+      .map(mission);
   }
-  return out;
+
+  // Revision comes out of the AI track's first block, so it comes out of its budget.
+  const cap = streamCapacity(state, date);
+  const budget = budgetsFor({ ai: Math.max(0, cap.ai - recallMinutes), dsa: cap.dsa }, ai.length > 0, dsa.length > 0);
+  const minutes = (x: QueueSlot) => x.milestone.estMinutes;
+  return [
+    ...(budget.ai > 0 ? takeByBudget(ai, minutes, budget.ai) : []),
+    ...(budget.dsa > 0 ? takeByBudget(dsa, minutes, budget.dsa) : []),
+  ].map(mission);
 }
 
-function nextFoundationMissions(state: AppState, date: string): FoundationMission[] {
-  const carried = carriedOver(state, date);
-  const out: FoundationMission[] = [];
-  const seen = new Set<string>();
-  const take = ({ subject, milestone }: Slot) => {
-    if (out.length >= MISSIONS_PER_DAY || seen.has(milestone.id)) return;
-    seen.add(milestone.id);
-    out.push({ kind: 'foundation', subject, milestone, carriedFrom: carried.get(milestone.id) });
-  };
-
-  const everything: Slot[] = FOUNDATION_SUBJECTS.flatMap((subject) =>
-    subject.milestones.map((milestone) => ({ subject, milestone })),
-  );
-
-  // 1. Unfinished work from earlier days, in course order.
-  for (const s of everything) {
-    if (carried.has(s.milestone.id) && !state.foundation[s.milestone.id]) take(s);
+/** Milestone title lookup across every course. */
+function milestoneTitle(id: string): string | null {
+  for (const s of FOUNDATION_SUBJECTS) {
+    const m = s.milestones.find((x) => x.id === id);
+    if (m) return m.title;
   }
-  // 2. Next in priority order. Flattening the tiers means a nearly finished
-  //    tier tops up from the next one instead of leaving the day half empty —
-  //    the "can be mixed" case.
-  for (const tier of [1, 2, 3] as const) openInTier(state, tier).forEach(take);
-  // 3. Every mandatory milestone is done: optional work, any tier.
-  for (const s of everything) if (!state.foundation[s.milestone.id]) take(s);
+  return null;
+}
 
-  return out;
+/**
+ * What to revise before anything new: modules ticked one, three and seven
+ * days ago (spaced recall). With no history yet (the first days after a
+ * restart) it is the last two modules finished in the AI track's course order.
+ */
+function buildRecall(state: AppState, date: string): RecallItem | null {
+  const recent = [1, 3, 7]
+    .flatMap((n) => state.days[addDays(date, -n)]?.completed ?? [])
+    .filter((id, i, all) => all.indexOf(id) === i && milestoneTitle(id) !== null);
+  let ids = recent.slice(0, 4);
+  if (ids.length === 0) {
+    const finished = streamQueue('ai', (id) => Boolean(state.foundation[id]));
+    ids = finished.slice(-2).map((x) => x.milestone.id);
+  }
+  if (ids.length === 0) return null;
+  const modules = ids.map((id) => milestoneTitle(id) as string);
+  return {
+    id: RECALL_ID,
+    title: `Revise first: ${modules.join(' · ')}`,
+    modules,
+    minutes: Math.min(30, 15 + 5 * modules.length),
+  };
 }
 
 function nextTaskMissions(state: AppState, ctx: DayContext): TaskMission[] {
@@ -155,12 +197,15 @@ function nextTaskMissions(state: AppState, ctx: DayContext): TaskMission[] {
 
 function buildDsaMission(state: AppState, ctx: DayContext): DsaMission {
   const target = state.settings.dsaTargetPerDay;
+  // While Alpha is running, its parts carry the practice questions.
+  const active = streamQueue('dsa', (id) => !state.foundation[id]).length === 0;
 
   if (ctx.isSunday) {
     return {
       headline: 'Weekly timed set',
       note: 'Three problems under time, no hints. Log your solve times — that number is the one that matters.',
       target: 3,
+      active,
     };
   }
 
@@ -173,6 +218,7 @@ function buildDsaMission(state: AppState, ctx: DayContext): DsaMission {
         pattern: stats.pattern.id,
         note: `Flagged as your weakest pattern. ${stats.uniqueProblems} of ${stats.pattern.targetProblems} covered so far.`,
         target,
+        active,
       };
     }
   }
@@ -181,6 +227,7 @@ function buildDsaMission(state: AppState, ctx: DayContext): DsaMission {
     headline: `${target} problems, pattern-tagged`,
     note: 'Then re-solve one older problem cold. Retention is the metric, not the running total.',
     target,
+    active,
   };
 }
 
@@ -188,13 +235,14 @@ export function buildPlan(state: AppState, day: number = currentDay()): DailyPla
   const ctx = dayContext(day);
   const gateOpen = gateStatus(state).unlocked;
 
+  const recall = gateOpen ? null : buildRecall(state, ctx.date);
   const missions: Mission[] = gateOpen
     ? nextTaskMissions(state, ctx)
-    : nextFoundationMissions(state, ctx.date);
-
-  const plannedIds = missions.map((m) =>
-    m.kind === 'foundation' ? m.milestone.id : m.scored.task.id,
-  );
+    : nextFoundationMissions(state, ctx.date, recall?.minutes ?? 0);
+  const plannedIds = [
+    ...(recall ? [recall.id] : []),
+    ...missions.map((m) => (m.kind === 'foundation' ? m.milestone.id : m.scored.task.id)),
+  ];
 
   return {
     ctx,
@@ -203,11 +251,10 @@ export function buildPlan(state: AppState, day: number = currentDay()): DailyPla
     dsa: buildDsaMission(state, ctx),
     completedToday: state.days[ctx.date]?.completed ?? [],
     plannedIds,
-    estimatedMinutes: missions.reduce(
-      (sum, m) =>
-        sum + (m.kind === 'task' ? m.scored.task.estMinutes : m.milestone.estMinutes),
-      0,
-    ),
+    estimatedMinutes:
+      (recall?.minutes ?? 0) +
+      missions.reduce((sum, m) => sum + (m.kind === 'task' ? m.scored.task.estMinutes : m.milestone.estMinutes), 0),
     carriedCount: missions.filter((m) => m.carriedFrom).length,
+    recall,
   };
 }

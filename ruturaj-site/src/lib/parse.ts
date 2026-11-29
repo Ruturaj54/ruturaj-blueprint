@@ -200,6 +200,12 @@ export function parseState(raw: unknown): AppState {
   const interviewDate = iso(amazon.interviewDate);
   const interviewNote = str(amazon.interviewNote);
   const windowDays = num(program.amazonWindowDays);
+  const amazonPausedOn = iso(program.amazonPausedOn);
+  const kickoffRaw = isObj(program.kickoff) ? program.kickoff : {};
+  const kickoff =
+    iso(kickoffRaw.date) && typeof kickoffRaw.from === 'string' && HHMM.test(kickoffRaw.from)
+      ? { date: kickoffRaw.date as string, from: kickoffRaw.from }
+      : undefined;
 
   return {
     version: num(raw.version) ?? STATE_VERSION,
@@ -213,6 +219,8 @@ export function parseState(raw: unknown): AppState {
       amazonExtendedDays: Math.max(0, num(program.amazonExtendedDays) ?? 0),
       ...(amazonCompletedOn ? { amazonCompletedOn } : {}),
       ...(generalStartedOn ? { generalStartedOn } : {}),
+      ...(amazonPausedOn ? { amazonPausedOn } : {}),
+      ...(kickoff ? { kickoff } : {}),
     },
     amazon: {
       stage: STAGES.find((s) => s === amazon.stage) ?? DEFAULT_AMAZON.stage,

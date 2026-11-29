@@ -23,6 +23,8 @@ export interface ProgramInfo {
   /** Days since Day 1, 1-indexed. 0 before start. */
   day: number;
   phase: 'amazon' | 'general';
+  /** Amazon is paused (not finished): courses first, Amazon resumes later. */
+  amazonPaused: boolean;
   amazon: AmazonWindow;
   general: { started: boolean; startedOn: string | null; day: number; totalDays: number; daysLeft: number };
   /** Days from today to the application target date. */
@@ -48,6 +50,7 @@ export function programInfo(state: AppState, today: string = todayISO()): Progra
     startedOn,
     day,
     phase: p.phase,
+    amazonPaused: p.phase === 'general' && Boolean(p.amazonPausedOn),
     amazon: {
       day: Math.max(1, daysBetween(startedOn, today) + 1),
       windowDays,
@@ -79,6 +82,17 @@ export function startProgram(draft: AppState, today: string = todayISO()): void 
 /** Ends the Amazon intensive and makes the general roadmap the daily programme. */
 export function completeAmazonPhase(draft: AppState, today: string = todayISO()): void {
   draft.program.amazonCompletedOn = today;
+  delete draft.program.amazonPausedOn;
+  draft.program.phase = 'general';
+  draft.program.generalStartedOn ??= today;
+}
+
+/**
+ * Pauses the Amazon intensive without calling it finished: the courses become
+ * the daily programme, every Amazon log stays, and it resumes in one tap.
+ */
+export function pauseAmazonPhase(draft: AppState, today: string = todayISO()): void {
+  draft.program.amazonPausedOn = today;
   draft.program.phase = 'general';
   draft.program.generalStartedOn ??= today;
 }
@@ -87,6 +101,7 @@ export function completeAmazonPhase(draft: AppState, today: string = todayISO())
 export function reactivateAmazonPhase(draft: AppState): void {
   draft.program.phase = 'amazon';
   delete draft.program.amazonCompletedOn;
+  delete draft.program.amazonPausedOn;
 }
 
 /**

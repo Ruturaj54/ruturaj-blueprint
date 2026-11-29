@@ -60,6 +60,7 @@ export function buildMorning(d) {
   const body = [
     section('Today', dayHtml(d), prep ? C.amazon : C.accent),
     notes ? section('', notes) : '',
+    d.goal ? section('', card(paragraph(d.goal, { tone: C.fg, size: 14 }), C.accent)) : '',
     section('Tonight counts if', card(paragraph(d.win, { tone: C.fg, size: 14.5 }), C.success)),
     section('', quoteHtml(d.quote)),
   ].join('');

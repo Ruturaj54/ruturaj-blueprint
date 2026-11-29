@@ -169,7 +169,7 @@ truthy('before start: the Day 1 prep set is previewed under its block', renders[
 truthy('before start: CTA is Start Day 1', before.html.includes('Start Day 1'));
 check('two prep days have different subjects', buildMorning(renders.thursday[0]).subject === buildMorning(renders.weekday[0]).subject, false);
 truthy('Friday has two cold re-solves in the subject', buildMorning(renders.weekday[0]).subject.includes('2 cold re-solves'));
-truthy('the morning mail names the run and its time', before.html.includes(renders['before-start'][0].exercise.name) && before.html.includes('08:05'));
+truthy('the morning mail names the run and its time', before.html.includes(renders['before-start'][0].exercise.name) && before.html.includes('07:20'));
 truthy('every key row of the day is in the morning mail', renders['before-start'][0].rows.every((r) => before.html.includes(r.start)));
 check('the key rows are run, prep, freelance, dinner, lecture, walk', renders.thursday[0].rows.map((r) => r.id), ['am-move', 'block1', 'freelance', 'dinner', 'block2', 'walk']);
 truthy('the morning mail has the prep set with reasons', buildMorning(renders.weekday[0]).html.includes(renders.weekday[0].prepItems[0].reason.replace(/&/g, '&amp;')));
@@ -183,7 +183,8 @@ truthy('the evening mail lists what was already done', buildEvening(renders.week
 truthy('Sunday evening names the weekly review time', buildEvening(renders.sunday[1]).subject.includes('20:15') && buildEvening(renders.sunday[1]).html.includes('20:15'));
 truthy('interview mode leads with a Phase 3 item', renders['interview-4d'][0].plan.planned.find((p) => !p.revision)?.item.phase === 3);
 check('interview mode pauses the lecture', renders['interview-4d'][0].lecture.length, 0);
-truthy('general phase renders a roadmap subject', buildMorning(renders.general[0]).subject.includes('Roadmap'));
+truthy('general phase subject leads with the AI track', buildMorning(renders.general[0]).subject.includes('AI first:'));
+truthy('the general morning mail carries the 30-day goal line', /Apna AI\/ML: \d+ of \d+ modules/.test(buildMorning(renders.general[0]).text));
 for (const [label, [m, e]] of Object.entries(renders)) {
   const mm = buildMorning(m);
   const ee = buildEvening(e);

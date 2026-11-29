@@ -30,6 +30,9 @@
   --color-amazon: #d9770a;
   --color-amazon-soft: #fdf0e0;
   --color-amazon-ink: #7a3f00;
+  /* The DSA track (Apna Alpha). The AI track uses the accent. */
+  --color-dsa: #0f8f7e;
+  --color-dsa-soft: #e0f4f0;
 
   --font-display: 'Manrope', 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
@@ -65,6 +68,8 @@ html[data-theme='dark'] {
   --color-amazon: #f39a3b;
   --color-amazon-soft: #3a2410;
   --color-amazon-ink: #ffd6a8;
+  --color-dsa: #3cc7b1;
+  --color-dsa-soft: #0f2f2b;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
   color-scheme: dark;
 }
@@ -147,6 +152,12 @@ html[data-theme='dark'] {
   }
   .pb-safe {
     padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  /* The My Day hero: the same indigo-to-blue as the app icon, in both themes. */
+  .hero-gradient {
+    background:
+      radial-gradient(120% 90% at 100% 0%, rgb(127 156 255 / 0.35), transparent 55%),
+      linear-gradient(160deg, #1e2969 0%, #233a9e 55%, #2b57d9 100%);
   }
 }
 

@@ -36,6 +36,7 @@ export function morningText(d) {
     ...(d.yesterday.plan ? [line(`Last night you wrote: "${d.yesterday.plan}"`)] : []),
     ...(d.yesterday.activity ? [line(`Yesterday · ${d.yesterday.activity}`)] : []),
     ...(d.yesterday.plan || d.yesterday.activity ? [line()] : []),
+    ...(d.goal ? [line(d.goal), line()] : []),
     line(`TONIGHT COUNTS IF: ${d.win}`),
     line(),
     line(`"${q.line}"${q.by ? ` — ${q.by}` : ''}`),

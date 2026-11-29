@@ -1,4 +1,5 @@
-import { defaultState, isStaleEpoch, freshForNewEpoch, freshKeepingSettings, DATA_EPOCH, type AppState } from './schema';
+import { defaultState, isStaleEpoch, DATA_EPOCH, type AppState } from './schema';
+import { freshForNewEpoch, freshKeepingSettings } from './restart';
 import { parseState } from './parse';
 import { getPassphrase } from './passphrase';
 import { configureMission } from '@/engine/dates';

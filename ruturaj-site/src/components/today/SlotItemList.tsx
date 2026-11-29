@@ -9,7 +9,10 @@ const DOT: Record<SlotItem['kind'], string> = {
   lecture: 'bg-info',
   course: 'bg-accent',
   build: 'bg-accent',
-  dsa: 'bg-info',
+  dsa: 'bg-dsa',
+  ai: 'bg-accent',
+  alpha: 'bg-dsa',
+  recall: 'bg-warn',
 };
 
 /** The work placed inside one study block, with its done state from the day log. */

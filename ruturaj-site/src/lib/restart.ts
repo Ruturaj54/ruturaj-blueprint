@@ -1,0 +1,99 @@
+import { todayISO, istMinutes } from '@/engine/dates';
+import {
+  defaultState,
+  DEFAULT_SETTINGS,
+  DEFAULT_AMAZON,
+  DEFAULT_PROGRAM,
+  PREP_WINDOW_DAYS,
+  type AppState,
+  type Program,
+  type Settings,
+} from './schema';
+
+/* Restarts: the epoch migration and the manual reset. Split out of schema.ts
+   so each file stays under the 300-line rule. */
+
+/** Real-life records survive every restart: what he ran, walked and measured happened. */
+function keepRecords(fresh: AppState, from: AppState): void {
+  fresh.health.supplements = from.health.supplements;
+  fresh.health.labs = from.health.labs;
+  fresh.health.nextTestDate = from.health.nextTestDate;
+  fresh.health.focus = from.health.focus;
+  fresh.health.weight = from.health.weight;
+  fresh.health.sleep = from.health.sleep;
+  fresh.runs = from.runs;
+  fresh.activity = from.activity;
+  fresh.work = from.work;
+  fresh.applications = from.applications;
+}
+
+const hhmm = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+/**
+ * The rest of the restart day as study, when the restart happens in the
+ * afternoon. Before noon the normal day still has its blocks ahead; too close
+ * to dinner there is no room for a block, so neither gets a kickoff.
+ */
+export function kickoffFor(now: Date, today: string, settings: Settings): Program['kickoff'] {
+  if (todayISO(now) !== today) return undefined;
+  const [dh, dm] = settings.dinnerStart.split(':').map(Number);
+  const dinner = (dh ?? 20) * 60 + (dm ?? 0);
+  const from = Math.floor(istMinutes(now) / 15) * 15;
+  if (from < 12 * 60 || from > dinner - 45) return undefined;
+  return { date: today, from: hhmm(from) };
+}
+
+/**
+ * Epoch 7, the restart of 29 Nov 2026: today is Day 1.
+ *
+ * Forgotten, so the record starts clean: day logs, DSA attempts, deep-work
+ * sessions, habits, praise, weekly reviews, rest-day overrides. Kept: course
+ * ticks (finished lectures, not a streak), the prep tracker, the whole
+ * timetable with his new morning (wake 07:15, home warm-up, run at 07:30),
+ * and every real-life record. Surprise prep is paused, not completed: the
+ * courses are the daily programme and prep resumes in one tap.
+ */
+export function freshForNewEpoch(from: AppState, today: string = todayISO(), now: Date = new Date()): AppState {
+  const fresh = defaultState();
+  // A blob that was never written (a first deploy) stays "Day 1 is waiting".
+  if (from.updatedAt === new Date(0).toISOString()) return fresh;
+  fresh.settings = { ...from.settings };
+  fresh.settings.wakeTime = DEFAULT_SETTINGS.wakeTime;
+  fresh.settings.exerciseStart = DEFAULT_SETTINGS.exerciseStart;
+  fresh.settings.exerciseEnd = DEFAULT_SETTINGS.exerciseEnd;
+  fresh.amazon = structuredClone(from.amazon);
+  // Epoch 6 already wiped the older ticks; anything ticked since is real.
+  if (from.dataEpoch >= 6) {
+    fresh.foundation = { ...from.foundation };
+    fresh.tasks = structuredClone(from.tasks);
+    if (from.foundationUnlockedAt) fresh.foundationUnlockedAt = from.foundationUnlockedAt;
+    if (from.foundationOverride) fresh.foundationOverride = true;
+  }
+  keepRecords(fresh, from);
+  const { amazonCompletedOn: _done, kickoff: _kick, ...program } = from.program;
+  fresh.program = {
+    ...program,
+    amazonWindowDays: from.program.amazonWindowDays || PREP_WINDOW_DAYS,
+    amazonExtendedDays: 0,
+    startedOn: today,
+    phase: 'general',
+    generalStartedOn: today,
+    amazonPausedOn: today,
+  };
+  const kickoff = kickoffFor(now, today, fresh.settings);
+  if (kickoff) fresh.program.kickoff = kickoff;
+  return fresh;
+}
+
+/**
+ * The manual reset in Settings: a full start-over. Progress, the prep tracker
+ * and Day 1 go; the timetable, preferences and real-life records stay.
+ */
+export function freshKeepingSettings(from: AppState): AppState {
+  const fresh = defaultState();
+  fresh.settings = { ...DEFAULT_SETTINGS, ...from.settings };
+  fresh.amazon = { ...DEFAULT_AMAZON, items: {}, extras: {}, solidTopics: [] };
+  fresh.program = { ...DEFAULT_PROGRAM };
+  keepRecords(fresh, from);
+  return fresh;
+}

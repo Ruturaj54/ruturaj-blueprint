@@ -7,10 +7,11 @@ import { useAppState } from '@/hooks/useAppState';
 import { todayISO } from '@/engine/dates';
 import { programInfo } from '@/engine/program';
 import { todayWork } from '@/engine/today-items';
-import { daySlots, dayTypeOf } from '@/engine/schedule';
+import { daySlots, dayTypeFor, scheduleSettingsFor } from '@/engine/schedule';
 import { exerciseSlotFor } from '@/engine/fitness';
 import { DINNER_SLOT_IDS } from '@/data/meals';
 import { StartDayOne } from '@/components/home/StartDayOne';
+import { InstallHint } from '@/components/home/InstallHint';
 import { DayHeader } from '@/components/home/DayHeader';
 import { NowCard } from '@/components/home/NowCard';
 import { TodayPlan } from '@/components/home/TodayPlan';
@@ -41,7 +42,7 @@ export function MyDay({ navigate }: { navigate: (id: string) => void }) {
   const work = todayWork(state, today);
   const completed = new Set(state.days[today]?.completed ?? []);
   const firstOpen = work.items.find((i) => !completed.has(i.id));
-  const slots = daySlots(state.settings, dayTypeOf(today), exerciseSlotFor(state, today));
+  const slots = daySlots(scheduleSettingsFor(state, today), dayTypeFor(state, today), exerciseSlotFor(state, today));
   const lectureStart = slots.find((s) => s.study === 'lecture')?.start ?? null;
   const dinnerAt = slots.find((s) => DINNER_SLOT_IDS.has(s.id))?.start ?? null;
 
@@ -65,6 +66,7 @@ export function MyDay({ navigate }: { navigate: (id: string) => void }) {
         )}
       </AnimatePresence>
 
+      <InstallHint />
       <DayHeader info={info} work={work} today={today} navigate={navigate} />
       <NowCard items={work.items} date={today} onOpen={revealTimetable} />
       <TodayPlan work={work} date={today} lectureStart={lectureStart} navigate={navigate} />

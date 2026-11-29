@@ -7,6 +7,7 @@ export function ProgressRing({
   size = 150,
   stroke = 8,
   tone = 'var(--color-accent)',
+  track = 'var(--color-line)',
   children,
 }: {
   /** 0–100. */
@@ -14,6 +15,8 @@ export function ProgressRing({
   size?: number;
   stroke?: number;
   tone?: string;
+  /** The unfilled ring; pass a translucent white on a dark surface. */
+  track?: string;
   children?: ReactNode;
 }) {
   const reduce = useReducedMotion();
@@ -25,7 +28,7 @@ export function ProgressRing({
   return (
     <div className="relative grid shrink-0 place-items-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90" aria-hidden="true" focusable="false">
-        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="var(--color-line)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={track} strokeWidth={stroke} />
         <motion.circle
           cx={size / 2}
           cy={size / 2}

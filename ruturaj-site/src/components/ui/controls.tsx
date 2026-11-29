@@ -190,6 +190,7 @@ export function Stat({ value, label, tone, unit, flame }: { value: ReactNode; la
     danger: 'text-danger',
     info: 'text-info',
     amazon: 'text-amazon',
+    dsa: 'text-dsa',
   }[tone ?? 'default'];
   return (
     <div>
@@ -216,6 +217,7 @@ export function Banner({ icon, tone = 'info', children }: { icon?: ReactNode; to
     danger: 'border-danger/25 bg-danger-soft text-fg',
     info: 'border-info/25 bg-info-soft text-fg',
     amazon: 'border-amazon/30 bg-amazon-soft text-fg',
+    dsa: 'border-dsa/30 bg-dsa-soft text-fg',
   }[tone];
   return (
     <div className={cn('flex items-start gap-2.5 rounded-[12px] border px-3.5 py-3 text-[13px] leading-relaxed', cls)}>

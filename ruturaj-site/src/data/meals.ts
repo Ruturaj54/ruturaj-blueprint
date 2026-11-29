@@ -55,7 +55,7 @@ export function dinnerFor(date: string): Dinner {
 }
 
 /** The routine entries that are dinner, on any day type. */
-export const DINNER_SLOT_IDS: ReadonlySet<string> = new Set(['dinner', 'sat-dinner', 'sun-dinner']);
+export const DINNER_SLOT_IDS: ReadonlySet<string> = new Set(['dinner', 'sat-dinner', 'sun-dinner', 'k-dinner']);
 
 /**
  * The day's slots with tonight's plate written into the dinner entry and his

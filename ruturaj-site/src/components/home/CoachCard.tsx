@@ -8,7 +8,8 @@ import type { DailyPlan } from '@/engine/planner';
  * mission, with the evidence stated apart from the recommendation.
  */
 export function CoachCard({ plan }: { plan: DailyPlan }) {
-  const lead = plan.missions.find((m) => m.kind === 'foundation');
+  // The AI track leads the day, so its coaching card leads too.
+  const lead = plan.missions.find((m) => m.kind === 'foundation' && m.stream === 'ai') ?? plan.missions.find((m) => m.kind === 'foundation');
   if (!lead || lead.kind !== 'foundation') return null;
   const coach = coachFor(lead.subject.id);
   if (!coach) return null;

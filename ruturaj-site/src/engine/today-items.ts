@@ -39,15 +39,15 @@ export function amazonSlotItems(plan: AmazonDayPlan): SlotItem[] {
   }));
 }
 
+/**
+ * The general plan as timetable items, in the order the day runs: revision,
+ * the AI track, the DSA track, then pattern practice once Alpha is done.
+ */
 export function generalSlotItems(plan: DailyPlan): SlotItem[] {
-  const dsa: SlotItem = {
-    id: 'dsa-today',
-    title: plan.dsa.headline,
-    context: 'DSA',
-    minutes: plan.dsa.target * 25,
-    kind: 'dsa',
-  };
   const low = new Set(['watch', 'notes']);
+  const recall: SlotItem[] = plan.recall
+    ? [{ id: plan.recall.id, title: plan.recall.title, context: 'Revision', minutes: plan.recall.minutes, kind: 'recall' }]
+    : [];
   const missions = plan.missions.map<SlotItem>((m) =>
     m.kind === 'foundation'
       ? {
@@ -55,7 +55,7 @@ export function generalSlotItems(plan: DailyPlan): SlotItem[] {
           title: m.milestone.title,
           context: m.subject.name,
           minutes: m.milestone.estMinutes,
-          kind: low.has(m.milestone.proof) ? 'course' : 'build',
+          kind: m.stream === 'dsa' ? 'alpha' : 'ai',
           carried: Boolean(m.carriedFrom),
         }
       : {
@@ -67,7 +67,10 @@ export function generalSlotItems(plan: DailyPlan): SlotItem[] {
           carried: Boolean(m.carriedFrom),
         },
   );
-  return [dsa, ...missions];
+  const dsa: SlotItem[] = plan.dsa.active
+    ? [{ id: 'dsa-today', title: plan.dsa.headline, context: 'DSA', minutes: plan.dsa.target * 25, kind: 'dsa' }]
+    : [];
+  return [...recall, ...missions, ...dsa];
 }
 
 export function todayWork(state: AppState, date: string = todayISO()): TodayWork {
@@ -89,7 +92,7 @@ export function todayWork(state: AppState, date: string = todayISO()): TodayWork
   const general = buildPlan(state, clampDay(dayForDate(date)));
   const items = generalSlotItems(general);
   const minutes = items.reduce((n, i) => n + i.minutes, 0);
-  const lead = general.missions[0];
+  const lead = general.missions.find((m) => m.kind === 'foundation' && m.stream === 'ai') ?? general.missions[0];
   const focus = lead
     ? lead.kind === 'foundation'
       ? `${lead.subject.name} · ${lead.milestone.title}`

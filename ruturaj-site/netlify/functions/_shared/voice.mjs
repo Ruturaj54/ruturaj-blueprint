@@ -30,7 +30,10 @@ export function morningSubject(d) {
   const dow = DOW[weekdayOf(d.today)];
   const at = d.prepAt ?? '17:30';
   if (!d.started) return `${SUN} Day 1 starts today: run at ${d.runAt ?? '08:05'}, first problem at ${at}`;
-  if (d.phase === 'general') return `${SUN} Day ${d.general.day} · Roadmap: ${short(d.leadTitle)}`;
+  if (d.phase === 'general') {
+    const tail = d.items.some((i) => i.kind === 'alpha') ? ', then Java DSA' : ' + the next module';
+    return `${SUN} Day ${d.general.day} · AI first: ${short(d.leadTitle, 34)}${tail}`;
+  }
   if (d.mode === 'interview-day') return `${TARGET} Interview day. Checklist, breathe, go.`;
   if (d.mode === 'interview') {
     const lead = d.prepItems.find((i) => !i.revision) ?? d.prepItems[0];
@@ -92,7 +95,7 @@ export function morningHeadline(d) {
 export function headerLine(d) {
   const date = `${d.weekday} ${d.dateLabel}`;
   if (!d.started) return `${date} · press Start and today is Day 1`;
-  if (d.phase === 'general') return `${date} · Roadmap ${d.general.day} of ${d.general.totalDays}`;
+  if (d.phase === 'general') return `${date} · Day ${d.general.day} of ${d.general.totalDays}${d.amazonPaused ? ' · courses first' : ''}`;
   const a = d.amazon;
   return a.overrun ? `${date} · Surprise prep, past the ${a.windowDays}-day window` : `${date} · Surprise prep ${a.day} of ${a.windowDays}`;
 }

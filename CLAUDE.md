@@ -8,10 +8,16 @@ extendable; internal ids stay `amazon`) and then the **general roadmap**, whose 
 the date prep was marked complete and whose length runs to the switch target
 `TARGET_DATE` (28 Feb 2027). During prep the after-dinner lecture block holds the next
 Apna College module (`src/engine/lecture.ts`). A mission day runs 04:00→04:00 IST
-(`DAY_START_HOUR`). Timetable: `src/data/routine.ts` driven by `Settings` (wake 08:00,
-run 08:05–08:30, home 17:15, own time to 17:30, prep 17:30–19:30, freelance to 20:15,
-protein dinner to 21:00, lecture 21:00–22:15, 5 km walk and a call home to 23:15,
-revise and plan tomorrow to 23:45). Runs are morning-only; a day can be marked rest.
+(`DAY_START_HOUR`). Timetable: `src/data/routine.ts` driven by `Settings` (wake 07:15,
+home warm-up 07:20, run from 07:30 with the daily core set to 08:15, home 17:15, own
+time to 17:30, block 1 17:30–19:30, freelance to 20:15, protein dinner to 21:00,
+lecture 21:00–22:15, 5 km walk and a call home to 23:15, revise and plan tomorrow to
+23:45). Runs are morning-only; a day can be marked rest.
+
+**Since 29 Nov 2026 (epoch 7) surprise prep is paused, not finished**
+(`program.amazonPausedOn`): the courses are the daily programme and prep resumes in
+one tap with every log intact. An afternoon restart turns the rest of that day into
+study blocks (`program.kickoff`).
 
 **Naming.** In the UI and the mails it is "Surprise Prep" / "study for surprises", never
 "Amazon". The only exceptions are factual source labels on real data (official Amazon
@@ -69,11 +75,18 @@ No database server. No SSR. No Next.js. Push to `main` = live.
 
 - Copy is real UX writing: specific, direct, occasionally strict, never
   humiliating. It must read as written by a thoughtful person, not a template.
-- Course order for the general roadmap is fixed: Course 1 Apna College, Course 2
-  Five Minute Engineering, then practice (PPA, LB, DSA, LSP). Do not invent
-  expansions of those abbreviations.
+- The general roadmap runs two tracks a day (`src/engine/streams.ts`), each
+  opened by spaced revision of recent modules: the **AI track first** — Course 1
+  Apna College Prime AI/ML (his goal: done in 30 days, `COURSE1_GOAL_DAYS`),
+  Course 2 Five Minute Engineering, then practice (PPA, LSP) — and the **DSA
+  track**, Apna College Alpha (Java), built from the curriculum PDF he supplied
+  (`src/data/foundation/alpha.ts`). A track's budget is the real minutes of the
+  blocks it owns (`trackRoles`). The **AI sprint** (`settings.aiSprint`, on by
+  default) gives the weekday lecture block to the AI track too until Apna is
+  done. Do not invent expansions of PPA, LB, DSA or LSP.
 - Fitness tracks and informs. Never claim spot fat reduction; the honest note is
-  `FAT_LOSS_NOTE` in `src/data/fitness.ts`.
+  `FAT_LOSS_NOTE` in `src/data/fitness.ts`. Food guidance (`src/data/nutrition.ts`)
+  is labelled general guidance; never a dose or a diagnosis.
 - Dinners are vegetarian with eggs (no chicken, fish or meat). Protein figures in
   `src/data/meals.ts` are labelled rough estimates for the portion written.
 

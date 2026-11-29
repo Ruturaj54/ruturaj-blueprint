@@ -8,7 +8,8 @@ import { useAppState } from '@/hooks/useAppState';
 import { useClock } from '@/hooks/useClock';
 import {
   buildSchedule,
-  dayTypeOf,
+  dayTypeFor,
+  scheduleSettingsFor,
   slotAt,
   dayClock,
   formatHM,
@@ -24,6 +25,8 @@ import { TimelineRow, type RowTime } from './TimelineRow';
 import { TIMETABLE_ANCHOR_ID, useTimetableReveal } from './timetableReveal';
 
 const VIEWS: readonly DayType[] = ['weekday', 'saturday', 'sunday'];
+/** On a restart day the kickoff timetable leads the switcher. */
+const viewsFor = (today: DayType): readonly DayType[] => (today === 'kickoff' ? ['kickoff', ...VIEWS] : VIEWS);
 
 /** Open by default where there is room; a phone gets the one-line summary. */
 const startOpen = (): boolean => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches;
@@ -37,7 +40,7 @@ export function DayTimetable({ items, date }: { items: SlotItem[]; date: string 
   const state = useAppState();
   const reduce = useReducedMotion();
   const clock = useClock();
-  const todayType = dayTypeOf(date);
+  const todayType = dayTypeFor(state, date);
   const [view, setView] = useState<DayType>(todayType);
   const [open, setOpen] = useState(startOpen);
   useTimetableReveal(useCallback(() => setOpen(true), []));
@@ -45,7 +48,7 @@ export function DayTimetable({ items, date }: { items: SlotItem[]; date: string 
   const live = view === todayType;
   // A preview of another day type assumes the usual morning run.
   const exercise: ExerciseSlot = live ? exerciseSlotFor(state, date) : 'morning';
-  const schedule = buildSchedule(state.settings, items, view, exercise, dayModeFor(state, date));
+  const schedule = buildSchedule(scheduleSettingsFor(state, date), items, view, exercise, dayModeFor(state, date));
   const slots = withDinner(schedule.slots, date, state.settings.walkTargetKm);
   const completed = new Set(state.days[date]?.completed ?? []);
 
@@ -96,7 +99,7 @@ export function DayTimetable({ items, date }: { items: SlotItem[]; date: string 
               onChange={setView}
               layoutId="day-view"
               className="mb-3"
-              options={VIEWS.map((id) => ({ id, label: DAY_TYPE_LABEL[id], hint: id === todayType ? 'today' : undefined }))}
+              options={viewsFor(todayType).map((id) => ({ id, label: id === 'kickoff' ? 'Today' : DAY_TYPE_LABEL[id], hint: id === todayType && id !== 'kickoff' ? 'today' : undefined }))}
             />
             {!live && (
               <p className="mb-3 text-[12px] text-muted">

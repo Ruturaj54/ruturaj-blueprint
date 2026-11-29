@@ -1,57 +1,124 @@
 import type { AppState } from '@/lib/schema';
-import { FOUNDATION_SUBJECTS, TIER_LABEL, TIER_SHORT } from '@/data/foundation';
+import { FOUNDATION_SUBJECTS, TIER_LABEL, TIER_SHORT, streamOf, type Stream } from '@/data/foundation';
 import type { FoundationTier } from './types';
-import { currentDay, dateForDay, missionTotalDays } from './dates';
+import { currentDay, dateForDay, missionTotalDays, daysBetween } from './dates';
 import { missionPhases } from './mission';
+import { streamQueue, streamCapacity, budgetsFor, takeByBudget, type QueueSlot } from './streams';
 
 /**
- * The general roadmap in course order: Course 1 (Apna College), Course 2
- * (Five Minute Engineering), then practice, with a forecast finish day for
- * each at three missions a day. A forecast, not a promise.
+ * Both tracks in order, with a forecast finish day for each course: the
+ * planner's own daily budgets played forward from today over the work still
+ * unticked. A forecast, not a promise; a slow week moves it and a strong one
+ * pulls it in.
  */
 
-export const MISSIONS_PER_DAY = 3;
+/** He set the goal on 29 Nov 2026: Apna College Prime AI/ML in about a month. */
+export const COURSE1_GOAL_DAYS = 30;
 
 export type CourseStatus = 'done' | 'active' | 'next' | 'queued';
 
 export interface CourseProgress {
   tier: FoundationTier;
+  stream: Stream;
   label: string;
   short: string;
   total: number;
   done: number;
   pct: number;
+  /** Minutes of mandatory work still open. */
+  minutesLeft: number;
   status: CourseStatus;
   etaDay: number | null;
   etaDate: string | null;
 }
 
-export function courseProgress(state: AppState, day: number = currentDay()): CourseProgress[] {
-  let cumulative = 0;
-  let unfinishedSeen = 0;
-  const total = missionTotalDays();
+/** Roadmap day on which each tier's last mandatory milestone is planned. */
+function forecast(state: AppState, fromDay: number): Map<FoundationTier, number> {
+  const open = (id: string) => !state.foundation[id];
+  const queues: Record<Stream, QueueSlot[]> = { ai: streamQueue('ai', open), dsa: streamQueue('dsa', open) };
+  const lastOf = new Map<FoundationTier, string>();
+  for (const q of Object.values(queues)) for (const x of q) lastOf.set(x.subject.tier, x.milestone.id);
+  const eta = new Map<FoundationTier, number>();
+  const horizon = fromDay + 400;
+  // About what the daily revision takes out of the AI track's first block.
+  const RECALL = 25;
 
-  return ([1, 2, 3] as const).map((tier) => {
+  for (let day = fromDay; day < horizon && (queues.ai.length || queues.dsa.length); day += 1) {
+    const date = dateForDay(day);
+    const cap = streamCapacity(state, date);
+    const budget = budgetsFor({ ai: Math.max(0, cap.ai - RECALL), dsa: cap.dsa }, queues.ai.length > 0, queues.dsa.length > 0);
+    for (const stream of ['ai', 'dsa'] as const) {
+      if (budget[stream] <= 0 || queues[stream].length === 0) continue;
+      const taken = takeByBudget(queues[stream], (x) => x.milestone.estMinutes, budget[stream]);
+      queues[stream] = queues[stream].slice(taken.length);
+      for (const x of taken) if (lastOf.get(x.subject.tier) === x.milestone.id) eta.set(x.subject.tier, day);
+    }
+  }
+  return eta;
+}
+
+export function courseProgress(state: AppState, day: number = currentDay()): CourseProgress[] {
+  const total = missionTotalDays();
+  const eta = forecast(state, day);
+  const seen: Record<Stream, number> = { ai: 0, dsa: 0 };
+
+  return ([1, 2, 3, 0] as const).map((tier) => {
+    const stream = streamOf(tier);
     const milestones = FOUNDATION_SUBJECTS.filter((s) => s.tier === tier).flatMap((s) => s.milestones.filter((m) => m.mandatory));
     const count = milestones.length;
-    const done = milestones.filter((m) => state.foundation[m.id]).length;
-    const left = count - done;
-    cumulative += left;
-    const status: CourseStatus = left === 0 ? 'done' : (['active', 'next'] as const)[unfinishedSeen] ?? 'queued';
-    if (left > 0) unfinishedSeen += 1;
-    const etaDay = left === 0 ? null : day + Math.ceil(cumulative / MISSIONS_PER_DAY) - 1;
+    const open = milestones.filter((m) => !state.foundation[m.id]);
+    const left = open.length;
+    // Within a track: the first unfinished course is active, the next one is next.
+    const status: CourseStatus = left === 0 ? 'done' : (['active', 'next'] as const)[seen[stream]] ?? 'queued';
+    if (left > 0) seen[stream] += 1;
+    const etaDay = left === 0 ? null : eta.get(tier) ?? null;
     return {
       tier,
+      stream,
       label: TIER_LABEL[tier],
       short: TIER_SHORT[tier],
       total: count,
-      done,
-      pct: count === 0 ? 100 : Math.round((done / count) * 100),
+      done: count - left,
+      pct: count === 0 ? 100 : Math.round(((count - left) / count) * 100),
+      minutesLeft: open.reduce((n, m) => n + m.estMinutes, 0),
       status,
       etaDay,
       etaDate: etaDay === null || etaDay > total ? null : dateForDay(etaDay),
     };
   });
+}
+
+export interface CourseGoal {
+  goalDay: number;
+  goalDate: string;
+  /** Forecast finish day of Course 1; null once done. */
+  etaDay: number | null;
+  done: boolean;
+  /** Modules he should have ticked by the end of today to be on the straight-line pace. */
+  expected: number;
+  ticked: number;
+  total: number;
+  /** Modules behind the straight-line pace; negative when ahead. */
+  behind: number;
+  daysLeft: number;
+}
+
+/** Course 1 against the 30-day goal: the forecast, and a simple straight-line pace check. */
+export function course1Goal(state: AppState, day: number = currentDay()): CourseGoal {
+  const c1 = courseProgress(state, day).find((c) => c.tier === 1) as CourseProgress;
+  const goalDate = dateForDay(COURSE1_GOAL_DAYS);
+  const expected = Math.min(c1.total, Math.round((c1.total * Math.min(day, COURSE1_GOAL_DAYS)) / COURSE1_GOAL_DAYS));
+  return {
+    goalDay: COURSE1_GOAL_DAYS,
+    goalDate,
+    etaDay: c1.etaDay,
+    done: c1.status === 'done',
+    expected,
+    ticked: c1.done,
+    total: c1.total,
+    behind: expected - c1.done,
+    daysLeft: Math.max(0, daysBetween(dateForDay(day), goalDate) + 1),
+  };
 }
 
 /** The Foundation Gate deadline: the last day of phase 1. */

@@ -49,6 +49,12 @@ export interface Settings {
   walkTargetKm: number;
   /** During surprise prep, the lecture block holds the next Apna College module. */
   parallelLecture: boolean;
+  /**
+   * His 30-day goal for Apna College Prime AI/ML: while it has modules open,
+   * the weekday lecture block goes to the AI track too and Java DSA runs at
+   * the weekend. Off: Java DSA gets the lecture block every night.
+   */
+  aiSprint: boolean;
   /* email */
   timezone: string;
   morningEmailTime: string;
@@ -71,9 +77,11 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   settingsVersion: SETTINGS_VERSION,
   name: 'Ruturaj',
-  wakeTime: '08:00',
-  exerciseStart: '08:05',
-  exerciseEnd: '08:30',
+  // 29 Nov 2026: wake 07:15, ten minutes of warm-up at home, out at 07:30,
+  // run and the daily core set back by 08:15.
+  wakeTime: '07:15',
+  exerciseStart: '07:20',
+  exerciseEnd: '08:15',
   officeStart: '09:15',
   officeEnd: '17:15',
   officeStudyHours: 0,
@@ -90,6 +98,7 @@ export const DEFAULT_SETTINGS: Settings = {
   weekendSleepTime: '23:45',
   walkTargetKm: 5,
   parallelLecture: true,
+  aiSprint: true,
   timezone: 'Asia/Kolkata',
   morningEmailTime: '07:45',
   eveningEmailTime: '17:15',

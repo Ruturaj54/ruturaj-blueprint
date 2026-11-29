@@ -16,9 +16,11 @@ export const firstSentence = (s) => {
 
 function generalReason(item, mission, plan) {
   if (item.kind === 'dsa') return firstSentence(plan?.dsa?.note) || 'Daily DSA target';
+  if (item.kind === 'recall') return 'Recall from memory, then check your notes';
   if (!mission) return 'Next in course order';
   if (mission.carriedFrom) return `Planned on ${formatShort(mission.carriedFrom)} and still open`;
-  if (mission.kind === 'foundation') return `${mission.subject.name} · next in course order`;
+  if (mission.kind === 'foundation' && mission.stream === 'dsa') return 'Java DSA · lecture plus its questions';
+  if (mission.kind === 'foundation') return `${mission.subject.name} · AI track, in course order`;
   return mission.scored.reasons[0]?.label ?? 'Ranked by the priority engine';
 }
 
@@ -173,7 +175,7 @@ export function objectiveFor(d) {
   const n = plural(d.prepItems.length, 'item');
   const hm = formatHM(d.prepMinutes);
   if (!d.started) return `Day 1 is waiting. Press Start and today becomes Day 1: ${d.focus}, ${n}, ${hm}.`;
-  if (d.phase === 'general') return `${d.leadTitle}: ${plural(d.items.length, 'item')}, ${formatHM(d.minutes)}.`;
+  if (d.phase === 'general') return `Revise, then ${d.leadTitle}: ${plural(d.items.length, 'item')}, ${formatHM(d.minutes)}.`;
   if (d.mode === 'interview-day') return `Interview day. No new problems; the day-of checklist (${AMAZON_DAYOF.length} items) is in Surprise Prep.`;
   if (d.mode === 'done') return d.prepItems.length ? `Curriculum complete. ${n} of revision, ${hm}.` : 'Curriculum complete. Nothing is due today.';
   if (d.mode === 'interview') return `${plural(d.interview.daysTo, 'day')} to the interview. ${d.focus}: ${n}, ${hm}.`;
@@ -185,6 +187,15 @@ const joinAnd = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(
 /** The one measurable line that makes tonight count, from what is actually planned. */
 export function winConditionFor(d) {
   if (!d.started) return 'Day 1 started in the app, so tomorrow’s mail is Day 2';
+  if (d.phase === 'general' && !d.generalPlan?.gateOpen) {
+    const ai = d.items.filter((i) => i.kind === 'ai').length;
+    const alpha = d.items.filter((i) => i.kind === 'alpha').length;
+    const parts = [];
+    if (d.items.some((i) => i.kind === 'recall')) parts.push('revision first');
+    if (ai) parts.push(`${plural(ai, 'AI module')} ticked with the code pushed`);
+    if (alpha) parts.push(`${plural(alpha, 'Java DSA part')} with its questions`);
+    if (parts.length) return joinAnd(parts);
+  }
   const pool = d.phase === 'general' ? d.items : d.prepItems;
   const problems = pool.filter((i) => i.itemKind === 'Problem').length;
   const revisions = pool.filter((i) => i.revision).length;

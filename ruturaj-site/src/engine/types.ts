@@ -108,12 +108,11 @@ export interface FoundationMilestone {
 }
 
 /**
- * Priority tier. The planner clears tier 1 before tier 2, and tier 2 before
- * tier 3 — Ruturaj's stated order: Apna College first, then Five Minute
- * Engineering, then his own PPA/LB/LSP/DSA practice. Mixing is allowed: when
- * the current tier has nothing workable left, the planner pulls forward.
+ * Tier 0 is the DSA track (Apna Alpha, Java), which runs every day in
+ * parallel. Tiers 1–3 are the AI track, walked in his stated order: Apna
+ * College Prime AI/ML, then Five Minute Engineering, then his own practice.
  */
-export type FoundationTier = 1 | 2 | 3;
+export type FoundationTier = 0 | 1 | 2 | 3;
 
 /**
  * "Ruturaj, do this — it will help you." The recommendation and the evidence

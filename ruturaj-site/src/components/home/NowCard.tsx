@@ -4,7 +4,7 @@ import { Card, Chip, ProgressBar } from '@/components/ui/primitives';
 import { useAppState } from '@/hooks/useAppState';
 import { useClock } from '@/hooks/useClock';
 import { spring } from '@/lib/motion';
-import { buildSchedule, dayTypeOf, slotAt, nextSlot, formatHM, blockMinutes, dayClock, type SlotItem } from '@/engine/schedule';
+import { buildSchedule, dayTypeFor, scheduleSettingsFor, slotAt, nextSlot, formatHM, blockMinutes, dayClock, type SlotItem } from '@/engine/schedule';
 import { exerciseSlotFor } from '@/engine/fitness';
 import { dayModeFor } from '@/engine/today-items';
 import { DAY_TYPE_LABEL } from '@/data/routine';
@@ -36,7 +36,7 @@ export function NowCard({ items, date, onOpen }: { items: SlotItem[]; date: stri
   const state = useAppState();
   const reduce = useReducedMotion();
   const clock = useClock();
-  const schedule = buildSchedule(state.settings, items, dayTypeOf(date), exerciseSlotFor(state, date), dayModeFor(state, date));
+  const schedule = buildSchedule(scheduleSettingsFor(state, date), items, dayTypeFor(state, date), exerciseSlotFor(state, date), dayModeFor(state, date));
   const slots = withDinner(schedule.slots, date, state.settings.walkTargetKm);
   const now = slotAt(slots, clock);
   const next = nextSlot(slots, clock) ?? slots[0] ?? null;

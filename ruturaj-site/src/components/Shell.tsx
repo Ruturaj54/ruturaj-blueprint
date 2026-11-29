@@ -3,7 +3,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { MoreHorizontal, X, Cloud, CloudOff, RefreshCw, Lock, ServerCog, Sun, Moon } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
-import { NAV_ITEMS, PRIMARY_NAV, OVERFLOW_NAV } from '@/nav';
+import { navFor } from '@/nav';
 import { useSyncStatus, useAppState, useUpdateState } from '@/hooks/useAppState';
 import { currentResolvedTheme } from '@/hooks/useTheme';
 import { programInfo } from '@/engine/program';
@@ -62,7 +62,7 @@ function DayChip() {
     <span className="tnum inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface px-2.5 py-[3px] text-[11px] font-medium text-fg">
       Day {info.day}
       <span className={cn('text-[10px] uppercase tracking-wide', info.phase === 'amazon' ? 'text-amazon' : 'text-accent')}>
-        {info.phase === 'amazon' ? 'Prep' : 'Roadmap'}
+        {info.phase === 'amazon' ? 'Prep' : 'Courses'}
       </span>
     </span>
   );
@@ -71,6 +71,8 @@ function DayChip() {
 export function Shell({ route, navigate, children }: { route: string; navigate: (next: string) => void; children: ReactNode }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const reduce = useReducedMotion();
+  const phase = useAppState().program.phase;
+  const { all: NAV_ITEMS, primary: PRIMARY_NAV, overflow: OVERFLOW_NAV } = navFor(phase);
   const overflowActive = OVERFLOW_NAV.some((n) => n.id === route);
 
   const go = (id: string) => {

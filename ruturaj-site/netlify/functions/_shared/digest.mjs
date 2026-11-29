@@ -34,10 +34,20 @@ export async function readState() {
 /** "Day 9 · Binary search" -> "Binary search"; the roadmap focus is returned as is. */
 const topicOf = (focus) => focus.replace(/^Day \d+ · /, '');
 
+/** The AI track leads the day, so its first module names it. */
 function leadTitle(work) {
-  const m = work.general?.missions[0];
+  const missions = work.general?.missions ?? [];
+  const m = missions.find((x) => x.kind === 'foundation' && x.stream === 'ai') ?? missions[0];
   if (!m) return work.general?.dsa.headline ?? 'Roadmap';
-  return m.kind === 'foundation' ? `${m.subject.name} · ${m.milestone.title}` : m.scored.task.title;
+  return m.kind === 'foundation' ? m.milestone.title : m.scored.task.title;
+}
+
+/** "Apna AI/ML: 3 of 58 · goal 28 Dec · on the 30-day pace." */
+function goalLine(state, day) {
+  const g = E.course1Goal(state, day);
+  if (g.done) return 'Apna AI/ML complete. Five Minute Engineering leads the AI track now.';
+  const pace = g.behind > 0 ? `${g.behind} behind the 30-day pace` : g.behind < 0 ? `${-g.behind} ahead of the 30-day pace` : 'on the 30-day pace';
+  return `Apna AI/ML: ${g.ticked} of ${g.total} modules · goal ${E.formatShort(g.goalDate)} · ${pace}.`;
 }
 
 function workoutLabel(logged) {
@@ -67,15 +77,15 @@ export function buildDigest(raw, now = new Date()) {
   // A blob from an older epoch is read the way the app will rewrite it: old
   // progress dropped, Day 1 re-anchored to today. The mail never resurrects it.
   const parsed = E.parseState(raw);
-  const state = E.isStaleEpoch(parsed) ? E.freshForNewEpoch(parsed, E.todayISO(now)) : parsed;
+  const state = E.isStaleEpoch(parsed) ? E.freshForNewEpoch(parsed, E.todayISO(now), now) : parsed;
   E.configureMission(state.program.phase === 'general' ? state.program.generalStartedOn : null);
 
   const today = E.todayISO(now);
   const yesterday = E.addDays(today, -1);
   const info = E.programInfo(state, today);
   const work = E.todayWork(state, today);
-  const dayType = E.dayTypeOf(today);
-  const schedule = E.buildSchedule(state.settings, work.items, dayType, E.exerciseSlotFor(state, today), E.dayModeFor(state, today));
+  const dayType = E.dayTypeFor(state, today);
+  const schedule = E.buildSchedule(E.scheduleSettingsFor(state, today), work.items, dayType, E.exerciseSlotFor(state, today), E.dayModeFor(state, today));
   const slots = E.withDinner(schedule.slots, today, state.settings.walkTargetKm);
   const session = E.sessionFor(state, today);
   const plan = work.amazon ?? null;
@@ -178,6 +188,8 @@ export function buildDigest(raw, now = new Date()) {
   };
   d.objective = objectiveFor(d);
   d.win = winConditionFor(d);
+  d.amazonPaused = info.amazonPaused;
+  d.goal = work.phase === 'general' && !work.general?.gateOpen ? goalLine(state, info.general.day) : null;
   d.evening = eveningLineFor(dayLog, info.day);
   return d;
 }

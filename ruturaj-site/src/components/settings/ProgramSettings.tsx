@@ -1,8 +1,8 @@
-import { Flag, CheckCircle2, RotateCcw, CalendarCheck } from 'lucide-react';
+import { Flag, PauseCircle, RotateCcw, CalendarCheck } from 'lucide-react';
 import { Card, Chip, inputCls } from '@/components/ui/primitives';
 import { Field } from '@/components/ui/controls';
 import { useAppState, useUpdateState } from '@/hooks/useAppState';
-import { programInfo, startProgram, completeAmazonPhase, reactivateAmazonPhase, setDayOne } from '@/engine/program';
+import { programInfo, startProgram, pauseAmazonPhase, reactivateAmazonPhase, setDayOne } from '@/engine/program';
 import { formatLong, formatShort, istDateISO } from '@/engine/dates';
 import { ConfirmAction } from './ConfirmAction';
 import { Readout } from './Readout';
@@ -70,21 +70,21 @@ export function ProgramSettings() {
           label="Current phase"
           value={
             <Chip tone={info.phase === 'amazon' ? 'amazon' : 'accent'}>
-              {info.phase === 'amazon' ? 'Surprise prep' : 'General roadmap'}
+              {info.phase === 'amazon' ? 'Surprise prep' : info.amazonPaused ? 'Courses · prep paused' : 'General roadmap'}
             </Chip>
           }
         />
         <Readout
-          label="Prep completed on"
-          value={program.amazonCompletedOn ? formatShort(program.amazonCompletedOn) : 'Not yet'}
-          tone={program.amazonCompletedOn ? 'default' : 'muted'}
+          label={program.amazonPausedOn ? 'Prep paused on' : 'Prep completed on'}
+          value={program.amazonPausedOn ? formatShort(program.amazonPausedOn) : program.amazonCompletedOn ? formatShort(program.amazonCompletedOn) : 'Not yet'}
+          tone={program.amazonPausedOn || program.amazonCompletedOn ? 'default' : 'muted'}
         />
         <Readout
           label="General roadmap Day 1"
           value={
             program.generalStartedOn
               ? `${formatShort(program.generalStartedOn)} · Day ${info.general.day} of ${info.general.totalDays}`
-              : 'Set when surprise prep is marked complete'
+              : 'Set when surprise prep is paused or complete'
           }
           tone={program.generalStartedOn ? 'default' : 'muted'}
         />
@@ -105,19 +105,19 @@ export function ProgramSettings() {
 
         {info.started && info.phase === 'amazon' && (
           <ConfirmAction
-            icon={<CheckCircle2 size={15} />}
-            label="Mark surprise prep complete"
-            confirmLabel="Yes, complete surprise prep"
+            icon={<PauseCircle size={15} />}
+            label="Pause prep, courses first"
+            confirmLabel="Yes, pause surprise prep"
             tone="accent"
-            explain="From today the general roadmap is the daily programme, with its own Day 1. Nothing is deleted: every prep log, tick and note stays, and you can reactivate it any time."
-            onConfirm={() => update((draft) => completeAmazonPhase(draft))}
+            explain="From today the courses are the daily programme: Apna AI/ML first, Java DSA alongside. Nothing is deleted: every prep log, tick and note stays, and prep resumes in one tap."
+            onConfirm={() => update((draft) => pauseAmazonPhase(draft))}
           />
         )}
 
         {info.started && info.phase === 'general' && (
           <ConfirmAction
             icon={<RotateCcw size={15} />}
-            label="Reactivate surprise prep"
+            label={info.amazonPaused ? 'Resume surprise prep' : 'Reactivate surprise prep'}
             confirmLabel="Yes, reactivate prep"
             tone="amazon"
             explain="Prep goes back to being the daily priority, for example when the interview invitation lands. Nothing is deleted: the roadmap keeps its Day 1 and every tick, and its day count carries on."

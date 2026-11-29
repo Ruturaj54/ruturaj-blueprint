@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useAppState, useUpdateState } from '@/hooks/useAppState';
 import { tierList, type AmazonDayPlan } from '@/engine/amazon-plan';
 import type { Priority } from '@/engine/types';
-import { programInfo, completeAmazonPhase, reactivateAmazonPhase, extendAmazonWindow, setAmazonWindow } from '@/engine/program';
+import { programInfo, completeAmazonPhase, pauseAmazonPhase, reactivateAmazonPhase, extendAmazonWindow, setAmazonWindow } from '@/engine/program';
 import { formatShort } from '@/engine/dates';
 import { formatHM } from '@/engine/schedule';
 import { Card, Button, PriorityPill } from '@/components/ui/primitives';
@@ -35,15 +35,19 @@ export function WindowCard({ plan }: { plan: AmazonDayPlan }) {
 
   const title = !info.started
     ? 'Day 1 not started'
-    : info.phase === 'general'
-      ? 'Surprise prep complete'
+    : info.amazonPaused
+      ? 'Paused — courses first'
+      : info.phase === 'general'
+        ? 'Surprise prep complete'
       : w.overrun
         ? 'Window over'
         : `Day ${w.day} of ${w.windowDays}`;
   const sub = !info.started
     ? 'Press Start Day 1 on My Day. Until then this previews Day 1.'
-    : info.phase === 'general'
-      ? `Marked complete${state.program.amazonCompletedOn ? ` on ${formatDMY(state.program.amazonCompletedOn)}` : ''}. The general roadmap is the daily programme.`
+    : info.amazonPaused
+      ? `Paused${state.program.amazonPausedOn ? ` on ${formatDMY(state.program.amazonPausedOn)}` : ''} so Apna AI/ML, Five Minute Engineering and Java DSA come first. Every log here is kept; resume when the courses are done or the interview call comes.`
+      : info.phase === 'general'
+        ? `Marked complete${state.program.amazonCompletedOn ? ` on ${formatDMY(state.program.amazonCompletedOn)}` : ''}. The general roadmap is the daily programme.`
       : w.overrun
         ? `The ${w.windowDays}-day window ended ${formatShort(w.endsOn)}. Extend it or mark the phase complete.`
         : `Started ${formatShort(info.startedOn)} · ends ${formatShort(w.endsOn)}${state.program.amazonExtendedDays ? ` · extended by ${state.program.amazonExtendedDays} days` : ''}`;
@@ -115,7 +119,7 @@ export function WindowCard({ plan }: { plan: AmazonDayPlan }) {
       <div className="mt-4 border-t border-line pt-4">
         {info.phase === 'general' ? (
           <Button variant="amazon" onClick={() => update((d) => reactivateAmazonPhase(d))}>
-            Reactivate surprise prep as today&rsquo;s priority
+            {info.amazonPaused ? 'Resume surprise prep as today’s priority' : 'Reactivate surprise prep as today’s priority'}
           </Button>
         ) : confirm ? (
           <div className="rounded-[12px] border border-line bg-raised p-3">
@@ -139,9 +143,14 @@ export function WindowCard({ plan }: { plan: AmazonDayPlan }) {
             </div>
           </div>
         ) : (
-          <Button variant="outline" onClick={() => setConfirm(true)}>
-            Mark surprise prep complete
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => update((d) => pauseAmazonPhase(d))}>
+              Pause prep, courses first
+            </Button>
+            <Button variant="ghost" onClick={() => setConfirm(true)}>
+              Mark surprise prep complete
+            </Button>
+          </div>
         )}
       </div>
     </Card>

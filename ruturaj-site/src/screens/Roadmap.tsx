@@ -60,7 +60,7 @@ export function Roadmap({ navigate }: { navigate: (id: string) => void }) {
           <>
             <TabIntro
               title="Phase A · Fundamentals"
-              body={`Apna College → Five Minute Engineering → PPA / LB / DSA / LSP (about ${MANDATORY_HOURS}h)`}
+              body={`AI track first: Apna College → Five Minute Engineering → PPA / LSP. Java DSA alongside: Apna Alpha (about ${MANDATORY_HOURS}h)`}
             />
             <GateCard />
             <CoursePlan onOpen={openSubjects} />

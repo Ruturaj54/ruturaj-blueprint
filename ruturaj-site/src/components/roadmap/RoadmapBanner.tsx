@@ -42,12 +42,17 @@ export function RoadmapBanner({ navigate }: { navigate: (id: string) => void }) 
   return (
     <Card tone="accent">
       <p className="tnum font-display text-[17px] font-bold leading-snug">
-        Roadmap · Day {ctx.day} of {info.general.totalDays} · {ctx.phase.label} {ctx.phase.title}
+        Day {ctx.day} of {info.general.totalDays} · {ctx.phase.label} {ctx.phase.title}
       </p>
       <p className="tnum mt-1.5 text-[13px] leading-relaxed text-muted">
         Day {ctx.dayInPhase} of {ctx.phase.label} · {ctx.daysLeft} days to {target}
       </p>
       <p className="mt-1 text-[11px] uppercase tracking-[0.1em] text-faint">{ctx.phase.focus}</p>
+      {info.amazonPaused && (
+        <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
+          Surprise prep is paused, not dropped: it waits in More, with every log intact, until the courses are done.
+        </p>
+      )}
     </Card>
   );
 }

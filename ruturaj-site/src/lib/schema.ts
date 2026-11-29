@@ -8,8 +8,7 @@ import type {
   HealthState,
   WeeklyReview,
 } from './records';
-import { todayISO } from '@/engine/dates';
-import { DEFAULT_SETTINGS, PREFERENCE_KEYS, type Settings } from './settings';
+import { DEFAULT_SETTINGS, type Settings } from './settings';
 
 export { SETTINGS_VERSION, DEFAULT_SETTINGS, PREFERENCE_KEYS } from './settings';
 export type { Settings, Theme } from './settings';
@@ -43,8 +42,12 @@ export const STATE_VERSION = 3;
  * next mail) first reads the new epoch, so that day is Day 1. The prep window
  * goes to the tracker's full 28 days, because his weekday prep block is now
  * two hours rather than five.
+ *
+ * Epoch 7 (29 Nov 2026): the restart after an inconsistent week. Day 1 is
+ * the day the app is next opened; surprise prep pauses so the courses come
+ * first. See freshForNewEpoch in restart.ts.
  */
-export const DATA_EPOCH = 6;
+export const DATA_EPOCH = 7;
 
 /* ---------- program: Day 1, phases ---------------------------------------- */
 
@@ -61,6 +64,10 @@ export interface Program {
   amazonWindowDays: number;
   amazonExtendedDays: number;
   amazonCompletedOn?: string;
+  /** Set while surprise prep is paused (not finished) so the courses come first. */
+  amazonPausedOn?: string;
+  /** A restart made in the afternoon: that day's remaining hours become study blocks from `from`. */
+  kickoff?: { date: string; from: string };
   /** Day 1 of the general roadmap; set when the Amazon phase is marked complete. */
   generalStartedOn?: string;
 }
@@ -175,48 +182,4 @@ export const PRIORITY_LABEL: Record<Priority, string> = {
 
 export function isStaleEpoch(state: AppState): boolean {
   return state.dataEpoch < DATA_EPOCH;
-}
-
-/**
- * A clean start for a new epoch: old progress goes; preferences, the prep
- * tracker and real-life records stay; a started programme re-anchors to today.
- */
-export function freshForNewEpoch(from: AppState, today: string = todayISO()): AppState {
-  const fresh = defaultState();
-  for (const key of PREFERENCE_KEYS) {
-    (fresh.settings as unknown as Record<string, unknown>)[key] = from.settings[key];
-  }
-  fresh.amazon = structuredClone(from.amazon);
-  fresh.program = {
-    ...from.program,
-    amazonWindowDays: PREP_WINDOW_DAYS,
-    amazonExtendedDays: 0,
-    ...(from.program.startedOn ? { startedOn: today } : {}),
-    ...(from.program.generalStartedOn ? { generalStartedOn: today } : {}),
-    ...(from.program.amazonCompletedOn ? { amazonCompletedOn: today } : {}),
-  };
-  fresh.health.supplements = from.health.supplements;
-  fresh.health.labs = from.health.labs;
-  fresh.health.nextTestDate = from.health.nextTestDate;
-  fresh.health.focus = from.health.focus;
-  fresh.health.weight = from.health.weight;
-  fresh.health.sleep = from.health.sleep;
-  // Real-life records survive every restart (records.ts): what he ran and walked happened.
-  fresh.runs = from.runs;
-  fresh.activity = from.activity;
-  fresh.work = from.work;
-  fresh.applications = from.applications;
-  return fresh;
-}
-
-/**
- * The manual reset in Settings: a full start-over. Progress, the prep tracker
- * and Day 1 go; the timetable, preferences and real-life records stay.
- */
-export function freshKeepingSettings(from: AppState): AppState {
-  const fresh = freshForNewEpoch(from);
-  fresh.settings = { ...DEFAULT_SETTINGS, ...from.settings };
-  fresh.amazon = { ...DEFAULT_AMAZON, items: {}, extras: {}, solidTopics: [] };
-  fresh.program = { ...DEFAULT_PROGRAM };
-  return fresh;
 }

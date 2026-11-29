@@ -6,7 +6,7 @@ import type { Priority } from '@/engine/types';
 
 /* ---------- Card ---------------------------------------------------------- */
 
-export type Tone = 'default' | 'accent' | 'success' | 'warn' | 'danger' | 'info' | 'amazon';
+export type Tone = 'default' | 'accent' | 'success' | 'warn' | 'danger' | 'info' | 'amazon' | 'dsa';
 
 export function Card({
   children,
@@ -29,6 +29,7 @@ export function Card({
     danger: 'border-danger/25 bg-danger-soft',
     info: 'border-info/25 bg-info-soft',
     amazon: 'border-amazon/30 bg-amazon-soft',
+    dsa: 'border-dsa/30 bg-dsa-soft',
   }[tone];
   return (
     <Comp
@@ -91,7 +92,7 @@ export function ProgressBar({
   className,
 }: {
   value: number;
-  tone?: 'accent' | 'success' | 'info' | 'danger' | 'warn' | 'amazon';
+  tone?: 'accent' | 'success' | 'info' | 'danger' | 'warn' | 'amazon' | 'dsa';
   className?: string;
 }) {
   const toneClass = {
@@ -101,6 +102,7 @@ export function ProgressBar({
     danger: 'bg-danger',
     warn: 'bg-warn',
     amazon: 'bg-amazon',
+    dsa: 'bg-dsa',
   }[tone];
   return (
     <div
@@ -154,6 +156,7 @@ export function Chip({ children, tone = 'default', className }: { children: Reac
         tone === 'danger' && 'border-danger/30 bg-danger-soft text-danger',
         tone === 'info' && 'border-info/30 bg-info-soft text-info',
         tone === 'amazon' && 'border-amazon/30 bg-amazon-soft text-amazon-ink',
+        tone === 'dsa' && 'border-dsa/30 bg-dsa-soft text-dsa',
         className,
       )}
     >
