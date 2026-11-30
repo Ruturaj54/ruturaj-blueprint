@@ -15,7 +15,7 @@ export { getPassphrase, setPassphrase, clearPassphrase } from './passphrase';
  * day anchor is reconfigured so day math follows the programme.
  */
 
-const LOCAL_KEY = 'ruturaj_blueprint_v2_state';
+export const LOCAL_KEY = 'ruturaj_blueprint_v2_state';
 const SYNC_URL = '/.netlify/functions/sync';
 const PUSH_DEBOUNCE_MS = 1500;
 
@@ -39,7 +39,15 @@ let resetOnLoad = false;
 let pulling = false;
 let lastPullAt = 0;
 /** Minimum gap between pulls triggered by returning to the tab. */
-const PULL_THROTTLE_MS = 15_000;
+const PULL_THROTTLE_MS = 5_000;
+/** How often an open, visible app checks the server for changes from the other device. */
+const POLL_MS = 90_000;
+/** Whether this browser already had a copy when the app opened (then it renders at once). */
+let hadLocal = false;
+/** The first pull: until it settles, edits are kept so they can land on a newer server copy. */
+let initialSettled = false;
+let baseUpdatedAt = '';
+let pending: Array<(draft: AppState) => void> = [];
 
 const listeners = new Set<Listener>();
 const statusListeners = new Set<StatusListener>();
@@ -51,6 +59,7 @@ function readLocal(): AppState {
     const raw = localStorage.getItem(LOCAL_KEY);
     if (!raw) return defaultState();
     const parsed = parseState(JSON.parse(raw));
+    hadLocal = true;
     if (isStaleEpoch(parsed)) {
       resetOnLoad = true;
       return freshForNewEpoch(parsed);
@@ -125,14 +134,23 @@ function schedulePush(): void {
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = setTimeout(() => {
     pushTimer = null;
-    void pushRemote();
+    // Never push over the server before the first pull has seen it.
+    void (initialSettled ? pushRemote() : initialPull.then(() => pushRemote()));
   }, PUSH_DEBOUNCE_MS);
 }
 
-/** Pulls the server copy and adopts it when strictly newer. Last write wins. */
-export async function pullRemote(): Promise<void> {
+/**
+ * Pulls the server copy and adopts it when strictly newer. Last write wins,
+ * with one exception: edits made while the first pull was running are
+ * replayed on top of a newer server copy, so opening the app instantly from
+ * the local copy can never overwrite what the other device did.
+ */
+export async function pullRemote(initial = false): Promise<void> {
   const pass = getPassphrase();
-  if (!pass) return;
+  if (!pass) {
+    if (initial) initialSettled = true;
+    return;
+  }
   pulling = true;
   lastPullAt = Date.now();
   setStatus('syncing');
@@ -152,13 +170,46 @@ export async function pullRemote(): Promise<void> {
       await pushRemote();
       return;
     }
-    if (remote.updatedAt > state.updatedAt) adopt(remote);
+    if (initial && pending.length > 0 && remote.updatedAt > baseUpdatedAt) {
+      const next = structuredClone(remote);
+      for (const mutate of pending) mutate(next);
+      next.updatedAt = new Date().toISOString();
+      adopt(next);
+      schedulePush();
+    } else if (remote.updatedAt > state.updatedAt) {
+      adopt(remote);
+    }
     setStatus('synced');
   } catch {
     setStatus('offline');
   } finally {
     pulling = false;
+    if (initial) {
+      initialSettled = true;
+      pending = [];
+    }
   }
+}
+
+/** Another tab of this browser wrote a newer copy: show it here at once. */
+export function adoptFromOtherTab(raw: string | null): void {
+  if (!raw) return;
+  try {
+    const next = parseState(JSON.parse(raw));
+    if (next.updatedAt <= state.updatedAt) return;
+    state = next;
+    configureMission(next.program.phase === 'general' ? next.program.generalStartedOn : null);
+    emit();
+  } catch {
+    /* a half-written or foreign value; the next write or pull settles it */
+  }
+}
+
+/** While the app is open and visible, check the server now and then for the other device's changes. */
+export function startPolling(): void {
+  setInterval(() => {
+    if (document.visibilityState === 'visible') pullIfIdle();
+  }, POLL_MS);
 }
 
 /**
@@ -180,11 +231,18 @@ export function init(): AppState {
     loaded = true;
     const local = readLocal();
     state = local;
+    baseUpdatedAt = local.updatedAt;
     configureMission(local.program.phase === 'general' ? local.program.generalStartedOn : null);
     if (resetOnLoad) writeLocal(state);
-    initialPull = pullRemote();
+    initialPull = pullRemote(true);
   }
   return state;
+}
+
+/** True when this browser had its own copy at load, so the app can render before the first pull. */
+export function hasLocalCopy(): boolean {
+  if (!loaded) init();
+  return hadLocal;
 }
 
 /** Resolves once the first pull from the server has settled. */
@@ -200,6 +258,7 @@ export function getState(): AppState {
 
 /** The single mutation entry point: produce, stamp, persist, notify, push. */
 export function update(mutate: (draft: AppState) => void): AppState {
+  if (!initialSettled) pending.push(mutate);
   const next: AppState = structuredClone(getState());
   mutate(next);
   next.updatedAt = new Date().toISOString();

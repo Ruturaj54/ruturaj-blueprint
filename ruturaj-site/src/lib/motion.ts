@@ -13,15 +13,21 @@ export const softSpring: Transition = {
   damping: 28,
 };
 
-/** Cards enter staggered so a screen assembles instead of appearing. */
+/** Cards enter staggered so a screen assembles instead of appearing, quickly enough not to wait for. */
 export const listContainer: Variants = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.04, delayChildren: 0.02 } },
+  show: { transition: { staggerChildren: 0.02 } },
 };
 
 export const listItem: Variants = {
-  hidden: { opacity: 0, y: 12 },
-  show: { opacity: 1, y: 0, transition: softSpring },
+  hidden: { opacity: 0, y: 8 },
+  show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 420, damping: 34 } },
+};
+
+/** A screen change: the new screen is there at once and settles in a beat, no exit to wait for. */
+export const screenIn: Variants = {
+  hidden: { opacity: 0, y: 6 },
+  show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 500, damping: 40 } },
 };
 
 /** Tab changes slide in the direction of travel. */

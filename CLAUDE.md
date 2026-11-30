@@ -85,7 +85,11 @@ No database server. No SSR. No Next.js. Push to `main` = live.
 3. **Storage only via `src/lib/storage.ts`** through the hooks in
    `src/hooks/useAppState.ts`. Never call `localStorage` or `fetch` to the sync
    endpoint from a component. Reads are guarded by `src/lib/parse.ts`; a corrupt
-   blob must degrade to defaults, never throw into the render tree.
+   blob must degrade to defaults, never throw into the render tree. The app renders
+   from the local copy at once; edits made before the first pull settles are
+   replayed onto a newer server copy, never pushed over it. Other tabs adopt a
+   write through the `storage` event, and a visible app pulls every 90 s and on
+   return. Screens change without an exit animation; rarely used screens are lazy.
 4. **No file over 300 lines.** Split by responsibility. Large data lives in JSON
    under `src/data/amazon/` (imported verbatim from the tracker; do not edit by hand).
 5. **No secrets in source.** `process.env` in functions only. Never import a

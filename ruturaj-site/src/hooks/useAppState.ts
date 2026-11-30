@@ -23,7 +23,8 @@ export function useUpdateState() {
  * empty "Start Day 1" on a phone whose real progress was on the server.
  */
 export function useInitialSync(): boolean {
-  const [ready, setReady] = useState(() => !storage.getPassphrase());
+  // Render at once from this browser's own copy; only a new device waits for the server.
+  const [ready, setReady] = useState(() => !storage.getPassphrase() || storage.hasLocalCopy());
   useEffect(() => {
     if (ready) return undefined;
     let on = true;

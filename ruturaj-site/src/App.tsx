@@ -1,5 +1,5 @@
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { useEffect, useRef, type ReactElement } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { lazy, Suspense, useEffect, type ReactElement } from 'react';
 import { useRoute } from '@/lib/router';
 import { Shell } from '@/components/Shell';
 import { PraiseModal } from '@/components/PraiseModal';
@@ -7,17 +7,24 @@ import { useDaySnapshot } from '@/hooks/useDaySnapshot';
 import { useInitialSync } from '@/hooks/useAppState';
 import { useTheme } from '@/hooks/useTheme';
 import { RefreshCw } from 'lucide-react';
-import { pageSlide, pageFade } from '@/lib/motion';
-import { LEGACY_ROUTES, NAV_ITEMS } from '@/nav';
+import { screenIn } from '@/lib/motion';
+import { LEGACY_ROUTES } from '@/nav';
 import { MyDay } from '@/screens/MyDay';
-import { Amazon } from '@/screens/Amazon';
 import { Roadmap } from '@/screens/Roadmap';
 import { Sheets } from '@/screens/Sheets';
-import { Projects } from '@/screens/Projects';
 import { Fitness } from '@/screens/Fitness';
-import { Progress } from '@/screens/Progress';
-import { Settings } from '@/screens/Settings';
 import { Focus } from '@/screens/Focus';
+
+// The screens he opens least load on their own, fetched in the background
+// right after the first paint so opening one later is still instant.
+const loadAmazon = () => import('@/screens/Amazon').then((m) => ({ default: m.Amazon }));
+const loadProjects = () => import('@/screens/Projects').then((m) => ({ default: m.Projects }));
+const loadProgress = () => import('@/screens/Progress').then((m) => ({ default: m.Progress }));
+const loadSettings = () => import('@/screens/Settings').then((m) => ({ default: m.Settings }));
+const Amazon = lazy(loadAmazon);
+const Projects = lazy(loadProjects);
+const Progress = lazy(loadProgress);
+const Settings = lazy(loadSettings);
 
 /** Route ids match the nav ids in src/nav.ts. An unknown hash falls back to My Day. */
 function screenFor(route: string, navigate: (id: string) => void): ReactElement {
@@ -35,24 +42,14 @@ function screenFor(route: string, navigate: (id: string) => void): ReactElement 
   return (screens[route] ?? screens.home!)();
 }
 
-const ORDER = NAV_ITEMS.map((n) => n.id);
-
-/** -1, 0 or 1: which way the new tab sits from the old one in the nav. */
-function directionBetween(from: string, to: string): number {
-  const a = ORDER.indexOf(from);
-  const b = ORDER.indexOf(to);
-  if (a === -1 || b === -1 || a === b) return 0;
-  return b > a ? 1 : -1;
-}
-
 /** While the first pull runs on a phone: the shape of My Day, breathing, instead of a bare spinner. */
-function SyncSkeleton() {
+function SyncSkeleton({ label = 'Syncing your progress from the server' }: { label?: string }) {
   const reduce = useReducedMotion();
   return (
     <div className="space-y-4" aria-busy="true">
       <p className="inline-flex items-center gap-2 text-[13px] text-muted">
         <RefreshCw size={14} className="animate-spin" />
-        Syncing your progress from the server
+        {label}
       </p>
       {[148, 104, 196, 120].map((height, i) => (
         <motion.div
@@ -72,13 +69,16 @@ export function App() {
   const route = LEGACY_ROUTES[rawRoute] ?? rawRoute;
   const ready = useInitialSync();
   const reduce = useReducedMotion();
-  const previous = useRef(route);
-  const direction = directionBetween(previous.current, route);
-  useEffect(() => {
-    previous.current = route;
-  }, [route]);
   useTheme();
   useDaySnapshot();
+
+  // Warm the lazy screens once the first screen is up.
+  useEffect(() => {
+    const warm = () => void Promise.all([loadSettings(), loadProgress(), loadProjects(), loadAmazon()]);
+    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number };
+    if (w.requestIdleCallback) w.requestIdleCallback(warm);
+    else setTimeout(warm, 1200);
+  }, []);
 
   // Old bookmarks and mail links land on the new destination.
   useEffect(() => {
@@ -89,18 +89,10 @@ export function App() {
     <Shell route={route} navigate={navigate}>
       <PraiseModal />
       {ready ? (
-        <AnimatePresence mode="wait" custom={direction}>
-          <motion.div
-            key={route}
-            custom={direction}
-            variants={reduce ? pageFade : pageSlide}
-            initial="hidden"
-            animate="show"
-            exit="exit"
-          >
-            {screenFor(route, navigate)}
-          </motion.div>
-        </AnimatePresence>
+        // No exit to wait for: the new screen is there the moment it is tapped.
+        <motion.div key={route} variants={screenIn} initial={reduce ? false : 'hidden'} animate="show">
+          <Suspense fallback={<SyncSkeleton label="Opening" />}>{screenFor(route, navigate)}</Suspense>
+        </motion.div>
       ) : (
         <SyncSkeleton />
       )}

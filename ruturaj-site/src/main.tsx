@@ -17,6 +17,14 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') storage.pullIfIdle();
 });
 window.addEventListener('focus', () => storage.pullIfIdle());
+// A phone's home-screen app comes back through pageshow; a dropped connection through online.
+window.addEventListener('pageshow', () => storage.pullIfIdle());
+window.addEventListener('online', () => storage.pullIfIdle());
+// Another tab of this browser ticked something: show it here without a reload.
+window.addEventListener('storage', (e) => {
+  if (e.key === storage.LOCAL_KEY) storage.adoptFromOtherTab(e.newValue);
+});
+storage.startPolling();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root missing from index.html');
