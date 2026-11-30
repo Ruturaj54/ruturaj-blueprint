@@ -3,6 +3,7 @@ import { DEFAULT_SETTINGS } from '@/lib/schema';
 import { ROUTINES, type DayType, type EntryKind, type StudyRole, type Condition } from '@/data/routine';
 import type { DayEdit } from '@/lib/records';
 import { weekdayOf } from './dates';
+import { FOUNDATION_SUBJECTS } from '@/data/foundation';
 import { HHMM, toMinutes, toHHMM, blockMinutes, dayClock } from './clock';
 import { applyDayEdit, placePinned } from './day-edit';
 
@@ -74,8 +75,8 @@ export interface DaySchedule {
   overflow: SlotItem[];
 }
 
-/** Settings plus the restart-day start and whether story prep has begun. */
-export type ScheduleSettings = Settings & { kickoffFrom?: string; storiesActive?: boolean };
+/** Settings plus the restart-day start, whether story prep has begun and whether Apna (Course 1) is still open. */
+export type ScheduleSettings = Settings & { kickoffFrom?: string; storiesActive?: boolean; apnaOpen?: boolean };
 
 /** "HH:MM", a Settings key, or a key plus a minute offset ("walkEnd+30"). */
 export function resolveTime(ref: string, settings: ScheduleSettings): string {
@@ -85,7 +86,7 @@ export function resolveTime(ref: string, settings: ScheduleSettings): string {
   const key = match[1] as keyof ScheduleSettings;
   const isTime = (v: unknown): v is string => typeof v === 'string' && HHMM.test(v);
   const raw = settings[key];
-  const fallback = key === 'kickoffFrom' || key === 'storiesActive' ? undefined : DEFAULT_SETTINGS[key];
+  const fallback = key === 'kickoffFrom' || key === 'storiesActive' || key === 'apnaOpen' ? undefined : DEFAULT_SETTINGS[key];
   const base = isTime(raw) ? raw : isTime(fallback) ? fallback : '00:00';
   return toHHMM(toMinutes(base) + Number(match[2] ?? 0));
 }
@@ -100,12 +101,18 @@ export function dayTypeFor(state: AppState, iso: string): DayType {
   return state.program.kickoff?.date === iso ? 'kickoff' : dayTypeOf(iso);
 }
 
+/** True while Apna College Prime AI/ML (Course 1) has mandatory modules open. */
+export function apnaOpen(state: AppState): boolean {
+  return FOUNDATION_SUBJECTS.some((s) => s.tier === 1 && s.milestones.some((m) => m.mandatory && !state.foundation[m.id]));
+}
+
 /** The settings the timetable for `iso` is built from. */
 export function scheduleSettingsFor(state: AppState, iso: string): ScheduleSettings {
   const k = state.program.kickoff;
   return {
     ...state.settings,
     storiesActive: iso >= state.settings.storiesFrom,
+    apnaOpen: apnaOpen(state),
     ...(k?.date === iso ? { kickoffFrom: k.from } : {}),
   };
 }
@@ -121,6 +128,9 @@ function conditionHolds(when: Condition | undefined, exercise: ExerciseSlot, set
     case undefined: return true;
     case 'run': return exercise !== 'rest';
     case 'rest': return exercise === 'rest';
+    // The hour after midnight is AI while Apna runs, DSA after; both need block 3 on.
+    case 'apna': return settings.studyBlock3Enabled && settings.apnaOpen !== false;
+    case 'noapna': return settings.studyBlock3Enabled && settings.apnaOpen === false;
     case 'stories': return settings.storiesActive === true;
     case 'nostories': return settings.storiesActive !== true;
     case 'block3': return settings.studyBlock3Enabled;

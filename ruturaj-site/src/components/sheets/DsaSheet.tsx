@@ -60,7 +60,7 @@ export function DsaSheet() {
           {progress.coreDone === progress.coreTotal
             ? 'Every core problem is logged. The second pass is next.'
             : coreDate
-              ? `At 45 minutes a weeknight and an hour on Sunday, the core problems are done by ${formatShort(coreDate)}. Once Alpha is done, its block joins the sheet.`
+              ? `At 45 minutes a weeknight and an hour on Sunday, the core problems are done by ${formatShort(coreDate)}. Once Alpha is done, its blocks join the sheet.`
               : 'No sheet block is in your usual week, so nothing is forecast.'}
         </p>
         <p className="mt-2 text-[12.5px] leading-relaxed text-muted">

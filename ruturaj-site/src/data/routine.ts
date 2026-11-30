@@ -25,7 +25,7 @@ export type EntryKind = 'wake' | 'workout' | 'move' | 'meal' | 'work' | 'study' 
  */
 export type StudyRole = 'office' | 'course' | 'deep' | 'dsa' | 'light' | 'lecture' | 'review' | 'design' | 'stories' | 'sheet';
 
-export type Condition = 'run' | 'rest' | 'block3' | 'noblock3' | 'freelance' | 'nofreelance' | 'kick-long' | 'kick-short' | 'stories' | 'nostories';
+export type Condition = 'run' | 'rest' | 'block3' | 'noblock3' | 'freelance' | 'nofreelance' | 'kick-long' | 'kick-short' | 'stories' | 'nostories' | 'apna' | 'noapna';
 
 export interface RoutineEntry {
   id: string;
@@ -56,7 +56,8 @@ const WEEKDAY: RoutineEntry[] = [
   { id: 'block2', start: 'studyBlock2Start', end: 'studyBlock2End-45', label: 'Lecture block', general: 'Java DSA — Alpha lecture and its questions', kind: 'study', study: 'lecture', note: 'One Alpha part, notes open, code along. Pause the video and type it yourself; watching is not learning.' },
   { id: 'sheet', start: 'studyBlock2End-45', end: 'studyBlock2End', label: 'Surprise prep — one more set', general: 'DSA sheet — on your own', kind: 'study', study: 'sheet', note: 'Timer on and no hints for the first 25 minutes. Then log how it went: on your own, with a hint, or from the solution. Misses come back as cold re-solves.' },
   { id: 'walk', start: 'studyBlock2End', end: 'walkEnd', label: 'Walk · call home', kind: 'walk', note: WALK_NOTE },
-  { id: 'night-ai', start: 'walkEnd', end: 'walkEnd+60', label: 'Surprise prep — second set', general: 'AI track — second session', kind: 'study', study: 'course', when: 'block3', note: 'The next module with the code typed in. Late and quiet: one module, finished, beats two half-watched.' },
+  { id: 'night-ai', start: 'walkEnd', end: 'walkEnd+60', label: 'Surprise prep — second set', general: 'AI track — second session', kind: 'study', study: 'course', when: 'apna', note: 'The next module with the code typed in. Late and quiet: one module, finished, beats two half-watched.' },
+  { id: 'night-dsa', start: 'walkEnd', end: 'walkEnd+60', label: 'Surprise prep — second set', general: 'DSA — second session', kind: 'study', study: 'dsa', when: 'noapna', note: 'Apna is done, so this hour is DSA: the next Alpha part while Alpha runs, the DSA sheet once it is done.' },
   { id: 'night-design', start: 'walkEnd+60', end: 'studyBlock3End-15', label: 'System design — one topic', general: 'System design — one topic', kind: 'study', study: 'design', when: 'block3', note: 'One topic: watch or read it, then explain it out loud in your own words with a small diagram. Tick it only when you can do that without notes.' },
   { id: 'block3', start: 'studyBlock3End-15', end: 'studyBlock3End', label: 'Revise today · plan tomorrow', kind: 'study', study: 'review', when: 'block3', note: 'Five minutes on what you learned today, five on the mistakes notebook, then log today and write tomorrow’s plan in one line.' },
   { id: 'sleep', start: 'studyBlock3End', end: 'wakeTime', label: 'Sleep · lights out by 02:00', kind: 'sleep', when: 'block3', note: 'Screens off, phone across the room. Seven hours is the floor that keeps 17:30 sharp tomorrow.' },

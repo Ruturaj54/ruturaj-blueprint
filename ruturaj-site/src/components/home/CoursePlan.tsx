@@ -79,7 +79,7 @@ export function CoursePlan({ onOpen }: { onOpen: () => void }) {
           )}
           <p className="mt-3 border-t border-accent/20 pt-3 text-[12.5px] leading-snug text-muted">
             Apna has the 17:30 block and the first hour after midnight, about three hours a day. Java DSA runs every night
-            at 21:15, then the DSA sheet.
+            at 21:15, then the DSA sheet. Once Apna is done, the hour after midnight goes to DSA.
           </p>
         </Card>
       )}

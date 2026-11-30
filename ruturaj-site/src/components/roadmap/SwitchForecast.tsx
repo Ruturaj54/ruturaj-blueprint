@@ -44,7 +44,7 @@ export function SwitchForecast({ today }: { today: string }) {
       <p className="text-[14px] font-medium text-fg">Ready by {formatShort(mark)}?</p>
       <div className="mt-2">
         <Row label="Course 1 · Apna AI/ML" sub="About 3 h a day: 17:30 and after midnight" eta={f.course1} mark={mark} />
-        <Row label="Java DSA · Alpha" sub="Every night at 21:15" eta={f.alpha} mark={mark} />
+        <Row label="Java DSA · Alpha" sub="21:15 every night, after midnight too once Apna is done" eta={f.alpha} mark={mark} />
         <Row label="DSA sheet · core problems" sub="45 min a night, an hour on Sunday" eta={f.sheetCore} mark={mark} />
         <Row label="System design · P0 topics" sub="45 min a night, two hours on Saturday" eta={f.designP0} mark={mark} />
       </div>

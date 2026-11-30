@@ -13,7 +13,8 @@ Timetable: `src/data/routine.ts` driven by `Settings` (settings v4, his day from
 2026): wake 09:00 and a 30-minute home workout, office until 17:00, block 1 17:30–19:30
 (AI track), run 19:30–20:30, protein dinner to 21:15, block 2 21:15–23:15 (Java DSA,
 then the DSA sheet in its last 45 minutes), walk and a call home to 00:00, block 3
-00:00–02:00 (an hour of the AI track, a system design topic, then revise and plan),
+00:00–02:00 (an hour of the AI track, or of DSA once Apna is done, a system design
+topic, then revise and plan),
 sleep to 09:00. Saturday afternoon is two hours of system design; Sunday has a timed
 DSA-sheet hour. Weekday runs are at 19:30, weekend runs in the morning; any day can be
 a planned rest (`exerciseOverrides[date] = 'rest'`, the only override stored).

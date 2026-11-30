@@ -44,7 +44,8 @@ The timetable (`src/data/routine.ts`, driven by Settings) is his real day, as he
 described it on 30 Nov 2026: wake 09:00 and a home workout, the office until 17:00,
 the AI track 17:30–19:30, a run 19:30–20:30, protein dinner to 21:15, Java DSA and then
 the DSA sheet 21:15–23:15, a walk while he calls home to midnight, then the AI track
-for an hour, a system design topic, and revise-and-plan until lights out at 02:00.
+for an hour (DSA once Apna is done), a system design topic, and revise-and-plan until
+lights out at 02:00.
 Weekday runs are in the evening, weekend runs in the morning. Weekends have their own
 shapes (a long run, three hours of AI, two hours of system design on Saturday, a timed
 DSA-sheet hour on Sunday, startup and freelance, the walk); Sunday has the weekly
