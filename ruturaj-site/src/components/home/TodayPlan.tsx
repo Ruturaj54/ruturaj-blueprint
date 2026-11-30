@@ -4,13 +4,15 @@ import { CoachCard } from './CoachCard';
 import { MissionList } from './MissionList';
 import { CoursePlan } from './CoursePlan';
 import { LectureCard } from './LectureCard';
+import { ExtrasCard } from './ExtrasCard';
 import { formatHM } from '@/engine/schedule';
 import type { TodayWork } from '@/engine/today-items';
 
 /**
  * The study section of My Day: the prep set and tonight's Apna College
  * lecture while surprise prep is the programme (and in the preview before
- * Day 1), the roadmap's missions after.
+ * Day 1), the roadmap's missions after; the week's extras (Saturday system
+ * design, Sunday stories) in both.
  */
 export function TodayPlan({
   work,
@@ -40,6 +42,7 @@ export function TodayPlan({
           <AmazonSet plan={work.amazon} compact navigate={navigate} />
         </section>
         <LectureCard work={work} date={date} start={lectureStart} />
+        <ExtrasCard work={work} date={date} />
       </div>
     );
   }
@@ -55,6 +58,7 @@ export function TodayPlan({
         </SectionTitle>
         <MissionList plan={plan} />
       </section>
+      <ExtrasCard work={work} date={date} />
       <CoursePlan onOpen={() => navigate('roadmap')} />
     </div>
   );

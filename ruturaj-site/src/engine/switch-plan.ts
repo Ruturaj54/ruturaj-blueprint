@@ -1,0 +1,223 @@
+import type { AppState } from '@/lib/schema';
+import { DESIGN_TOPICS } from '@/data/system-design';
+import { addDays, daysBetween, formatShort, TARGET_DATE } from './dates';
+import { courseProgress } from './courses';
+import { roleMinutesOn, STORY_MINUTES } from './extras';
+
+/**
+ * The switch, planned around two years in his current role
+ * (settings.twoYearMark, 15 Jan 2027 by default) and the target date. Four
+ * phases: build the skills, package them, apply, interview. Every date comes
+ * from his settings. Labels: the phase list and the steps are general advice
+ * for a product-company switch at two years; the split of the weeks and the
+ * course comparison are our own inference from the planner's forecasts.
+ */
+
+export type SwitchPhaseId = 'build' | 'package' | 'apply' | 'interview';
+
+export interface SwitchStep {
+  id: string;
+  text: string;
+}
+
+export interface SwitchPhase {
+  id: SwitchPhaseId;
+  title: string;
+  from: string;
+  to: string;
+  aim: string;
+  steps: readonly SwitchStep[];
+}
+
+/** Three weeks of applications from the mark, then interviews to the target date. */
+export const APPLY_DAYS = 21;
+
+const PHASE_COPY: Record<SwitchPhaseId, { title: string; aim: string; steps: SwitchStep[] }> = {
+  build: {
+    title: 'Build the skills',
+    aim: 'Close both courses and the P0 system design topics. No new course until they are done.',
+    steps: [
+      { id: 'sw-notice', text: 'Find your notice period in your offer letter. Recruiters ask it on the first call, and it sets your earliest joining date.' },
+      { id: 'sw-wins', text: 'Start a wins file: every Friday, one line on what you shipped or fixed at work, with the number if there is one.' },
+      { id: 'sw-github', text: 'Every course project on GitHub, each with a README that says what it does and how to run it.' },
+    ],
+  },
+  package: {
+    title: 'Package them',
+    aim: 'Two STAR stories every Sunday at 21:00, the résumé and your profile. The courses keep running.',
+    steps: [
+      { id: 'sw-resume', text: 'A one-page résumé where every line is a result. Where a number is missing, write Metric needed and go and find it.' },
+      { id: 'sw-profile', text: 'LinkedIn and Naukri updated, with open-to-work visible to recruiters only.' },
+      { id: 'sw-targets', text: 'A list of 25 companies you would join, with one person at each who could refer you.' },
+    ],
+  },
+  apply: {
+    title: 'Apply',
+    aim: 'Two years in your current role from day one. Referrals first; the daily plan keeps you sharp between calls.',
+    steps: [
+      { id: 'sw-referrals', text: 'Ask for referrals first; apply directly only where you have none.' },
+      { id: 'sw-mocks', text: 'Two mock interviews before the first real round: one DSA, one design.' },
+      { id: 'sw-tracker', text: 'Every application logged under Projects, Applications, with its stage.' },
+    ],
+  },
+  interview: {
+    title: 'Interview and close',
+    aim: 'Rounds, debriefs and offers. Keep the daily plan going until you sign.',
+    steps: [
+      { id: 'sw-debrief', text: 'Within an hour of every round, write the questions down and re-solve what you missed.' },
+      { id: 'sw-offer', text: 'Every offer in writing before you resign; compare base, variable pay and joining date side by side.' },
+    ],
+  },
+};
+
+export function switchPhases(state: AppState, today: string): SwitchPhase[] {
+  const { twoYearMark: mark, storiesFrom } = state.settings;
+  const pack = storiesFrom < mark ? storiesFrom : addDays(mark, -7);
+  const begun = state.program.generalStartedOn ?? state.program.startedOn ?? today;
+  const buildFrom = begun < pack ? begun : addDays(pack, -1);
+  const applyTo = addDays(mark, APPLY_DAYS - 1);
+  const target = TARGET_DATE > applyTo ? TARGET_DATE : addDays(applyTo, 14);
+  const span: Record<SwitchPhaseId, [string, string]> = {
+    build: [buildFrom, addDays(pack, -1)],
+    package: [pack, addDays(mark, -1)],
+    apply: [mark, applyTo],
+    interview: [addDays(applyTo, 1), target],
+  };
+  return (Object.keys(PHASE_COPY) as SwitchPhaseId[]).map((id) => ({ id, from: span[id][0], to: span[id][1], ...PHASE_COPY[id] }));
+}
+
+export interface SwitchPlan {
+  mark: string;
+  /** Days from today to the mark: 0 on the day, negative after it. */
+  daysToMark: number;
+  phases: SwitchPhase[];
+  /** The phase today falls in (the first one before it starts), or null after the last. */
+  current: SwitchPhase | null;
+  stepsDone: number;
+  stepsTotal: number;
+}
+
+export function switchPlan(state: AppState, today: string): SwitchPlan {
+  const phases = switchPhases(state, today);
+  const first = phases[0];
+  const current = phases.find((p) => today >= p.from && today <= p.to) ?? (first && today < first.from ? first : null);
+  const steps = phases.flatMap((p) => p.steps);
+  return {
+    mark: state.settings.twoYearMark,
+    daysToMark: daysBetween(today, state.settings.twoYearMark),
+    phases,
+    current,
+    stepsDone: steps.filter((s) => state.switchSteps[s.id]).length,
+    stepsTotal: steps.length,
+  };
+}
+
+export function setSwitchStep(draft: AppState, id: string, done: boolean, date: string): void {
+  if (done) draft.switchSteps[id] = date;
+  else delete draft.switchSteps[id];
+}
+
+/** "46 days to two years in your current role (15 Jan). Now: build the skills, to 2 Jan." */
+export function switchLine(state: AppState, today: string): string | null {
+  const plan = switchPlan(state, today);
+  if (!plan.current) return null;
+  const d = plan.daysToMark;
+  const when =
+    d > 1
+      ? `${d} days to two years in your current role (${formatShort(plan.mark)})`
+      : d === 1
+        ? 'Two years in your current role tomorrow'
+        : d === 0
+          ? 'Two years in your current role today'
+          : `Two years in your current role since ${formatShort(plan.mark)}`;
+  return `${when}. Now: ${plan.current.title.toLowerCase()}, to ${formatShort(plan.current.to)}.`;
+}
+
+/* ---------- forecasts --------------------------------------------------------------- */
+
+/** Stories the Sunday block holds from his story start date up to, not including, `date`. */
+export function storiesBefore(state: AppState, date: string): number {
+  let minutes = 0;
+  let d = state.settings.storiesFrom;
+  for (let i = 0; i < 400 && d < date; i += 1, d = addDays(d, 1)) minutes += roleMinutesOn(state, d, 'stories');
+  return Math.floor(minutes / STORY_MINUTES);
+}
+
+export interface TrackEta {
+  done: boolean;
+  date: string | null;
+}
+
+export interface CourseScenario {
+  aiSprint: boolean;
+  course1: TrackEta;
+  alpha: TrackEta;
+  /** The later of the two: when both are closed. */
+  both: string | null;
+}
+
+const COURSE1_TIER = 1;
+const ALPHA_TIER = 0;
+
+/** Course 1 and Java DSA (Alpha) forecasts with the AI sprint on or off. */
+export function courseScenario(state: AppState, aiSprint: boolean, today: string): CourseScenario {
+  const s = aiSprint === state.settings.aiSprint ? state : { ...state, settings: { ...state.settings, aiSprint } };
+  const courses = courseProgress(s);
+  const eta = (tier: number): TrackEta => {
+    const c = courses.find((x) => x.tier === tier);
+    return c?.status === 'done' ? { done: true, date: today } : { done: false, date: c?.etaDate ?? null };
+  };
+  const course1 = eta(COURSE1_TIER);
+  const alpha = eta(ALPHA_TIER);
+  const both = course1.date && alpha.date ? (course1.date > alpha.date ? course1.date : alpha.date) : null;
+  return { aiSprint, course1, alpha, both };
+}
+
+/** Both settings side by side, and which one closes both courses first (null when they tie). */
+export function sprintComparison(state: AppState, today: string): { on: CourseScenario; off: CourseScenario; better: boolean | null } {
+  const on = courseScenario(state, true, today);
+  const off = courseScenario(state, false, today);
+  const better = on.both && off.both && on.both !== off.both ? on.both < off.both : null;
+  return { on, off, better };
+}
+
+export interface DesignForecast {
+  done: number;
+  total: number;
+  p0Done: number;
+  p0Total: number;
+  /** Design minutes in a usual week. */
+  weekly: number;
+  /** When the last open P0 topic is reached in study order, and when the list ends. */
+  p0Date: string | null;
+  allDate: string | null;
+}
+
+export function designForecast(state: AppState, today: string): DesignForecast {
+  const week = Array.from({ length: 7 }, (_, i) => roleMinutesOn(state, addDays(today, i), 'design'));
+  const weekly = week.reduce((a, b) => a + b, 0);
+  const isOpen = (id: string) => !state.foundation[id];
+  const open = DESIGN_TOPICS.filter((t) => isOpen(t.id));
+  const lastP0 = open.map((t) => t.tier).lastIndexOf('P0');
+  const minutesTo = (n: number) => open.slice(0, n).reduce((a, t) => a + t.minutes, 0);
+  const dateAfter = (minutes: number): string | null => {
+    if (minutes <= 0) return today;
+    if (weekly <= 0) return null;
+    let left = minutes;
+    for (let i = 0; i < 7 * 52; i += 1) {
+      left -= week[i % 7] ?? 0;
+      if (left <= 0) return addDays(today, i);
+    }
+    return null;
+  };
+  const p0 = DESIGN_TOPICS.filter((t) => t.tier === 'P0');
+  return {
+    done: DESIGN_TOPICS.length - open.length,
+    total: DESIGN_TOPICS.length,
+    p0Done: p0.filter((t) => !isOpen(t.id)).length,
+    p0Total: p0.length,
+    weekly,
+    p0Date: dateAfter(minutesTo(lastP0 + 1)),
+    allDate: dateAfter(minutesTo(open.length)),
+  };
+}

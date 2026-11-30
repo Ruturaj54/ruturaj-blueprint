@@ -185,6 +185,7 @@ truthy('interview mode leads with a Phase 3 item', renders['interview-4d'][0].pl
 check('interview mode pauses the lecture', renders['interview-4d'][0].lecture.length, 0);
 truthy('general phase subject leads with the AI track', buildMorning(renders.general[0]).subject.includes('AI first:'));
 truthy('the general morning mail carries the 30-day goal line', /Apna AI\/ML: \d+ of \d+ modules/.test(buildMorning(renders.general[0]).text));
+truthy('the morning mail counts down to two years in the current role', /two years in your current role/i.test(buildMorning(renders.general[0]).text));
 for (const [label, [m, e]] of Object.entries(renders)) {
   const mm = buildMorning(m);
   const ee = buildEvening(e);

@@ -5,6 +5,7 @@ import { todayWork } from './today-items';
 import { scheduleFor } from './day-plan';
 import { logAmazonItem } from './amazon';
 import { toggleLecture } from './lecture';
+import { tickExtra } from './extras';
 import { lcUrl } from '@/data/amazon';
 
 /**
@@ -36,6 +37,7 @@ export function focusQueue(state: AppState, date: string): FocusItem[] {
   const completed = new Set(state.days[date]?.completed ?? []);
   const prep = new Map((work.amazon?.planned ?? []).map((p) => [p.id, p]));
   const missions = new Map((work.general?.missions ?? []).map((m) => [m.kind === 'foundation' ? m.milestone.id : m.scored.task.id, m]));
+  const extras = new Map(work.extras.map((e) => [e.id, e]));
   const seen = new Set<string>();
   const out: FocusItem[] = [];
 
@@ -47,7 +49,9 @@ export function focusQueue(state: AppState, date: string): FocusItem[] {
     const lc = Boolean(p && p.item.type === 'lc');
     const reason = p
       ? p.reason
-      : m
+      : extras.has(item.id)
+        ? (extras.get(item.id)?.reason ?? item.context)
+        : m
         ? m.kind === 'foundation'
           ? `${m.subject.name} · ${m.carriedFrom ? 'carried over' : 'next in course order'}`
           : (m.scored.reasons[0]?.label ?? 'Ranked by the priority engine')
@@ -150,6 +154,10 @@ export function completeFocusItem(
     }
     case 'lecture':
       toggleLecture(draft, item.id, true, date, plannedIds);
+      return;
+    case 'design':
+    case 'story':
+      tickExtra(draft, { id: item.id, kind: item.kind }, true, date, plannedIds);
       return;
     case 'ai':
     case 'alpha':

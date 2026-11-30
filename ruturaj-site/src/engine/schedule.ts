@@ -6,6 +6,7 @@ import { weekdayOf } from './dates';
 import { FOUNDATION_SUBJECTS } from '@/data/foundation';
 import { HHMM, toMinutes, toHHMM, blockMinutes, dayClock } from './clock';
 import { applyDayEdit, placePinned } from './day-edit';
+import { withEveningRun } from './evening-run';
 
 export { blockMinutes, dayClock, formatHM, formatRange } from './clock';
 
@@ -20,14 +21,14 @@ export { blockMinutes, dayClock, formatHM, formatRange } from './clock';
  * It is never silently dropped.
  */
 
-/** Runs are morning-only; a day can be marked rest. */
-export type ExerciseSlot = 'morning' | 'rest';
+/** Runs are in the morning; a weekday can move the run to the evening once, or be a rest day. */
+export type ExerciseSlot = 'morning' | 'evening' | 'rest';
 
 /** Which labels the study blocks wear: surprise prep, or the general roadmap after it. */
 export type DayMode = 'prep' | 'general';
 
 /** amazon/revision/lecture: surprise prep. ai, alpha, recall: the two daily tracks and revision. */
-export type ItemKind = 'amazon' | 'revision' | 'lecture' | 'course' | 'build' | 'dsa' | 'ai' | 'alpha' | 'recall';
+export type ItemKind = 'amazon' | 'revision' | 'lecture' | 'course' | 'build' | 'dsa' | 'ai' | 'alpha' | 'recall' | 'design' | 'story';
 
 export interface SlotItem {
   id: string;
@@ -68,7 +69,7 @@ export interface DaySchedule {
 }
 
 /** Settings plus the restart-day start and whether the AI sprint holds today. */
-export type ScheduleSettings = Settings & { kickoffFrom?: string; sprintActive?: boolean };
+export type ScheduleSettings = Settings & { kickoffFrom?: string; sprintActive?: boolean; storiesActive?: boolean };
 
 /** "HH:MM", a Settings key, or a key plus a minute offset ("walkEnd+30"). */
 export function resolveTime(ref: string, settings: ScheduleSettings): string {
@@ -78,7 +79,7 @@ export function resolveTime(ref: string, settings: ScheduleSettings): string {
   const key = match[1] as keyof ScheduleSettings;
   const isTime = (v: unknown): v is string => typeof v === 'string' && HHMM.test(v);
   const raw = settings[key];
-  const fallback = key === 'kickoffFrom' || key === 'sprintActive' ? undefined : DEFAULT_SETTINGS[key];
+  const fallback = key === 'kickoffFrom' || key === 'sprintActive' || key === 'storiesActive' ? undefined : DEFAULT_SETTINGS[key];
   const base = isTime(raw) ? raw : isTime(fallback) ? fallback : '00:00';
   return toHHMM(toMinutes(base) + Number(match[2] ?? 0));
 }
@@ -102,7 +103,12 @@ export function sprintActive(state: AppState): boolean {
 /** The settings the timetable for `iso` is built from. */
 export function scheduleSettingsFor(state: AppState, iso: string): ScheduleSettings {
   const k = state.program.kickoff;
-  return { ...state.settings, sprintActive: sprintActive(state), ...(k?.date === iso ? { kickoffFrom: k.from } : {}) };
+  return {
+    ...state.settings,
+    sprintActive: sprintActive(state),
+    storiesActive: iso >= state.settings.storiesFrom,
+    ...(k?.date === iso ? { kickoffFrom: k.from } : {}),
+  };
 }
 
 function conditionHolds(when: Condition | undefined, exercise: ExerciseSlot, settings: ScheduleSettings): boolean {
@@ -116,6 +122,9 @@ function conditionHolds(when: Condition | undefined, exercise: ExerciseSlot, set
     case undefined: return true;
     case 'am-run': return exercise === 'morning';
     case 'am-rest': return exercise === 'rest';
+    case 'am-pm': return exercise === 'evening';
+    case 'stories': return settings.storiesActive === true;
+    case 'nostories': return settings.storiesActive !== true;
     case 'block3': return settings.studyBlock3Enabled;
     case 'noblock3': return !settings.studyBlock3Enabled;
     case 'freelance': return settings.freelanceEnabled;
@@ -125,7 +134,7 @@ function conditionHolds(when: Condition | undefined, exercise: ExerciseSlot, set
 
 /** The day's entries after conditions, with their study capacity in minutes. */
 export function daySlots(settings: ScheduleSettings, dayType: DayType, exercise: ExerciseSlot = 'morning', mode: DayMode = 'prep'): Slot[] {
-  return ROUTINES[dayType]
+  const slots: Slot[] = ROUTINES[dayType]
     .filter((e) => conditionHolds(e.when, exercise, settings))
     .map((e) => {
       const start = resolveTime(e.start, settings);
@@ -140,6 +149,8 @@ export function daySlots(settings: ScheduleSettings, dayType: DayType, exercise:
       const label = mode === 'general' && general ? general : e.label;
       return { id: e.id, label, kind: e.kind, study: e.study, start, end, capacity, items: [], used: 0, note: e.note };
     });
+  // A weekday run moved to the evening takes the minutes after the office.
+  return exercise === 'evening' && dayType === 'weekday' ? withEveningRun(slots) : slots;
 }
 
 /** Study minutes available on a day of this type. Office spare time is excluded. */
@@ -171,6 +182,8 @@ const PLACEMENT: Record<ItemKind, StudyRole[]> = {
   ai: ['deep', 'course', 'light', 'lecture'],
   recall: ['deep', 'course', 'light', 'lecture'],
   alpha: ['lecture', 'dsa', 'light', 'deep'],
+  design: ['design'],
+  story: ['stories'],
 };
 
 /**

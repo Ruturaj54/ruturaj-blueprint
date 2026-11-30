@@ -16,6 +16,8 @@ const DOT: Record<SlotItem['kind'], string> = {
   ai: 'bg-accent',
   alpha: 'bg-dsa',
   recall: 'bg-warn',
+  design: 'bg-amazon',
+  story: 'bg-warn',
 };
 
 /**

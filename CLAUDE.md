@@ -12,7 +12,10 @@ Apna College module (`src/engine/lecture.ts`). A mission day runs 04:00→04:00 
 home warm-up 07:20, run from 07:30 with the daily core set to 08:15, home 17:15, own
 time to 17:30, block 1 17:30–19:30, freelance to 20:15, protein dinner to 21:00,
 lecture 21:00–22:15, 5 km walk and a call home to 23:15, revise and plan tomorrow to
-23:45). Runs are morning-only; a day can be marked rest.
+23:45). Saturday afternoon (after lunch, two hours) is system design. Runs are
+morning-only by default; a weekday can be marked rest, or moved to that evening only
+(`exerciseOverrides[date] = 'evening'`, `src/engine/evening-run.ts`: own time becomes a
+45-minute run and block 1 starts at 18:00).
 
 **Since 29 Nov 2026 (epoch 7) surprise prep is paused, not finished**
 (`program.amazonPausedOn`): the courses are the daily programme and prep resumes in
@@ -32,6 +35,25 @@ The planner's budgets ignore edits: an edit changes when, not how much.
 timetable order, a timer stored as timestamps in `state.focus` (survives a locked
 phone or a reload), and a finish that logs the task like its own screen would plus a
 deep-work session. The centre button of the mobile bottom bar opens it.
+
+**The switch** (`src/engine/switch-plan.ts`; Roadmap, Switch tab; a card on My Day; one
+line in the morning mail) is planned around two years in his current role
+(`settings.twoYearMark`, default 15 Jan 2027) and `TARGET_DATE`: build the skills, package
+them (from `settings.storiesFrom`, default Sun 3 Jan), apply (from the mark, `APPLY_DAYS`),
+interview and close. Steps tick once into `state.switchSteps`. The course comparison runs
+the planner's forecast with the AI sprint on and off (`sprintComparison`) and offers the
+faster setting as one tap; never flip his settings silently. Keep the employer's name out
+of new code and copy: say "your current role".
+
+**System design and stories** (`src/data/system-design.ts`, `src/engine/extras.ts`): the
+Saturday design block takes topics in study order (every P0 before the first P1); from
+`storiesFrom` the Sunday 21:00 block holds two STAR stories instead of the lecture. Both
+show on My Day as extras, count in the day score, and tick onto the records their Surprise
+Prep tabs keep (design: `state.foundation['sd-*']`; stories: `state.amazon.items`).
+
+**What to watch** (`src/data/watch.ts`): one main pick and one backup per subject, in
+Hindi, Hinglish or English, each checked to exist before it was added. Link channel pages,
+official course pages or YouTube searches, never a single video you have not opened.
 
 **Naming.** In the UI and the mails it is "Surprise Prep" / "study for surprises", never
 "Amazon". The only exceptions are factual source labels on real data (official Amazon

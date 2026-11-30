@@ -3,7 +3,7 @@ import type { Priority } from './types';
 import { AMAZON_ITEMS, effectiveTier, solidDays, revisionsDue, type AmazonItem } from './amazon';
 import { programInfo } from './program';
 import { todayISO, addDays, daysBetween, formatShort } from './dates';
-import { dayTypeOf, studyCapacity } from './schedule';
+import { dayTypeOf, studyCapacity, roleCapacity } from './schedule';
 import { exerciseSlotFor } from './fitness';
 import { lectureMinutes } from './lecture';
 
@@ -79,9 +79,16 @@ function reasonFor(item: AmazonItem, tier: Priority): string {
   return `${tier} · ${item.slot === 'night' ? 'night-block extra' : 'curriculum'}`;
 }
 
-/** Study minutes prep may use on a date: every study block except the lecture while it runs. */
+/**
+ * Study minutes prep may use on a date: every study block except the lecture
+ * while it runs, and the system design and story blocks, which hold their own.
+ */
 export function prepCapacity(state: AppState, date: string): number {
-  return studyCapacity(state.settings, dayTypeOf(date), exerciseSlotFor(state, date)) - lectureMinutes(state, date);
+  const type = dayTypeOf(date);
+  const exercise = exerciseSlotFor(state, date);
+  const settings = { ...state.settings, storiesActive: date >= state.settings.storiesFrom };
+  const own = roleCapacity(settings, type, 'design', exercise) + roleCapacity(settings, type, 'stories', exercise);
+  return studyCapacity(settings, type, exercise) - lectureMinutes(state, date) - own;
 }
 
 export function dailyBudget(state: AppState, date: string): number {

@@ -42,7 +42,7 @@ check('freelance off gives block 1 the time to dinner', E.studyCapacity({ ...s, 
 check('the revise-and-plan block holds no items', wd.find((x) => x.id === 'block3')?.capacity, 0);
 const satSlots = E.daySlots(s, 'saturday', 'morning').filter((x) => x.capacity > 0);
 check('Saturday capacity is the sum of its study blocks', E.studyCapacity(s, 'saturday', 'morning'), satSlots.reduce((n, x) => n + x.capacity, 0));
-check('Saturday blocks', satSlots.map((x) => [x.id, x.capacity]), [['sat-a', 180], ['sat-lecture', 120], ['sat-c', 60]]);
+check('Saturday blocks', satSlots.map((x) => [x.id, x.capacity]), [['sat-a', 180], ['sat-design', 120], ['sat-c', 60]]);
 check('Sunday blocks', E.daySlots(s, 'sunday', 'morning').filter((x) => x.capacity > 0).map((x) => [x.id, x.capacity]), [['sun-a', 180], ['sun-mock', 120], ['sun-lecture', 60]]);
 check('every day type has the evening walk', ['weekday', 'saturday', 'sunday'].map((t) => E.daySlots(s, t, 'morning').some((x) => x.kind === 'walk')), [true, true, true]);
 check('weekday sleep is 7.5 hours with the 07:15 wake', E.weekdaySleepHours(s), 7.5);
@@ -95,8 +95,12 @@ console.log('\n=== Today’s numbers, dinners, rest days ===');
   check('the week counts walks that reached the target', [week.loggedDays, week.walkTargetDays, week.totals.walkKm], [1, 1, 5.2]);
   check('Monday is egg bhurji, Sunday is rajma or chole', [E.dinnerFor('2026-11-23').id, E.dinnerFor('2026-11-29').id], ['egg-bhurji', 'rajma-curd']);
   check('every dinner is vegetarian or eggs', E.PROTEIN_DINNERS.every((d) => !/chicken|fish|mutton|meat|prawn/i.test(d.name + d.plate)), true);
-  const ov = E.parseState({ exerciseOverrides: { '2026-11-24': 'evening', '2026-11-25': 'rest' } });
-  check('an old evening override is a normal morning; rest stays', [ov.exerciseOverrides, E.exerciseSlotFor(ov, '2026-11-24'), E.exerciseSlotFor(ov, '2026-11-25')], [{ '2026-11-25': 'rest' }, 'morning', 'rest']);
+  const ov = E.parseState({ exerciseOverrides: { '2026-11-24': 'evening', '2026-11-25': 'rest', '2026-11-28': 'evening' } });
+  check('a weekday can move its run to the evening; rest stays; weekends stay morning', [E.exerciseSlotFor(ov, '2026-11-24'), E.exerciseSlotFor(ov, '2026-11-25'), E.exerciseSlotFor(ov, '2026-11-28')], ['evening', 'rest', 'morning']);
+  const pm = E.daySlots(E.DEFAULT_SETTINGS, 'weekday', 'evening');
+  const pmSlot = (id) => pm.find((x) => x.id === id);
+  check('evening run: 17:15–18:00 after the office, block 1 from 18:00', [pmSlot('pm-move')?.start, pmSlot('pm-move')?.end, pmSlot('block1')?.start, pmSlot('block1')?.capacity], ['17:15', '18:00', '18:00', 90]);
+  check('…and the morning says the run moved', [pm.some((x) => x.id === 'am-moved'), pm.some((x) => x.id === 'am-move')], [true, false]);
 }
 
 console.log('\n=== Settings v3: an older timetable takes his new day, preferences stay ===');
@@ -197,7 +201,8 @@ console.log('\n=== Epoch 7: the 29 Nov restart ===');
   console.log('\n=== The 30-day goal for Apna AI/ML ===');
   const goal = E.course1Goal(r, 1);
   check('the goal is Day 30, 28 Dec', [goal.goalDay, goal.goalDate], [30, '2026-12-28']);
-  truthy('with the sprint, Course 1 lands within a few days of the goal', goal.etaDay !== null && goal.etaDay <= 34);
+  // Saturday afternoon is system design now, so the sprint lands about a week after the goal.
+  truthy('with the sprint, Course 1 lands within ten days of the goal', goal.etaDay !== null && goal.etaDay <= 40);
   truthy('without it, it lands well after', E.course1Goal(noSprint, 1).etaDay > goal.etaDay + 5);
   const courses = E.courseProgress(r, 1);
   check('both tracks start active', courses.filter((c) => c.status === 'active').map((c) => c.tier), [1, 0]);

@@ -16,6 +16,7 @@ import { NowCard } from '@/components/home/NowCard';
 import { TodayPlan } from '@/components/home/TodayPlan';
 import { StatsRow } from '@/components/home/StatsRow';
 import { DinnerCard } from '@/components/home/DinnerCard';
+import { SwitchCard } from '@/components/home/SwitchCard';
 import { ExerciseCard } from '@/components/fitness/ExerciseCard';
 import { DayTimetable } from '@/components/today/DayTimetable';
 import { revealTimetable } from '@/components/today/timetableReveal';
@@ -31,7 +32,7 @@ import { DeferredStrip } from '@/components/plan/DeferredStrip';
 
 /**
  * The landing screen, in the order the day runs: what today is, what is
- * happening right now, the prep set and tonight's lecture, the run, dinner,
+ * happening right now, the prep set and tonight's lecture, the switch, the run, dinner,
  * the timetable, then the night: today's numbers, tomorrow's plan, the close.
  * The day's plan is derived once here and handed down; each section owns its
  * own writes.
@@ -73,6 +74,7 @@ export function MyDay({ navigate }: { navigate: (id: string) => void }) {
       <NowCard items={work.items} date={today} onOpen={revealTimetable} onFocus={() => navigate('focus')} />
       <TodayPlan work={work} date={today} lectureStart={lectureStart} navigate={navigate} />
       <DeferredStrip date={today} items={work.deferred} />
+      <SwitchCard date={today} onOpen={() => navigate('roadmap')} />
       <ExerciseCard compact onOpen={() => navigate('fitness')} />
       <DinnerCard date={today} at={dinnerAt} />
       <DayTimetable items={work.items} date={today} />

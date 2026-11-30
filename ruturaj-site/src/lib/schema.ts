@@ -57,8 +57,8 @@ export const DATA_EPOCH = 7;
 
 export type ProgramPhase = 'amazon' | 'general';
 
-/** Exercise is a morning run; a day can be marked as rest. Evenings belong to the walk. */
-export type ExerciseOverride = 'rest';
+/** Runs are in the morning; a weekday can move it to the evening once, or be marked rest. */
+export type ExerciseOverride = 'rest' | 'evening';
 
 export interface Program {
   /** Day 1, set by the explicit "Start Day 1" action. Absent = not started. */
@@ -131,6 +131,8 @@ export interface AppState {
   dayEdits: Record<string, DayEdit>;
   /** The focus session running or paused, if any. */
   focus?: FocusSession;
+  /** Switch-plan step id -> the date he ticked it (résumé, profile, referrals...). */
+  switchSteps: Record<string, string>;
   work: WorkAchievement[];
   applications: Application[];
   health: HealthState;
@@ -174,6 +176,7 @@ export function defaultState(): AppState {
     exerciseOverrides: {},
     activity: {},
     dayEdits: {},
+    switchSteps: {},
     work: [],
     applications: [],
     health: { supplements: [], labs: [], sleep: {}, adherence: {}, focus: [], weight: {} },

@@ -66,6 +66,7 @@ function parseSettings(raw: unknown): Settings {
     if (typeof d === 'string' && HHMM.test(d) && !HHMM.test(v as string)) continue;
     if (typeof d === 'number' && !Number.isFinite(v as number)) continue;
     if (k === 'theme' && v !== 'light' && v !== 'dark' && v !== 'system') continue;
+    if ((k === 'twoYearMark' || k === 'storiesFrom') && !ISO.test(v as string)) continue;
     (out as unknown as Record<string, unknown>)[k] = v;
   }
   out.officeStudyHours = Math.min(3, Math.max(0, out.officeStudyHours));
@@ -244,15 +245,18 @@ export function parseState(raw: unknown): AppState {
     dsa: objs<DsaAttempt>(raw.dsa).filter((a) => typeof a.problem === 'string' && iso(a.date)),
     deepWork: objs<DeepWorkSession>(raw.deepWork).filter((d) => iso(d.date) && typeof d.actualMinutes === 'number'),
     runs: parseWorkouts(raw.runs),
-    // Only rest days survive: runs are morning-only now, so an old 'evening' move means a normal morning.
+    // A rest day, or a one-day evening run (weekdays only; the schedule ignores it at the weekend).
     exerciseOverrides: Object.fromEntries(
       Object.entries(rec<unknown>(raw.exerciseOverrides)).filter(
-        (e): e is [string, 'rest'] => ISO.test(e[0]) && e[1] === 'rest',
+        (e): e is [string, 'rest' | 'evening'] => ISO.test(e[0]) && (e[1] === 'rest' || e[1] === 'evening'),
       ),
     ),
     activity: parseActivity(raw.activity),
     dayEdits: parseDayEdits(raw.dayEdits),
     ...(parseFocus(raw.focus) ? { focus: parseFocus(raw.focus) } : {}),
+    switchSteps: Object.fromEntries(
+      Object.entries(rec<unknown>(raw.switchSteps)).filter((e): e is [string, string] => Boolean(iso(e[1]))),
+    ),
     work: objs<WorkAchievement>(raw.work).filter((w) => typeof w.raw === 'string'),
     applications: objs<Application>(raw.applications).filter((a) => typeof a.company === 'string'),
     health: {

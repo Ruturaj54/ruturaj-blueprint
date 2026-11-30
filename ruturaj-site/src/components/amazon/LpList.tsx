@@ -6,6 +6,7 @@ import { Card, Chip, Button, textareaCls } from '@/components/ui/primitives';
 import { TaskCheckbox } from '@/components/ui/controls';
 import { Proof } from './Proof';
 import { useAmazonActions } from './useAmazonActions';
+import { StoriesBanner } from './StoriesBanner';
 
 /**
  * The 24 Leadership Principle questions candidates reported. A tick means
@@ -19,6 +20,7 @@ export function LpList() {
 
   return (
     <div className="space-y-3">
+      <StoriesBanner />
       <Card>
         <p className="tnum text-[14px] font-medium text-fg">
           {done} of {AMAZON_LP.length} stories ready

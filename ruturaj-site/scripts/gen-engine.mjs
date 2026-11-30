@@ -75,6 +75,8 @@ const required = [
   'dinnerFor', 'withDinner', 'DINNER_SLOT_IDS', 'PROTEIN_DINNERS',
   'focusQueue', 'focusElapsed', 'startFocus', 'pauseFocus', 'extendFocus', 'endFocus', 'completeFocusItem',
   'scheduleFor', 'slotsFor', 'usualSlotsFor', 'dayEditFor', 'applyDayEdit', 'boundaryOk', 'setBlockStart', 'setSkipped', 'moveItem', 'resetDay', 'TOMORROW',
+  'extrasFor', 'tickExtra', 'roleMinutesOn', 'STORY_MINUTES', 'DESIGN_TOPICS', 'designTopic',
+  'switchPlan', 'switchPhases', 'switchLine', 'setSwitchStep', 'courseScenario', 'sprintComparison', 'designForecast', 'storiesBefore', 'APPLY_DAYS',
 ];
 const missing = required.filter((name) => !(name in mod));
 if (missing.length) {

@@ -31,10 +31,12 @@ export function itemViews(work, completed) {
     (work.general?.missions ?? []).map((m) => [m.kind === 'foundation' ? m.milestone.id : m.scored.task.id, m]),
   );
   const lectures = new Map((work.lecture ?? []).map((m) => [m.milestone.id, m]));
+  const extras = new Map((work.extras ?? []).map((e) => [e.id, e]));
   return work.items.map((i, idx) => {
     const p = planned.get(i.id);
     const m = missions.get(i.id);
     const l = lectures.get(i.id);
+    const x = extras.get(i.id);
     return {
       n: idx + 1,
       id: i.id,
@@ -43,7 +45,7 @@ export function itemViews(work, completed) {
       kind: i.kind,
       context: i.context ?? '',
       tier: p ? p.tier : m?.kind === 'task' ? m.scored.task.priority : null,
-      reason: p ? p.reason : l ? `Apna College · ${l.subject.name}, next in course order` : generalReason(i, m, work.general),
+      reason: p ? p.reason : x ? x.reason : l ? `Apna College · ${l.subject.name}, next in course order` : generalReason(i, m, work.general),
       url: p && p.item.type === 'lc' && p.item.slug ? lcUrl(p.item.slug) : null,
       revision: Boolean(p?.revision),
       lecture: Boolean(l),
@@ -76,8 +78,9 @@ export function exerciseCard(today, schedule) {
   const { session, slot, logged } = today;
   const done = Boolean(logged);
   const at = schedule.slots.find((s) => s.kind === 'move')?.start ?? null;
-  if (slot === 'rest') return { rest: true, at, title: 'Rest morning', name: session.name, minutes: 0, done };
-  return { rest: false, at, title: session.name, name: session.name, minutes: session.minutes, done };
+  if (slot === 'rest') return { rest: true, evening: false, at, title: 'Rest morning', name: session.name, minutes: 0, done };
+  const evening = slot === 'evening';
+  return { rest: false, evening, at, title: evening ? `Run moved to ${at} this evening` : session.name, name: session.name, minutes: session.minutes, done };
 }
 
 /* ---------- rows ------------------------------------------------------------------- */

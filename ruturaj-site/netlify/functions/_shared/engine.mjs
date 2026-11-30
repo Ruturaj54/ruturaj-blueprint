@@ -29,6 +29,8 @@ var DEFAULT_SETTINGS = {
   walkTargetKm: 5,
   parallelLecture: true,
   aiSprint: true,
+  twoYearMark: "2027-01-15",
+  storiesFrom: "2027-01-03",
   timezone: "Asia/Kolkata",
   morningEmailTime: "07:45",
   eveningEmailTime: "17:15",
@@ -74,6 +76,7 @@ function defaultState() {
     exerciseOverrides: {},
     activity: {},
     dayEdits: {},
+    switchSteps: {},
     work: [],
     applications: [],
     health: { supplements: [], labs: [], sleep: {}, adherence: {}, focus: [], weight: {} },
@@ -102,8 +105,8 @@ function parseDayEdits(raw) {
   if (!isObj(raw)) return out;
   for (const [date, v] of Object.entries(raw)) {
     if (!ISO.test(date) || !isObj(v)) continue;
-    const starts = strMap(v.starts, (t) => HHMM.test(t));
-    const moves = strMap(v.moves, (t) => ID.test(t));
+    const starts = strMap(v.starts, (t2) => HHMM.test(t2));
+    const moves = strMap(v.moves, (t2) => ID.test(t2));
     const skipped = Array.isArray(v.skipped) ? v.skipped.filter((x) => typeof x === "string" && ID.test(x)) : [];
     const edit = { ...starts ? { starts } : {}, ...moves ? { moves } : {}, ...skipped.length ? { skipped } : {} };
     if (Object.keys(edit).length) out[date] = edit;
@@ -158,6 +161,7 @@ function parseSettings(raw) {
     if (typeof d === "string" && HHMM2.test(d) && !HHMM2.test(v)) continue;
     if (typeof d === "number" && !Number.isFinite(v)) continue;
     if (k === "theme" && v !== "light" && v !== "dark" && v !== "system") continue;
+    if ((k === "twoYearMark" || k === "storiesFrom") && !ISO2.test(v)) continue;
     out[k] = v;
   }
   out.officeStudyHours = Math.min(3, Math.max(0, out.officeStudyHours));
@@ -316,15 +320,18 @@ function parseState(raw) {
     dsa: objs(raw.dsa).filter((a) => typeof a.problem === "string" && iso(a.date)),
     deepWork: objs(raw.deepWork).filter((d) => iso(d.date) && typeof d.actualMinutes === "number"),
     runs: parseWorkouts(raw.runs),
-    // Only rest days survive: runs are morning-only now, so an old 'evening' move means a normal morning.
+    // A rest day, or a one-day evening run (weekdays only; the schedule ignores it at the weekend).
     exerciseOverrides: Object.fromEntries(
       Object.entries(rec(raw.exerciseOverrides)).filter(
-        (e) => ISO2.test(e[0]) && e[1] === "rest"
+        (e) => ISO2.test(e[0]) && (e[1] === "rest" || e[1] === "evening")
       )
     ),
     activity: parseActivity(raw.activity),
     dayEdits: parseDayEdits(raw.dayEdits),
     ...parseFocus(raw.focus) ? { focus: parseFocus(raw.focus) } : {},
+    switchSteps: Object.fromEntries(
+      Object.entries(rec(raw.switchSteps)).filter((e) => Boolean(iso(e[1])))
+    ),
     work: objs(raw.work).filter((w) => typeof w.raw === "string"),
     applications: objs(raw.applications).filter((a) => typeof a.company === "string"),
     health: {
@@ -429,6 +436,7 @@ function keepRecords(fresh, from) {
   fresh.activity = from.activity;
   fresh.work = from.work;
   fresh.applications = from.applications;
+  fresh.switchSteps = from.switchSteps;
 }
 var hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 function kickoffFor(now, today, settings) {
@@ -6224,7 +6232,7 @@ var TASK_MINUTES = {
   Rest: 0
 };
 var P0_TASKS = /* @__PURE__ */ new Set(["LP", "Mock", "Resume", "GenAI", "LLD", "Review", "Ladder", "Problem", "Rest"]);
-var nextTier = (t) => t === "P0" ? "P1" : t === "P1" ? "P2" : "P3";
+var nextTier = (t2) => t2 === "P0" ? "P1" : t2 === "P1" ? "P2" : "P3";
 function tierFor(raw, day, phase, slot) {
   if (day === 28) return "P0";
   if (raw.t === "task") {
@@ -6308,7 +6316,7 @@ var AMAZON_ASKED_SLUGS = [
 function solidDays(solidTopics) {
   const days = /* @__PURE__ */ new Set();
   for (const id of solidTopics) {
-    const topic = AMAZON_COVERAGE.find((t) => t.id === id);
+    const topic = AMAZON_COVERAGE.find((t2) => t2.id === id);
     for (const go of topic?.go ?? []) if (typeof go === "number" && go <= 7) days.add(go);
   }
   return days;
@@ -6356,6 +6364,7 @@ var WEEKDAY = [
   { id: "wake", start: "wakeTime", end: "exerciseStart", label: "Wake \xB7 water \xB7 shoes on", kind: "wake", note: "A glass of water and straight out. The run decides itself once you are through the gate." },
   { id: "am-move", start: "exerciseStart", end: "exerciseEnd", label: "Home warm-up \xB7 run \xB7 core", kind: "move", when: "am-run", note: "Ten minutes of warm-up at home, out of the door by 07:30, an easy run, then the belly and side core set. The session is on the Fitness tab; log the km when you are back." },
   { id: "am-rest", start: "exerciseStart", end: "exerciseEnd", label: "Rest morning \xB7 stretch", kind: "routine", when: "am-rest", note: "Planned rest. Ten minutes of stretching and daylight; the evening walk still stands." },
+  { id: "am-moved", start: "exerciseStart", end: "exerciseEnd", label: "Easy morning \xB7 the run moves to this evening", kind: "routine", when: "am-pm", note: "Water, ten minutes of stretching, daylight on your face. The run is after the office today; tomorrow it is back here." },
   { id: "ready", start: "exerciseEnd", end: "officeStart", label: "Shower \xB7 protein breakfast \xB7 get ready", kind: "meal", note: "Protein first: eggs, paneer, curd or a besan chilla before anything sweet." },
   { id: "office", start: "officeStart", end: "officeEnd", label: "Office \xB7 commute both ways", kind: "work", study: "office", note: "The job comes first; the resume lines come from here. Pack fruit or chana so the 4 pm craving already has an answer." },
   { id: "settle", start: "officeEnd", end: "studyBlock1Start", label: "Home \xB7 your own time", kind: "free", note: "Change, wash your face, eat something small. Fifteen minutes that are yours, then the block starts on time." },
@@ -6375,7 +6384,7 @@ var SATURDAY = [
   { id: "sat-breakfast", start: "weekendWakeTime+75", end: "weekendWakeTime+120", label: "Shower \xB7 protein breakfast", kind: "meal", note: "A proper meal before the long block." },
   { id: "sat-a", start: "weekendWakeTime+120", end: "weekendWakeTime+300", label: "Surprise prep \u2014 the week\u2019s hardest set", general: "AI track \u2014 the long block", kind: "study", study: "deep", note: "Three uninterrupted hours, the longest block of your week. Mocks and asked problems go here." },
   { id: "sat-lunch", start: "weekendWakeTime+300", end: "weekendWakeTime+390", label: "Lunch \xB7 rest", kind: "meal", note: "Eat, walk ten minutes, lie down for twenty if you need it." },
-  { id: "sat-lecture", start: "weekendWakeTime+390", end: "weekendWakeTime+510", label: "Lecture block", general: "AI track \u2014 lecture block", kind: "study", study: "lecture", note: "The longer lecture of the week. Code along and finish the module\u2019s exercise before you stop." },
+  { id: "sat-design", start: "weekendWakeTime+390", end: "weekendWakeTime+510", label: "System design \u2014 one idea, one design", general: "System design \u2014 one idea, one design", kind: "study", study: "design", note: "Learn the concept first, then design a system with it on paper, out loud: requirements, numbers, API, data model, diagram, one deep dive. The topics are in Surprise Prep, System design." },
   { id: "sat-freelance", start: "weekendWakeTime+510", end: "weekendWakeTime+630", label: "Startup & freelance", kind: "work", when: "freelance", note: "The week\u2019s biggest startup block. Ship one thing a user or client can see." },
   { id: "sat-free", start: "weekendWakeTime+630", end: "20:30", label: "Free evening \u2014 family, friends, rest", kind: "free", when: "freelance", note: "Fully earned. No laptop." },
   { id: "sat-free", start: "weekendWakeTime+510", end: "20:30", label: "Free evening \u2014 family, friends, rest", kind: "free", when: "nofreelance", note: "Fully earned. No laptop." },
@@ -6397,7 +6406,8 @@ var SUNDAY = [
   { id: "sun-free", start: "weekendWakeTime+510", end: "19:30", label: "Free time", kind: "free", when: "nofreelance", note: "Back by 19:30 so Sunday night resets the week." },
   { id: "sun-dinner", start: "19:30", end: "20:15", label: "Protein dinner", kind: "meal", note: "Light and early." },
   { id: "sun-review", start: "20:15", end: "21:00", label: "Weekly review \xB7 plan the week", kind: "study", study: "review", note: "Progress tab. Name one thing that slipped and the one change that fixes it." },
-  { id: "sun-lecture", start: "21:00", end: "22:00", label: "Lecture block", general: "AI track \u2014 lecture block", kind: "study", study: "lecture", note: "A shorter lecture to end the week warm." },
+  { id: "sun-lecture", start: "21:00", end: "22:00", label: "Lecture block", general: "AI track \u2014 lecture block", kind: "study", study: "lecture", when: "nostories", note: "A shorter lecture to end the week warm." },
+  { id: "sun-stories", start: "21:00", end: "22:00", label: "Stories \u2014 two STAR stories, out loud", general: "Stories \u2014 two STAR stories, out loud", kind: "study", study: "stories", when: "stories", note: "Two questions: Situation, Task, Action, Result, one number each. Then say each in under two minutes, out loud, recorded once." },
   { id: "sun-walk", start: "22:00", end: "23:00", label: "Evening walk \xB7 call home", kind: "walk", note: WALK_NOTE },
   { id: "sun-prep", start: "23:00", end: "weekendSleepTime", label: "Prep Monday \xB7 log today", kind: "routine", note: "Bag, clothes, office snacks; today\u2019s numbers in; Monday in one line." },
   { id: "sun-sleep", start: "weekendSleepTime", end: "wakeTime", label: "Sleep \u2014 Monday starts at wake-up", kind: "sleep", note: "Screens off." }
@@ -7190,15 +7200,15 @@ function previousOf(slots, i) {
   const slot = slots[i];
   return prev && slot && prev !== slot && prev.end === slot.start ? prev : null;
 }
-function boundaryOk(slots, i, t) {
+function boundaryOk(slots, i, t2) {
   const slot = slots[i];
-  if (!slot || !HHMM3.test(t)) return false;
+  if (!slot || !HHMM3.test(t2)) return false;
   const prev = previousOf(slots, i);
   if (!prev) {
-    const left = forwardMinutes(t, slot.end);
-    return left >= MIN_BLOCK && left <= blockMinutes(slot.start, slot.end) + forwardMinutes(t, slot.start);
+    const left = forwardMinutes(t2, slot.end);
+    return left >= MIN_BLOCK && left <= blockMinutes(slot.start, slot.end) + forwardMinutes(t2, slot.start);
   }
-  const into = forwardMinutes(prev.start, t);
+  const into = forwardMinutes(prev.start, t2);
   const span = forwardMinutes(prev.start, slot.end);
   return into >= MIN_BLOCK && span - into >= MIN_BLOCK;
 }
@@ -7206,14 +7216,14 @@ function applyDayEdit(slots, edit) {
   if (!edit) return slots;
   const out = slots.map((s) => ({ ...s }));
   out.forEach((slot, i) => {
-    const t = edit.starts?.[slot.id];
-    if (!t || t === slot.start || !boundaryOk(out, i, t)) return;
+    const t2 = edit.starts?.[slot.id];
+    if (!t2 || t2 === slot.start || !boundaryOk(out, i, t2)) return;
     const prev = previousOf(out, i);
     if (prev) {
-      prev.end = t;
+      prev.end = t2;
       prev.edited = true;
     }
-    slot.start = t;
+    slot.start = t2;
     slot.edited = true;
   });
   const skipped = new Set(edit.skipped ?? []);
@@ -7283,6 +7293,23 @@ function resetDay(draft, date) {
   delete draft.dayEdits[date];
 }
 
+// src/engine/evening-run.ts
+var EVENING_RUN_MINUTES = 45;
+var NOTE = "The morning run moved here for today. Change, ten minutes of warm-up, an easy run, the core set; a quick shower, then the block. Tomorrow it is back in the morning.";
+function withEveningRun(slots) {
+  const i = slots.findIndex((s) => s.id === "settle");
+  const settle = slots[i];
+  const next = slots[i + 1];
+  if (!settle || !next) return slots;
+  const wanted = toHHMM(toMinutes(settle.start) + EVENING_RUN_MINUTES);
+  const fits = forwardMinutes(settle.start, next.end) - EVENING_RUN_MINUTES >= 20;
+  const end = forwardMinutes(settle.start, next.start) >= EVENING_RUN_MINUTES || !fits ? next.start : wanted;
+  const run = { ...settle, id: "pm-move", kind: "move", label: "Evening run \xB7 warm-up, run, core", note: NOTE, end, capacity: 0 };
+  const moved = { ...next, start: end };
+  if (moved.study && moved.study !== "office" && moved.study !== "review") moved.capacity = blockMinutes(moved.start, moved.end);
+  return [...slots.slice(0, i), run, moved, ...slots.slice(i + 2)];
+}
+
 // src/engine/schedule.ts
 function resolveTime(ref, settings) {
   if (HHMM3.test(ref)) return ref;
@@ -7291,7 +7318,7 @@ function resolveTime(ref, settings) {
   const key = match[1];
   const isTime = (v) => typeof v === "string" && HHMM3.test(v);
   const raw = settings[key];
-  const fallback = key === "kickoffFrom" || key === "sprintActive" ? void 0 : DEFAULT_SETTINGS[key];
+  const fallback = key === "kickoffFrom" || key === "sprintActive" || key === "storiesActive" ? void 0 : DEFAULT_SETTINGS[key];
   const base = isTime(raw) ? raw : isTime(fallback) ? fallback : "00:00";
   return toHHMM(toMinutes(base) + Number(match[2] ?? 0));
 }
@@ -7308,7 +7335,12 @@ function sprintActive(state) {
 }
 function scheduleSettingsFor(state, iso2) {
   const k = state.program.kickoff;
-  return { ...state.settings, sprintActive: sprintActive(state), ...k?.date === iso2 ? { kickoffFrom: k.from } : {} };
+  return {
+    ...state.settings,
+    sprintActive: sprintActive(state),
+    storiesActive: iso2 >= state.settings.storiesFrom,
+    ...k?.date === iso2 ? { kickoffFrom: k.from } : {}
+  };
 }
 function conditionHolds(when, exercise, settings) {
   switch (when) {
@@ -7324,6 +7356,12 @@ function conditionHolds(when, exercise, settings) {
       return exercise === "morning";
     case "am-rest":
       return exercise === "rest";
+    case "am-pm":
+      return exercise === "evening";
+    case "stories":
+      return settings.storiesActive === true;
+    case "nostories":
+      return settings.storiesActive !== true;
     case "block3":
       return settings.studyBlock3Enabled;
     case "noblock3":
@@ -7335,7 +7373,7 @@ function conditionHolds(when, exercise, settings) {
   }
 }
 function daySlots(settings, dayType, exercise = "morning", mode = "prep") {
-  return ROUTINES[dayType].filter((e) => conditionHolds(e.when, exercise, settings)).map((e) => {
+  const slots = ROUTINES[dayType].filter((e) => conditionHolds(e.when, exercise, settings)).map((e) => {
     const start = resolveTime(e.start, settings);
     const end = resolveTime(e.end, settings);
     const capacity = e.study === "office" ? Math.round(settings.officeStudyHours * 60) : e.study && e.study !== "review" ? blockMinutes(start, end) : 0;
@@ -7343,6 +7381,7 @@ function daySlots(settings, dayType, exercise = "morning", mode = "prep") {
     const label = mode === "general" && general ? general : e.label;
     return { id: e.id, label, kind: e.kind, study: e.study, start, end, capacity, items: [], used: 0, note: e.note };
   });
+  return exercise === "evening" && dayType === "weekday" ? withEveningRun(slots) : slots;
 }
 function studyCapacity(settings, dayType, exercise = "morning") {
   return daySlots(settings, dayType, exercise).filter((s) => s.capacity > 0 && s.study !== "office").reduce((n, s) => n + s.capacity, 0);
@@ -7359,7 +7398,9 @@ var PLACEMENT = {
   dsa: ["dsa", "deep", "course", "lecture"],
   ai: ["deep", "course", "light", "lecture"],
   recall: ["deep", "course", "light", "lecture"],
-  alpha: ["lecture", "dsa", "light", "deep"]
+  alpha: ["lecture", "dsa", "light", "deep"],
+  design: ["design"],
+  story: ["stories"]
 };
 function trackRoles(track, dayType, sprint = false) {
   const aiGetsLecture = dayType === "saturday" || dayType === "sunday" || sprint && dayType === "weekday";
@@ -7497,7 +7538,10 @@ function sessionById(id) {
 
 // src/engine/fitness.ts
 function exerciseSlotFor(state, date) {
-  return state.exerciseOverrides[date] === "rest" ? "rest" : "morning";
+  const o = state.exerciseOverrides[date];
+  if (o === "rest") return "rest";
+  const dow = weekdayOf(date);
+  return o === "evening" && dow >= 1 && dow <= 5 ? "evening" : "morning";
 }
 function sessionFor(state, date = todayISO()) {
   const slot = exerciseSlotFor(state, date);
@@ -7588,7 +7632,7 @@ var TIERS = ["P0", "P1", "P2", "P3"];
 var BREATHING_ROOM = 0.85;
 var MAX_REVISIONS = 3;
 var INTERVIEW_MODE_DAYS = 10;
-var tierRank = (t) => TIERS.indexOf(t);
+var tierRank = (t2) => TIERS.indexOf(t2);
 function tierList(xs) {
   if (xs.length <= 1) return xs.join("");
   return `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
@@ -7603,7 +7647,11 @@ function reasonFor(item, tier) {
   return `${tier} \xB7 ${item.slot === "night" ? "night-block extra" : "curriculum"}`;
 }
 function prepCapacity(state, date) {
-  return studyCapacity(state.settings, dayTypeOf(date), exerciseSlotFor(state, date)) - lectureMinutes(state, date);
+  const type = dayTypeOf(date);
+  const exercise = exerciseSlotFor(state, date);
+  const settings = { ...state.settings, storiesActive: date >= state.settings.storiesFrom };
+  const own = roleCapacity(settings, type, "design", exercise) + roleCapacity(settings, type, "stories", exercise);
+  return studyCapacity(settings, type, exercise) - lectureMinutes(state, date) - own;
 }
 function dailyBudget(state, date) {
   return Math.round(prepCapacity(state, date) * BREATHING_ROOM);
@@ -7636,15 +7684,15 @@ function buildAmazonDay(state, date = todayISO()) {
   for (const p of pool) remainingByTier[p.tier] += p.item.minutes;
   const fits = [];
   let cumulative = 0;
-  for (const t of TIERS) {
-    cumulative += remainingByTier[t];
-    if (t === "P0" || cumulative <= capacityLeft) fits.push(t);
+  for (const t2 of TIERS) {
+    cumulative += remainingByTier[t2];
+    if (t2 === "P0" || cumulative <= capacityLeft) fits.push(t2);
     else break;
   }
   const tierFloor = fits[fits.length - 1] ?? "P0";
-  const neededMinutes = fits.reduce((n, t) => n + remainingByTier[t], 0);
+  const neededMinutes = fits.reduce((n, t2) => n + remainingByTier[t2], 0);
   const hoursPerDayNeeded = Math.round(neededMinutes / daysLeft / 60 * 10) / 10;
-  const shed = TIERS.filter((t) => !fits.includes(t));
+  const shed = TIERS.filter((t2) => !fits.includes(t2));
   const hoursLeft = Math.round(capacityLeft / 60);
   const pace = {
     remainingByTier,
@@ -7777,7 +7825,7 @@ function amazonSummary(state, today = todayISO()) {
     const o = done[i.key]?.outcome;
     if (o === "hint" || o === "reviewed") weak.set(i.topic, (weak.get(i.topic) ?? 0) + 1);
   }
-  const weakTopics = [...weak.entries()].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([t]) => t);
+  const weakTopics = [...weak.entries()].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([t2]) => t2);
   const mockKeys = AMAZON_ITEMS.filter((i) => i.kind === "Mock").map((i) => i.key);
   const learnKeys = AMAZON_ITEMS.filter((i) => i.kind === "Learn").map((i) => i.key);
   const freqDone = AMAZON_FREQ.filter(
@@ -8069,7 +8117,7 @@ function tierQueue(tier, open) {
   return out;
 }
 function streamQueue(stream, open) {
-  return tiersOf(stream).flatMap((t) => tierQueue(t, open));
+  return tiersOf(stream).flatMap((t2) => tierQueue(t2, open));
 }
 function streamCapacity(state, date) {
   const type = dayTypeFor(state, date);
@@ -8565,10 +8613,10 @@ var DSA_META_TASKS = [
 ];
 
 // src/data/tasks/cs.ts
-var mk = (t) => ({
+var mk = (t2) => ({
   track: "cs",
   targetRole: "both",
-  ...t
+  ...t2
 });
 var CS_TASKS = [
   // ---- Operating systems -------------------------------------------------
@@ -8834,10 +8882,10 @@ var CS_TASKS = [
 ];
 
 // src/data/tasks/backend.ts
-var mk2 = (t) => ({
+var mk2 = (t2) => ({
   track: "backend",
   targetRole: "both",
-  ...t
+  ...t2
 });
 var BACKEND_TASKS = [
   mk2({
@@ -9725,9 +9773,9 @@ var PHASE_OVERRIDES = {
   "tel-story-1": "m4"
 };
 function withPhasing(tasks) {
-  return tasks.map((t) => {
-    const phase = PHASE_OVERRIDES[t.id];
-    return phase ? { ...t, earliestPhase: phase } : { ...t, earliestPhase: "m2" };
+  return tasks.map((t2) => {
+    const phase = PHASE_OVERRIDES[t2.id];
+    return phase ? { ...t2, earliestPhase: phase } : { ...t2, earliestPhase: "m2" };
   });
 }
 
@@ -9746,7 +9794,7 @@ var ALL_TASKS = withPhasing([
   ...TELECOM_TASKS,
   ...PROJECT_TASKS
 ]);
-var byId = new Map(ALL_TASKS.map((t) => [t.id, t]));
+var byId = new Map(ALL_TASKS.map((t2) => [t2.id, t2]));
 function taskById(id) {
   return byId.get(id);
 }
@@ -9814,10 +9862,10 @@ function scoreTask(task, ctx) {
   };
 }
 function rankTasks(ctx) {
-  return ALL_TASKS.filter((t) => {
-    const status = ctx.state.tasks[t.id]?.status;
+  return ALL_TASKS.filter((t2) => {
+    const status = ctx.state.tasks[t2.id]?.status;
     return status !== "done" && status !== "skipped";
-  }).map((t) => scoreTask(t, ctx)).filter((s) => !s.blocked).sort((a, b) => b.score - a.score);
+  }).map((t2) => scoreTask(t2, ctx)).filter((s) => !s.blocked).sort((a, b) => b.score - a.score);
 }
 
 // src/engine/dsa.ts
@@ -9963,7 +10011,7 @@ function carriedOver(state, date) {
   const out = /* @__PURE__ */ new Map();
   for (let i = 1; i <= CARRY_LOOKBACK_DAYS; i += 1) {
     const d = addDays(date, -i);
-    const moved = Object.entries(state.dayEdits[d]?.moves ?? {}).filter(([, t]) => t === TOMORROW).map(([id]) => id);
+    const moved = Object.entries(state.dayEdits[d]?.moves ?? {}).filter(([, t2]) => t2 === TOMORROW).map(([id]) => id);
     for (const id of [...moved, ...state.days[d]?.planned ?? []]) {
       if (!out.has(id) && !isDone(state, id)) out.set(id, d);
     }
@@ -10088,6 +10136,115 @@ function buildPlan(state, day = currentDay()) {
   };
 }
 
+// src/data/system-design.ts
+var DESIGN_GROUP_LABEL = {
+  method: "Method",
+  basics: "Foundations",
+  design: "Practice design",
+  lld: "Low-level design"
+};
+var t = (id, group, tier, minutes, title, why, covers) => ({
+  id: `sd-${id}`,
+  title,
+  group,
+  minutes,
+  tier,
+  why,
+  covers
+});
+var DESIGN_TOPICS = [
+  t("method", "method", "P0", 45, "The design interview, step by step", "Every round is graded on structure as much as on the answer.", ["Functional and non-functional requirements", "Rough estimates", "API", "Data model", "High-level diagram", "Deep dive on one part", "Bottlenecks and trade-offs"]),
+  t("estimate", "method", "P0", 45, "Back-of-the-envelope estimates", "Numbers decide between one server and a fleet; interviewers ask for them.", ["Requests per second from daily users", "Storage per year", "Bandwidth", "Latency numbers worth knowing", "Powers of two"]),
+  t("web", "basics", "P0", 60, "How a request travels", "The vocabulary every other topic is written in.", ["DNS", "HTTP and HTTPS", "TCP versus UDP", "REST versus gRPC", "WebSockets and long polling"]),
+  t("scale", "basics", "P0", 60, "Scaling a service", "The first move in almost every design.", ["Vertical versus horizontal scaling", "Stateless services", "Load balancers, L4 and L7", "Sessions and sticky routing"]),
+  t("cache", "basics", "P0", 60, "Caching", "The cheapest large win in most systems, and a favourite deep dive.", ["Where: client, CDN, application, database", "Cache-aside, write-through, write-back", "Eviction: LRU, LFU, TTL", "Invalidation and stampedes"]),
+  t("url", "design", "P0", 90, "Design a URL shortener", "The classic first design: IDs, storage, caching and redirects in one problem.", ["ID generation and collisions", "Read-heavy traffic and caching", "Redirect status codes", "Expiry and analytics"]),
+  t("solid", "lld", "P0", 60, "OOP and SOLID, in Java", "LLD rounds open here; your Java DSA work makes it cheap now.", ["Encapsulation, inheritance, polymorphism", "Single responsibility to dependency inversion", "Composition over inheritance", "Interfaces and abstract classes"]),
+  t("db", "basics", "P0", 75, "Databases", "The choice every design has to justify.", ["SQL versus NoSQL", "Indexes and query plans", "Transactions and isolation levels", "Normalisation and when to denormalise"]),
+  t("replication", "basics", "P0", 45, "Replication", "How systems stay up and read fast.", ["Leader-follower", "Read replicas and replication lag", "Failover", "Multi-leader, briefly"]),
+  t("sharding", "basics", "P0", 60, "Partitioning and consistent hashing", 'The answer to "what if it does not fit on one machine".', ["Range versus hash partitioning", "Consistent hashing", "Hot keys", "Rebalancing"]),
+  t("ratelimit", "design", "P0", 75, "Design a rate limiter", "Small enough to finish, deep enough to probe distributed thinking.", ["Token bucket, leaky bucket, sliding window", "Where it sits: client, gateway, service", "A distributed counter", "What a limited client sees"]),
+  t("patterns", "lld", "P0", 90, "Design patterns you will actually use", "Named patterns turn an LLD answer from code into design.", ["Strategy", "Factory", "Observer", "Singleton and its traps", "Builder", "Decorator"]),
+  t("queues", "basics", "P0", 75, "Queues, pub/sub and Kafka basics", "Decoupling is the second move in most designs.", ["Queue versus pub/sub", "Kafka: topics, partitions, consumer groups", "At-least-once and idempotency", "Retries and dead-letter queues"]),
+  t("feed", "design", "P0", 90, "Design a news feed", "Fan-out on write versus read is the trade-off interviewers love.", ["Posting and timeline reads", "Fan-out on write versus read", "Celebrity users", "Ranking, briefly"]),
+  t("parking", "lld", "P0", 75, "LLD: parking lot", "The most common LLD warm-up.", ["Entities and relationships", "Spot allocation strategy", "Tickets and payment", "Class diagram, then code"]),
+  t("chat", "design", "P0", 90, "Design a chat app", "Real-time delivery, presence and storage in one problem.", ["WebSocket connections at scale", "Message storage and ordering", "Delivery and read receipts", "Presence and last seen"]),
+  t("lru", "lld", "P0", 60, "LLD: LRU cache", "Asked as DSA and as design; build it both ways.", ["HashMap plus doubly linked list", "Capacity and eviction", "Thread safety", "Generic types"]),
+  t("cap", "basics", "P1", 45, "CAP, PACELC and consistency", "The trade-off language for every distributed answer.", ["CAP and what it really says", "PACELC", "Strong, eventual, read-your-writes", "Quorums"]),
+  t("notify", "design", "P1", 90, "Design a notification system", "Queues, retries and third-party providers together.", ["Push, SMS and email providers", "Templates and user preferences", "Retries and rate limits", "Deduplication"]),
+  t("reliability", "basics", "P1", 60, "Reliability patterns", "What separates a diagram from a system that survives a bad day.", ["Timeouts and retries with backoff", "Circuit breakers", "Bulkheads", "Graceful degradation"]),
+  t("observability", "basics", "P1", 45, "Observability and SLOs", "Your production and CI work is real material here.", ["Logs, metrics, traces", "SLIs, SLOs, error budgets", "Alerting on symptoms", "Debugging a slow request"]),
+  t("kv", "design", "P1", 90, "Design a distributed key-value store", "Replication, partitioning and consistency in one system.", ["Partitioning with consistent hashing", "Replication and quorums", "Conflict resolution", "Failure detection"]),
+  t("elevator", "lld", "P1", 75, "LLD: elevator system", "State and scheduling in an object model.", ["States and transitions", "Request scheduling", "Multiple cars", "Extensibility"]),
+  t("security", "basics", "P1", 45, "Security basics", "Expected in any API you draw.", ["Authentication versus authorisation", "OAuth 2 and OpenID Connect", "JWT and sessions", "TLS and secrets"]),
+  t("typeahead", "design", "P1", 90, "Design search autocomplete", "Tries, top-k and caching under tight latency.", ["Trie and top-k", "Building the index offline", "Caching hot prefixes", "Personalisation, briefly"]),
+  t("drive", "design", "P1", 90, "Design file storage and sync", "Blob storage, chunking and conflicts.", ["Chunking and deduplication", "Metadata versus blob storage", "Sync and conflicts", "Sharing and permissions"]),
+  t("splitwise", "lld", "P1", 75, "LLD: expense sharing", "Clean models and a real algorithm.", ["Users, groups, expenses", "Split strategies", "Balance simplification", "Edge cases"]),
+  t("storage", "basics", "P1", 45, "Object storage and CDNs", "Where large files live and how they reach users.", ["Object versus block storage", "Pre-signed URLs", "CDN caching and invalidation"]),
+  t("booking", "lld", "P1", 75, "LLD: movie ticket booking", "Concurrency in an LLD: two people, one seat.", ["Shows, screens, seats", "Seat locking", "Payments and timeouts", "Concurrency control"]),
+  t("txn", "basics", "P2", 60, "Distributed transactions", "For when one database is not the whole story.", ["Two-phase commit", "Sagas", "The outbox pattern", "Idempotent consumers"]),
+  t("video", "design", "P2", 90, "Design video streaming", "Pipelines and delivery at scale.", ["Upload and transcoding pipeline", "Adaptive bitrate", "CDN delivery", "Metadata and search"]),
+  t("ride", "design", "P2", 90, "Design ride sharing", "Location updates and matching.", ["Location ingestion", "Geospatial index", "Matching drivers", "Trip state"]),
+  t("crawler", "design", "P2", 75, "Design a web crawler", "Queues, politeness and deduplication.", ["URL frontier", "Politeness and robots.txt", "Deduplication", "Distributed workers"]),
+  t("ratelimit-lld", "lld", "P2", 60, "LLD: rate limiter class", "The same problem from the code side.", ["Interface design", "Token bucket class", "Thread safety", "Testing"]),
+  t("vending", "lld", "P2", 60, "LLD: vending machine", "The State pattern, cleanly.", ["States and transitions", "Inventory", "Payment and change"]),
+  t("search", "basics", "P3", 45, "Search basics", "An overview, for when a design needs search.", ["Inverted index", "Ranking overview", "Elasticsearch at a glance"]),
+  t("geo", "basics", "P3", 45, "Geospatial indexing", "An overview for location-heavy designs.", ["Geohash", "Quadtrees", "Nearby search"])
+];
+var designTopic = (id) => DESIGN_TOPICS.find((x) => x.id === id);
+
+// src/engine/extras.ts
+var STORY_MINUTES = 30;
+function roleMinutesOn(state, date, role) {
+  return daySlots(scheduleSettingsFor(state, date), dayTypeFor(state, date), exerciseSlotFor(state, date)).filter((s) => s.study === role).reduce((n, s) => n + s.capacity, 0);
+}
+var storyTitle = (q) => q.split(":")[0]?.trim() ?? q;
+function extrasFor(state, date) {
+  const completed = new Set(state.days[date]?.completed ?? []);
+  const designMin = roleMinutesOn(state, date, "design");
+  const storyMin = roleMinutesOn(state, date, "stories");
+  const design = designMin ? takeByBudget(DESIGN_TOPICS.filter((t2) => !state.foundation[t2.id] || completed.has(t2.id)), (t2) => t2.minutes, designMin) : [];
+  const stories = storyMin ? takeByBudget(AMAZON_LP.filter((s) => !state.amazon.items[s.id] || completed.has(s.id)), () => STORY_MINUTES, storyMin) : [];
+  return [
+    ...design.map((t2) => ({
+      id: t2.id,
+      title: t2.title,
+      minutes: t2.minutes,
+      kind: "design",
+      context: "System design",
+      reason: `${t2.tier} \xB7 ${DESIGN_GROUP_LABEL[t2.group]} \xB7 ${t2.why}`,
+      done: Boolean(state.foundation[t2.id])
+    })),
+    ...stories.map((s) => ({
+      id: s.id,
+      title: storyTitle(s.q),
+      minutes: STORY_MINUTES,
+      kind: "story",
+      context: "Stories",
+      reason: `STAR story \xB7 ${s.p.join(", ")}`,
+      done: Boolean(state.amazon.items[s.id])
+    }))
+  ];
+}
+function extraSlotItems(extras) {
+  return extras.map(({ id, title, context, minutes, kind }) => ({ id, title, context, minutes, kind }));
+}
+function tickExtra(draft, item, done, date, plannedIds) {
+  if (item.kind === "design") {
+    if (done) draft.foundation[item.id] = true;
+    else delete draft.foundation[item.id];
+  } else if (done) {
+    draft.amazon.items[item.id] ??= { doneOn: date, revisits: 0 };
+  } else {
+    delete draft.amazon.items[item.id];
+  }
+  const log = draft.days[date] ??= { planned: plannedIds, completed: [] };
+  const set = new Set(log.completed);
+  if (done) set.add(item.id);
+  else set.delete(item.id);
+  log.completed = [...set];
+}
+
 // src/engine/today-items.ts
 var idOf = (m) => m.kind === "foundation" ? m.milestone.id : m.scored.task.id;
 function applyMoves(state, date, work) {
@@ -10117,6 +10274,7 @@ function applyMoves(state, date, work) {
       }
     } : {},
     lecture: work.lecture.filter((l) => !off(l.milestone.id)),
+    extras: work.extras.filter((e) => !off(e.id)),
     plannedIds: work.plannedIds.filter((id) => !off(id)),
     minutes: items.reduce((n, i) => n + i.minutes, 0),
     deferred: work.items.filter((i) => off(i.id)).map(({ id, title, minutes, context }) => ({ id, title, minutes, context }))
@@ -10155,12 +10313,27 @@ function generalSlotItems(plan) {
   return [...recall, ...missions, ...dsa];
 }
 function todayWork(state, date = todayISO()) {
+  return applyMoves(state, date, withExtras(state, date, baseWork(state, date)));
+}
+function withExtras(state, date, work) {
+  const extras = extrasFor(state, date);
+  if (extras.length === 0) return work;
+  const items = extraSlotItems(extras);
+  return {
+    ...work,
+    items: [...work.items, ...items],
+    extras,
+    plannedIds: [...work.plannedIds, ...items.map((i) => i.id)],
+    minutes: work.minutes + items.reduce((n, i) => n + i.minutes, 0)
+  };
+}
+function baseWork(state, date) {
   const info = programInfo(state, date);
   if (!info.started || info.phase === "amazon") {
     const amazon = buildAmazonDay(state, date);
     const lecture = amazon.mode === "interview-day" ? [] : lecturePlan(state, date);
     const lectureItems = lectureSlotItems(lecture);
-    return applyMoves(state, date, {
+    return {
       phase: info.started ? "amazon" : "not-started",
       items: [...amazonSlotItems(amazon), ...lectureItems],
       amazon,
@@ -10168,15 +10341,16 @@ function todayWork(state, date = todayISO()) {
       focus: amazon.focus,
       minutes: amazon.totalMinutes + lectureItems.reduce((n, i) => n + i.minutes, 0),
       plannedIds: [...amazon.plannedIds, ...lectureItems.map((i) => i.id)],
-      deferred: []
-    });
+      deferred: [],
+      extras: []
+    };
   }
   const general = buildPlan(state, clampDay(dayForDate(date)));
   const items = generalSlotItems(general);
   const minutes = items.reduce((n, i) => n + i.minutes, 0);
   const lead = general.missions.find((m) => m.kind === "foundation" && m.stream === "ai") ?? general.missions[0];
   const focus = lead ? lead.kind === "foundation" ? `${lead.subject.name} \xB7 ${lead.milestone.title}` : lead.scored.task.title : "Roadmap";
-  return applyMoves(state, date, {
+  return {
     phase: "general",
     items,
     general,
@@ -10184,8 +10358,9 @@ function todayWork(state, date = todayISO()) {
     focus: `${focus} \xB7 ${formatHM(minutes)}`,
     minutes,
     plannedIds: general.plannedIds,
-    deferred: []
-  });
+    deferred: [],
+    extras: []
+  };
 }
 function dayModeFor(state, date = todayISO()) {
   const info = programInfo(state, date);
@@ -10218,6 +10393,7 @@ function focusQueue(state, date) {
   const completed = new Set(state.days[date]?.completed ?? []);
   const prep = new Map((work.amazon?.planned ?? []).map((p) => [p.id, p]));
   const missions = new Map((work.general?.missions ?? []).map((m) => [m.kind === "foundation" ? m.milestone.id : m.scored.task.id, m]));
+  const extras = new Map(work.extras.map((e) => [e.id, e]));
   const seen = /* @__PURE__ */ new Set();
   const out = [];
   const add = (item, block) => {
@@ -10226,7 +10402,7 @@ function focusQueue(state, date) {
     const p = prep.get(item.id);
     const m = missions.get(item.id);
     const lc = Boolean(p && p.item.type === "lc");
-    const reason = p ? p.reason : m ? m.kind === "foundation" ? `${m.subject.name} \xB7 ${m.carriedFrom ? "carried over" : "next in course order"}` : m.scored.reasons[0]?.label ?? "Ranked by the priority engine" : item.kind === "recall" ? "Revise first: write what you remember, then check" : item.context;
+    const reason = p ? p.reason : extras.has(item.id) ? extras.get(item.id)?.reason ?? item.context : m ? m.kind === "foundation" ? `${m.subject.name} \xB7 ${m.carriedFrom ? "carried over" : "next in course order"}` : m.scored.reasons[0]?.label ?? "Ranked by the priority engine" : item.kind === "recall" ? "Revise first: write what you remember, then check" : item.context;
     out.push({
       id: item.id,
       title: item.title,
@@ -10299,6 +10475,10 @@ function completeFocusItem(draft, item, date, plannedIds, opts = {}) {
     }
     case "lecture":
       toggleLecture(draft, item.id, true, date, plannedIds);
+      return;
+    case "design":
+    case "story":
+      tickExtra(draft, { id: item.id, kind: item.kind }, true, date, plannedIds);
       return;
     case "ai":
     case "alpha":
@@ -10458,15 +10638,151 @@ function buildPraise(state, date = todayISO()) {
     yesterdayScore: yesterday.score
   };
 }
+
+// src/engine/switch-plan.ts
+var APPLY_DAYS = 21;
+var PHASE_COPY = {
+  build: {
+    title: "Build the skills",
+    aim: "Close both courses and the P0 system design topics. No new course until they are done.",
+    steps: [
+      { id: "sw-notice", text: "Find your notice period in your offer letter. Recruiters ask it on the first call, and it sets your earliest joining date." },
+      { id: "sw-wins", text: "Start a wins file: every Friday, one line on what you shipped or fixed at work, with the number if there is one." },
+      { id: "sw-github", text: "Every course project on GitHub, each with a README that says what it does and how to run it." }
+    ]
+  },
+  package: {
+    title: "Package them",
+    aim: "Two STAR stories every Sunday at 21:00, the r\xE9sum\xE9 and your profile. The courses keep running.",
+    steps: [
+      { id: "sw-resume", text: "A one-page r\xE9sum\xE9 where every line is a result. Where a number is missing, write Metric needed and go and find it." },
+      { id: "sw-profile", text: "LinkedIn and Naukri updated, with open-to-work visible to recruiters only." },
+      { id: "sw-targets", text: "A list of 25 companies you would join, with one person at each who could refer you." }
+    ]
+  },
+  apply: {
+    title: "Apply",
+    aim: "Two years in your current role from day one. Referrals first; the daily plan keeps you sharp between calls.",
+    steps: [
+      { id: "sw-referrals", text: "Ask for referrals first; apply directly only where you have none." },
+      { id: "sw-mocks", text: "Two mock interviews before the first real round: one DSA, one design." },
+      { id: "sw-tracker", text: "Every application logged under Projects, Applications, with its stage." }
+    ]
+  },
+  interview: {
+    title: "Interview and close",
+    aim: "Rounds, debriefs and offers. Keep the daily plan going until you sign.",
+    steps: [
+      { id: "sw-debrief", text: "Within an hour of every round, write the questions down and re-solve what you missed." },
+      { id: "sw-offer", text: "Every offer in writing before you resign; compare base, variable pay and joining date side by side." }
+    ]
+  }
+};
+function switchPhases(state, today) {
+  const { twoYearMark: mark, storiesFrom } = state.settings;
+  const pack = storiesFrom < mark ? storiesFrom : addDays(mark, -7);
+  const begun = state.program.generalStartedOn ?? state.program.startedOn ?? today;
+  const buildFrom = begun < pack ? begun : addDays(pack, -1);
+  const applyTo = addDays(mark, APPLY_DAYS - 1);
+  const target = TARGET_DATE > applyTo ? TARGET_DATE : addDays(applyTo, 14);
+  const span = {
+    build: [buildFrom, addDays(pack, -1)],
+    package: [pack, addDays(mark, -1)],
+    apply: [mark, applyTo],
+    interview: [addDays(applyTo, 1), target]
+  };
+  return Object.keys(PHASE_COPY).map((id) => ({ id, from: span[id][0], to: span[id][1], ...PHASE_COPY[id] }));
+}
+function switchPlan(state, today) {
+  const phases = switchPhases(state, today);
+  const first = phases[0];
+  const current = phases.find((p) => today >= p.from && today <= p.to) ?? (first && today < first.from ? first : null);
+  const steps = phases.flatMap((p) => p.steps);
+  return {
+    mark: state.settings.twoYearMark,
+    daysToMark: daysBetween(today, state.settings.twoYearMark),
+    phases,
+    current,
+    stepsDone: steps.filter((s) => state.switchSteps[s.id]).length,
+    stepsTotal: steps.length
+  };
+}
+function setSwitchStep(draft, id, done, date) {
+  if (done) draft.switchSteps[id] = date;
+  else delete draft.switchSteps[id];
+}
+function switchLine(state, today) {
+  const plan = switchPlan(state, today);
+  if (!plan.current) return null;
+  const d = plan.daysToMark;
+  const when = d > 1 ? `${d} days to two years in your current role (${formatShort(plan.mark)})` : d === 1 ? "Two years in your current role tomorrow" : d === 0 ? "Two years in your current role today" : `Two years in your current role since ${formatShort(plan.mark)}`;
+  return `${when}. Now: ${plan.current.title.toLowerCase()}, to ${formatShort(plan.current.to)}.`;
+}
+function storiesBefore(state, date) {
+  let minutes = 0;
+  let d = state.settings.storiesFrom;
+  for (let i = 0; i < 400 && d < date; i += 1, d = addDays(d, 1)) minutes += roleMinutesOn(state, d, "stories");
+  return Math.floor(minutes / STORY_MINUTES);
+}
+var COURSE1_TIER = 1;
+var ALPHA_TIER = 0;
+function courseScenario(state, aiSprint, today) {
+  const s = aiSprint === state.settings.aiSprint ? state : { ...state, settings: { ...state.settings, aiSprint } };
+  const courses = courseProgress(s);
+  const eta = (tier) => {
+    const c = courses.find((x) => x.tier === tier);
+    return c?.status === "done" ? { done: true, date: today } : { done: false, date: c?.etaDate ?? null };
+  };
+  const course1 = eta(COURSE1_TIER);
+  const alpha = eta(ALPHA_TIER);
+  const both = course1.date && alpha.date ? course1.date > alpha.date ? course1.date : alpha.date : null;
+  return { aiSprint, course1, alpha, both };
+}
+function sprintComparison(state, today) {
+  const on = courseScenario(state, true, today);
+  const off = courseScenario(state, false, today);
+  const better = on.both && off.both && on.both !== off.both ? on.both < off.both : null;
+  return { on, off, better };
+}
+function designForecast(state, today) {
+  const week = Array.from({ length: 7 }, (_, i) => roleMinutesOn(state, addDays(today, i), "design"));
+  const weekly = week.reduce((a, b) => a + b, 0);
+  const isOpen = (id) => !state.foundation[id];
+  const open = DESIGN_TOPICS.filter((t2) => isOpen(t2.id));
+  const lastP0 = open.map((t2) => t2.tier).lastIndexOf("P0");
+  const minutesTo = (n) => open.slice(0, n).reduce((a, t2) => a + t2.minutes, 0);
+  const dateAfter = (minutes) => {
+    if (minutes <= 0) return today;
+    if (weekly <= 0) return null;
+    let left = minutes;
+    for (let i = 0; i < 7 * 52; i += 1) {
+      left -= week[i % 7] ?? 0;
+      if (left <= 0) return addDays(today, i);
+    }
+    return null;
+  };
+  const p0 = DESIGN_TOPICS.filter((t2) => t2.tier === "P0");
+  return {
+    done: DESIGN_TOPICS.length - open.length,
+    total: DESIGN_TOPICS.length,
+    p0Done: p0.filter((t2) => !isOpen(t2.id)).length,
+    p0Total: p0.length,
+    weekly,
+    p0Date: dateAfter(minutesTo(lastP0 + 1)),
+    allDate: dateAfter(minutesTo(open.length))
+  };
+}
 export {
   AMAZON_DAYOF,
   AMAZON_DAYS,
   AMAZON_ITEMS,
+  APPLY_DAYS,
   COURSE1_GOAL_DAYS,
   DATA_EPOCH,
   DAY_START_HOUR,
   DAY_TYPE_LABEL,
   DEFAULT_SETTINGS,
+  DESIGN_TOPICS,
   DINNER_SLOT_IDS,
   EVENING_LINES,
   FAT_LOSS_NOTE,
@@ -10474,6 +10790,7 @@ export {
   PREP_WINDOW_DAYS,
   PROTEIN_DINNERS,
   SETTINGS_VERSION,
+  STORY_MINUTES,
   TARGET_DATE,
   TOMORROW,
   activityFor,
@@ -10495,6 +10812,7 @@ export {
   configureMission,
   course1Goal,
   courseProgress,
+  courseScenario,
   dailyBudget,
   dayEditFor,
   dayExtras,
@@ -10505,6 +10823,8 @@ export {
   dayTypeOf,
   daysBetween,
   defaultState,
+  designForecast,
+  designTopic,
   dinnerFor,
   dsaStreak,
   dsaTotals,
@@ -10512,6 +10832,7 @@ export {
   executionStreak,
   exerciseSlotFor,
   extendFocus,
+  extrasFor,
   fitnessStreak,
   fitnessWeek,
   focusElapsed,
@@ -10543,16 +10864,24 @@ export {
   resetDay,
   revisionsDue,
   roleCapacity,
+  roleMinutesOn,
   scheduleFor,
   scheduleSettingsFor,
   sessionFor,
   setActivity,
   setBlockStart,
   setSkipped,
+  setSwitchStep,
   slotsFor,
+  sprintComparison,
   startFocus,
+  storiesBefore,
   studyCapacity,
+  switchLine,
+  switchPhases,
+  switchPlan,
   taskById,
+  tickExtra,
   todayISO,
   todayWork,
   usualSlotsFor,

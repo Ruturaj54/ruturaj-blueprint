@@ -15,7 +15,7 @@ function itemSubs(items) {
 }
 
 function rowText(r, d) {
-  if (r.kind === 'move') return d.exercise.rest ? 'Rest morning · stretch' : `${d.exercise.name} · ${d.exercise.minutes} min${d.exercise.done ? ' · done' : ''}`;
+  if (r.kind === 'move') return d.exercise.rest ? 'Rest morning · stretch' : `${d.exercise.evening ? 'Evening run · ' : ''}${d.exercise.name} · ${d.exercise.minutes} min${d.exercise.done ? ' · done' : ''}`;
   if (r.kind === 'meal') return `${r.label} · about ${d.dinner.proteinG} g protein`;
   if (r.lecture) return r.items.length ? `Lecture · ${r.items.map((i) => i.title).join(', ')}` : r.label;
   return r.label;
@@ -48,6 +48,12 @@ function quoteHtml(q) {
   return `<p style="margin:0;font:400 13px/1.5 ${FONT};color:${C.muted};font-style:italic;">${esc(q.line)}${by}</p>`;
 }
 
+/** The course goal and the countdown to two years in the current role, in one card. */
+function goalHtml(d) {
+  const lines = [d.goal ? paragraph(d.goal, { tone: C.fg, size: 14 }) : '', d.switchLine ? paragraph(d.switchLine, { size: 13 }) : ''].filter(Boolean);
+  return lines.length ? section('', card(lines.join('<div style="height:6px;"></div>'), C.accent)) : '';
+}
+
 function cta(d) {
   if (!d.started) return { label: 'Start Day 1', href: `${SITE_URL}/#/home`, tone: C.accent };
   if (d.phase === 'general') return { label: 'Open today’s plan', href: `${SITE_URL}/#/home`, tone: C.accent };
@@ -60,7 +66,7 @@ export function buildMorning(d) {
   const body = [
     section('Today', dayHtml(d), prep ? C.amazon : C.accent),
     notes ? section('', notes) : '',
-    d.goal ? section('', card(paragraph(d.goal, { tone: C.fg, size: 14 }), C.accent)) : '',
+    goalHtml(d),
     section('Tonight counts if', card(paragraph(d.win, { tone: C.fg, size: 14.5 }), C.success)),
     section('', quoteHtml(d.quote)),
   ].join('');

@@ -8,7 +8,7 @@ import { morningHeadline, headerLine, eveningHeadline, leaveLine, nextMoveTitle 
 const line = (s = '') => `${s}\n`;
 
 function dayRow(r, d) {
-  if (r.kind === 'move') return d.exercise.rest ? 'Rest morning · stretch' : `${d.exercise.name} · ${d.exercise.minutes} min${d.exercise.done ? ' · done' : ''}`;
+  if (r.kind === 'move') return d.exercise.rest ? 'Rest morning · stretch' : `${d.exercise.evening ? 'Evening run · ' : ''}${d.exercise.name} · ${d.exercise.minutes} min${d.exercise.done ? ' · done' : ''}`;
   if (r.kind === 'meal') return `${r.label} · about ${d.dinner.proteinG} g protein`;
   if (r.lecture) return r.items.length ? `Lecture · ${r.items.map((i) => i.title).join(', ')}` : r.label;
   return r.label;
@@ -36,7 +36,9 @@ export function morningText(d) {
     ...(d.yesterday.plan ? [line(`Last night you wrote: "${d.yesterday.plan}"`)] : []),
     ...(d.yesterday.activity ? [line(`Yesterday · ${d.yesterday.activity}`)] : []),
     ...(d.yesterday.plan || d.yesterday.activity ? [line()] : []),
-    ...(d.goal ? [line(d.goal), line()] : []),
+    ...(d.goal ? [line(d.goal)] : []),
+    ...(d.switchLine ? [line(d.switchLine)] : []),
+    ...(d.goal || d.switchLine ? [line()] : []),
     line(`TONIGHT COUNTS IF: ${d.win}`),
     line(),
     line(`"${q.line}"${q.by ? ` — ${q.by}` : ''}`),

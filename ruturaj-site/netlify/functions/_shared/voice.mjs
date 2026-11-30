@@ -85,7 +85,7 @@ export function morningHeadline(d) {
   if (d.mode === 'interview-day') return 'Interview day.';
   if (d.dayType === 'saturday') return 'Long run, then the week’s hardest set.';
   if (d.dayType === 'sunday') return 'Recovery walk, then clear the week.';
-  const first = d.exercise.rest ? 'Rest morning.' : 'Run first.';
+  const first = d.exercise.rest ? 'Rest morning.' : d.exercise.evening ? `Run at ${d.exercise.at ?? '17:15'} tonight.` : 'Run first.';
   if (d.phase === 'general') return `${first} Then ${short(d.leadTitle, 36)}.`;
   if (!d.prepItems.length) return `${first} Then the lecture and the walk.`;
   return `${first} Then ${setCount(d)} at ${d.prepAt ?? '17:30'}.`;

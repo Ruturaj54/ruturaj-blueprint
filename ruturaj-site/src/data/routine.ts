@@ -22,9 +22,9 @@ export type EntryKind = 'wake' | 'move' | 'meal' | 'work' | 'study' | 'walk' | '
  * the after-dinner video block (Apna College during surprise prep); `review`
  * holds no items (weekly review, revise-and-plan).
  */
-export type StudyRole = 'office' | 'course' | 'deep' | 'dsa' | 'light' | 'lecture' | 'review';
+export type StudyRole = 'office' | 'course' | 'deep' | 'dsa' | 'light' | 'lecture' | 'review' | 'design' | 'stories';
 
-export type Condition = 'am-run' | 'am-rest' | 'block3' | 'noblock3' | 'freelance' | 'nofreelance' | 'kick-long' | 'kick-short';
+export type Condition = 'am-run' | 'am-rest' | 'am-pm' | 'block3' | 'noblock3' | 'freelance' | 'nofreelance' | 'kick-long' | 'kick-short' | 'stories' | 'nostories';
 
 export interface RoutineEntry {
   id: string;
@@ -48,6 +48,7 @@ const WEEKDAY: RoutineEntry[] = [
   { id: 'wake', start: 'wakeTime', end: 'exerciseStart', label: 'Wake · water · shoes on', kind: 'wake', note: 'A glass of water and straight out. The run decides itself once you are through the gate.' },
   { id: 'am-move', start: 'exerciseStart', end: 'exerciseEnd', label: 'Home warm-up · run · core', kind: 'move', when: 'am-run', note: 'Ten minutes of warm-up at home, out of the door by 07:30, an easy run, then the belly and side core set. The session is on the Fitness tab; log the km when you are back.' },
   { id: 'am-rest', start: 'exerciseStart', end: 'exerciseEnd', label: 'Rest morning · stretch', kind: 'routine', when: 'am-rest', note: 'Planned rest. Ten minutes of stretching and daylight; the evening walk still stands.' },
+  { id: 'am-moved', start: 'exerciseStart', end: 'exerciseEnd', label: 'Easy morning · the run moves to this evening', kind: 'routine', when: 'am-pm', note: 'Water, ten minutes of stretching, daylight on your face. The run is after the office today; tomorrow it is back here.' },
   { id: 'ready', start: 'exerciseEnd', end: 'officeStart', label: 'Shower · protein breakfast · get ready', kind: 'meal', note: 'Protein first: eggs, paneer, curd or a besan chilla before anything sweet.' },
   { id: 'office', start: 'officeStart', end: 'officeEnd', label: 'Office · commute both ways', kind: 'work', study: 'office', note: 'The job comes first; the resume lines come from here. Pack fruit or chana so the 4 pm craving already has an answer.' },
   { id: 'settle', start: 'officeEnd', end: 'studyBlock1Start', label: 'Home · your own time', kind: 'free', note: 'Change, wash your face, eat something small. Fifteen minutes that are yours, then the block starts on time.' },
@@ -68,7 +69,7 @@ const SATURDAY: RoutineEntry[] = [
   { id: 'sat-breakfast', start: 'weekendWakeTime+75', end: 'weekendWakeTime+120', label: 'Shower · protein breakfast', kind: 'meal', note: 'A proper meal before the long block.' },
   { id: 'sat-a', start: 'weekendWakeTime+120', end: 'weekendWakeTime+300', label: 'Surprise prep — the week’s hardest set', general: 'AI track — the long block', kind: 'study', study: 'deep', note: 'Three uninterrupted hours, the longest block of your week. Mocks and asked problems go here.' },
   { id: 'sat-lunch', start: 'weekendWakeTime+300', end: 'weekendWakeTime+390', label: 'Lunch · rest', kind: 'meal', note: 'Eat, walk ten minutes, lie down for twenty if you need it.' },
-  { id: 'sat-lecture', start: 'weekendWakeTime+390', end: 'weekendWakeTime+510', label: 'Lecture block', general: 'AI track — lecture block', kind: 'study', study: 'lecture', note: 'The longer lecture of the week. Code along and finish the module’s exercise before you stop.' },
+  { id: 'sat-design', start: 'weekendWakeTime+390', end: 'weekendWakeTime+510', label: 'System design — one idea, one design', general: 'System design — one idea, one design', kind: 'study', study: 'design', note: 'Learn the concept first, then design a system with it on paper, out loud: requirements, numbers, API, data model, diagram, one deep dive. The topics are in Surprise Prep, System design.' },
   { id: 'sat-freelance', start: 'weekendWakeTime+510', end: 'weekendWakeTime+630', label: 'Startup & freelance', kind: 'work', when: 'freelance', note: 'The week’s biggest startup block. Ship one thing a user or client can see.' },
   { id: 'sat-free', start: 'weekendWakeTime+630', end: '20:30', label: 'Free evening — family, friends, rest', kind: 'free', when: 'freelance', note: 'Fully earned. No laptop.' },
   { id: 'sat-free', start: 'weekendWakeTime+510', end: '20:30', label: 'Free evening — family, friends, rest', kind: 'free', when: 'nofreelance', note: 'Fully earned. No laptop.' },
@@ -91,7 +92,8 @@ const SUNDAY: RoutineEntry[] = [
   { id: 'sun-free', start: 'weekendWakeTime+510', end: '19:30', label: 'Free time', kind: 'free', when: 'nofreelance', note: 'Back by 19:30 so Sunday night resets the week.' },
   { id: 'sun-dinner', start: '19:30', end: '20:15', label: 'Protein dinner', kind: 'meal', note: 'Light and early.' },
   { id: 'sun-review', start: '20:15', end: '21:00', label: 'Weekly review · plan the week', kind: 'study', study: 'review', note: 'Progress tab. Name one thing that slipped and the one change that fixes it.' },
-  { id: 'sun-lecture', start: '21:00', end: '22:00', label: 'Lecture block', general: 'AI track — lecture block', kind: 'study', study: 'lecture', note: 'A shorter lecture to end the week warm.' },
+  { id: 'sun-lecture', start: '21:00', end: '22:00', label: 'Lecture block', general: 'AI track — lecture block', kind: 'study', study: 'lecture', when: 'nostories', note: 'A shorter lecture to end the week warm.' },
+  { id: 'sun-stories', start: '21:00', end: '22:00', label: 'Stories — two STAR stories, out loud', general: 'Stories — two STAR stories, out loud', kind: 'study', study: 'stories', when: 'stories', note: 'Two questions: Situation, Task, Action, Result, one number each. Then say each in under two minutes, out loud, recorded once.' },
   { id: 'sun-walk', start: '22:00', end: '23:00', label: 'Evening walk · call home', kind: 'walk', note: WALK_NOTE },
   { id: 'sun-prep', start: '23:00', end: 'weekendSleepTime', label: 'Prep Monday · log today', kind: 'routine', note: 'Bag, clothes, office snacks; today’s numbers in; Monday in one line.' },
   { id: 'sun-sleep', start: 'weekendSleepTime', end: 'wakeTime', label: 'Sleep — Monday starts at wake-up', kind: 'sleep', note: 'Screens off.' },

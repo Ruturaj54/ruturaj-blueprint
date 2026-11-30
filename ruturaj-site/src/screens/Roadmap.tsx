@@ -12,8 +12,10 @@ import { SubjectTiers } from '@/components/roadmap/SubjectTiers';
 import { NextUpCard } from '@/components/roadmap/NextUpCard';
 import { TrackBoard } from '@/components/roadmap/TrackBoard';
 import { PhaseList } from '@/components/roadmap/PhaseList';
+import { SwitchPlan } from '@/components/roadmap/SwitchPlan';
 
 const TABS = [
+  { id: 'switch', label: 'Switch' },
   { id: 'fundamentals', label: 'Fundamentals' },
   { id: 'advanced', label: 'Advanced' },
   { id: 'phases', label: 'Phases' },
@@ -35,12 +37,12 @@ function TabIntro({ title, body }: { title: string; body: string }) {
   );
 }
 
-/** The general roadmap: fundamentals behind the gate, advanced tracks, and the four phases. */
+/** The switch plan first, then the general roadmap: fundamentals behind the gate, advanced tracks, the four phases. */
 export function Roadmap({ navigate }: { navigate: (id: string) => void }) {
   const state = useAppState();
   const reduce = useReducedMotion();
   const gate = gateStatus(state);
-  const [tab, setTab] = useState<Tab>(gate.unlocked ? 'advanced' : 'fundamentals');
+  const [tab, setTab] = useState<Tab>('switch');
   const subjectsRef = useRef<HTMLDivElement>(null);
 
   const options = TABS.map((t) => ({ id: t.id, label: t.label, hint: t.id === 'fundamentals' ? `${gate.pct}%` : undefined }));
@@ -56,6 +58,7 @@ export function Roadmap({ navigate }: { navigate: (id: string) => void }) {
       <Segmented value={tab} options={options} onChange={setTab} layoutId="roadmap-tabs" />
 
       <motion.div key={tab} variants={listContainer} initial="hidden" animate="show" className="space-y-6">
+        {tab === 'switch' && <SwitchPlan />}
         {tab === 'fundamentals' && (
           <>
             <TabIntro

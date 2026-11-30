@@ -3,9 +3,15 @@ import { SESSIONS, WEEKLY_SESSION, sessionById, type Session } from '@/data/fitn
 import { todayISO, addDays, weekdayOf } from './dates';
 import type { ExerciseSlot } from './schedule';
 
-/** Runs are in the morning, every day of the week, unless the day is marked rest. */
+/**
+ * Runs are in the morning. A weekday can move that day's run to the evening
+ * (a missed morning), or be marked rest; weekends stay morning by design.
+ */
 export function exerciseSlotFor(state: AppState, date: string): ExerciseSlot {
-  return state.exerciseOverrides[date] === 'rest' ? 'rest' : 'morning';
+  const o = state.exerciseOverrides[date];
+  if (o === 'rest') return 'rest';
+  const dow = weekdayOf(date);
+  return o === 'evening' && dow >= 1 && dow <= 5 ? 'evening' : 'morning';
 }
 
 export interface TodaySession {
@@ -75,8 +81,8 @@ export function logWorkout(
   });
 }
 
-/** Marks a day as rest, or clears it back to the morning run. */
+/** Moves one day's run to the evening, marks it rest, or (morning / null) puts it back. */
 export function setExerciseOverride(draft: AppState, date: string, slot: ExerciseSlot | null): void {
-  if (slot === 'rest') draft.exerciseOverrides[date] = 'rest';
+  if (slot === 'rest' || slot === 'evening') draft.exerciseOverrides[date] = slot;
   else delete draft.exerciseOverrides[date];
 }

@@ -7,6 +7,7 @@ import { todayISO, clampDay, dayForDate, addDays } from './dates';
 import { formatHM, type DayMode } from './schedule';
 import { lecturePlan, lectureSlotItems, type LectureModule } from './lecture';
 import { TOMORROW } from './day-edit';
+import { extrasFor, extraSlotItems, type ExtraItem } from './extras';
 
 /**
  * What today's study blocks hold, whichever phase he is in. During surprise
@@ -30,6 +31,8 @@ export interface TodayWork {
   plannedIds: string[];
   /** Tasks he sent to tomorrow from this day: off its plan and its score, still listed so he can bring them back. */
   deferred: DeferredItem[];
+  /** The week's extras on this day: system design (Saturday) and STAR stories (Sunday, from his start date). */
+  extras: ExtraItem[];
 }
 
 export interface DeferredItem {
@@ -77,6 +80,7 @@ function applyMoves(state: AppState, date: string, work: TodayWork): TodayWork {
         }
       : {}),
     lecture: work.lecture.filter((l) => !off(l.milestone.id)),
+    extras: work.extras.filter((e) => !off(e.id)),
     plannedIds: work.plannedIds.filter((id) => !off(id)),
     minutes: items.reduce((n, i) => n + i.minutes, 0),
     deferred: work.items.filter((i) => off(i.id)).map(({ id, title, minutes, context }) => ({ id, title, minutes, context })),
@@ -128,12 +132,30 @@ export function generalSlotItems(plan: DailyPlan): SlotItem[] {
 }
 
 export function todayWork(state: AppState, date: string = todayISO()): TodayWork {
+  return applyMoves(state, date, withExtras(state, date, baseWork(state, date)));
+}
+
+/** The day's system design and story items, after the phase's own work. */
+function withExtras(state: AppState, date: string, work: TodayWork): TodayWork {
+  const extras = extrasFor(state, date);
+  if (extras.length === 0) return work;
+  const items = extraSlotItems(extras);
+  return {
+    ...work,
+    items: [...work.items, ...items],
+    extras,
+    plannedIds: [...work.plannedIds, ...items.map((i) => i.id)],
+    minutes: work.minutes + items.reduce((n, i) => n + i.minutes, 0),
+  };
+}
+
+function baseWork(state: AppState, date: string): TodayWork {
   const info = programInfo(state, date);
   if (!info.started || info.phase === 'amazon') {
     const amazon = buildAmazonDay(state, date);
     const lecture = amazon.mode === 'interview-day' ? [] : lecturePlan(state, date);
     const lectureItems = lectureSlotItems(lecture);
-    return applyMoves(state, date, {
+    return {
       phase: info.started ? 'amazon' : 'not-started',
       items: [...amazonSlotItems(amazon), ...lectureItems],
       amazon,
@@ -142,7 +164,8 @@ export function todayWork(state: AppState, date: string = todayISO()): TodayWork
       minutes: amazon.totalMinutes + lectureItems.reduce((n, i) => n + i.minutes, 0),
       plannedIds: [...amazon.plannedIds, ...lectureItems.map((i) => i.id)],
       deferred: [],
-    });
+      extras: [],
+    };
   }
   const general = buildPlan(state, clampDay(dayForDate(date)));
   const items = generalSlotItems(general);
@@ -153,7 +176,7 @@ export function todayWork(state: AppState, date: string = todayISO()): TodayWork
       ? `${lead.subject.name} · ${lead.milestone.title}`
       : lead.scored.task.title
     : 'Roadmap';
-  return applyMoves(state, date, {
+  return {
     phase: 'general',
     items,
     general,
@@ -162,7 +185,8 @@ export function todayWork(state: AppState, date: string = todayISO()): TodayWork
     minutes,
     plannedIds: general.plannedIds,
     deferred: [],
-  });
+    extras: [],
+  };
 }
 
 /** Title for a planned id, for day logs and mails. */

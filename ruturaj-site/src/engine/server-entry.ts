@@ -47,3 +47,6 @@ export { dsaTotals, dsaStreak } from '@/engine/dsa';
 export { taskById } from '@/data/tasks';
 export { FOUNDATION_SUBJECTS, coachFor } from '@/data/foundation';
 export { DAY_TYPE_LABEL } from '@/data/routine';
+export { extrasFor, tickExtra, roleMinutesOn, STORY_MINUTES } from '@/engine/extras';
+export { DESIGN_TOPICS, designTopic } from '@/data/system-design';
+export { switchPlan, switchPhases, switchLine, setSwitchStep, courseScenario, sprintComparison, designForecast, storiesBefore, APPLY_DAYS } from '@/engine/switch-plan';

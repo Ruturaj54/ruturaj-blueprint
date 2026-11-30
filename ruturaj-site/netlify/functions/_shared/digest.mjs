@@ -191,6 +191,7 @@ export function buildDigest(raw, now = new Date()) {
   d.win = winConditionFor(d);
   d.amazonPaused = info.amazonPaused;
   d.goal = work.phase === 'general' && !work.general?.gateOpen ? goalLine(state, info.general.day) : null;
+  d.switchLine = E.switchLine(state, today);
   d.evening = eveningLineFor(dayLog, info.day);
   return d;
 }

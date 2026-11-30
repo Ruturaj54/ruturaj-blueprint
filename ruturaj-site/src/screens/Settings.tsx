@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
-import { KeyRound, Flag, Target, Clock, Activity, BookOpen, Mail, Palette, type LucideIcon } from 'lucide-react';
+import { KeyRound, Flag, Target, Briefcase, Clock, Activity, BookOpen, Mail, Palette, type LucideIcon } from 'lucide-react';
 import { SectionTitle } from '@/components/ui/primitives';
 import { listContainer } from '@/lib/motion';
 import { SyncCard } from '@/components/settings/SyncCard';
 import { ProgramSettings } from '@/components/settings/ProgramSettings';
 import { AmazonSettings } from '@/components/settings/AmazonSettings';
+import { SwitchSettings } from '@/components/settings/SwitchSettings';
 import { TimetableSettings } from '@/components/settings/TimetableSettings';
 import { ExerciseSettings } from '@/components/settings/ExerciseSettings';
 import { StudyCard } from '@/components/settings/StudyCard';
@@ -42,6 +43,9 @@ export function Settings() {
       </Section>
       <Section icon={Target} title="Surprise Prep">
         <AmazonSettings />
+      </Section>
+      <Section icon={Briefcase} title="The switch">
+        <SwitchSettings />
       </Section>
       <Section icon={Clock} title="Timetable">
         <TimetableSettings />

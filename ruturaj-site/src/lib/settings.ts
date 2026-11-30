@@ -55,6 +55,11 @@ export interface Settings {
    * the weekend. Off: Java DSA gets the lecture block every night.
    */
   aiSprint: boolean;
+  /* the switch */
+  /** Two years in his current role: the plan's anchor for applications (YYYY-MM-DD). */
+  twoYearMark: string;
+  /** From this date the Sunday 21:00 block is story prep (STAR), two stories a week. */
+  storiesFrom: string;
   /* email */
   timezone: string;
   morningEmailTime: string;
@@ -99,6 +104,8 @@ export const DEFAULT_SETTINGS: Settings = {
   walkTargetKm: 5,
   parallelLecture: true,
   aiSprint: true,
+  twoYearMark: '2027-01-15',
+  storiesFrom: '2027-01-03',
   timezone: 'Asia/Kolkata',
   morningEmailTime: '07:45',
   eveningEmailTime: '17:15',

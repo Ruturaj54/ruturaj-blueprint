@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Sunrise, BedDouble, ChevronRight, CheckCircle2 } from 'lucide-react';
+import { Sunrise, Sunset, BedDouble, ChevronRight, CheckCircle2 } from 'lucide-react';
 import { useAppState, useUpdateState } from '@/hooks/useAppState';
 import { Card, Button, Chip } from '@/components/ui/primitives';
 import { cn } from '@/lib/cn';
-import { todayISO } from '@/engine/dates';
+import { todayISO, isWeekend } from '@/engine/dates';
 import { sessionFor, setExerciseOverride, logWorkout } from '@/engine/fitness';
 import { setActivity } from '@/engine/activity';
 import type { ExerciseSlot } from '@/engine/schedule';
@@ -12,7 +12,7 @@ import { SlotToggle } from './SlotToggle';
 import { WorkoutForm, type WorkoutInput } from './WorkoutForm';
 import { SessionChecklist } from './SessionChecklist';
 
-const SLOT_ICON = { morning: Sunrise, rest: BedDouble } as const;
+const SLOT_ICON = { morning: Sunrise, evening: Sunset, rest: BedDouble } as const;
 
 /**
  * Today's run: name, minutes and window, a run / rest toggle for today only,
@@ -62,7 +62,7 @@ export function ExerciseCard({ compact, onOpen }: { compact?: boolean; onOpen?: 
     });
   };
 
-  const toggle = <SlotToggle value={slot} onChange={chooseSlot} />;
+  const toggle = <SlotToggle value={slot} weekend={isWeekend(today)} onChange={chooseSlot} />;
 
   const status = logged ? (
     <div className="flex flex-wrap items-center gap-2">
