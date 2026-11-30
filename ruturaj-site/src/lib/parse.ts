@@ -87,6 +87,7 @@ function parseDays(raw: unknown): Record<string, DayLog> {
     const blockers = str(v.blockers);
     const tomorrow = str(v.tomorrow);
     const score = num(v.score);
+    const missed = strings(v.missed);
     out[date] = {
       planned: strings(v.planned),
       completed: strings(v.completed),
@@ -95,6 +96,7 @@ function parseDays(raw: unknown): Record<string, DayLog> {
       ...(blockers ? { blockers } : {}),
       ...(tomorrow ? { tomorrow } : {}),
       ...(score !== undefined ? { score } : {}),
+      ...(missed.length ? { missed } : {}),
     };
   }
   return out;

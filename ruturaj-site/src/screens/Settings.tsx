@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
-import { KeyRound, Flag, Target, Briefcase, Clock, Activity, BookOpen, Mail, Palette, type LucideIcon } from 'lucide-react';
+import { KeyRound, Flag, Target, Briefcase, Clock, Activity, BookOpen, Mail, Bell, Palette, type LucideIcon } from 'lucide-react';
 import { SectionTitle } from '@/components/ui/primitives';
 import { listContainer } from '@/lib/motion';
 import { SyncCard } from '@/components/settings/SyncCard';
@@ -11,6 +11,7 @@ import { TimetableSettings } from '@/components/settings/TimetableSettings';
 import { ExerciseSettings } from '@/components/settings/ExerciseSettings';
 import { StudyCard } from '@/components/settings/StudyCard';
 import { EmailSettings } from '@/components/settings/EmailSettings';
+import { NotificationSettings } from '@/components/settings/NotificationSettings';
 import { DataTools } from '@/components/settings/DataTools';
 import { AppearanceSettings } from '@/components/settings/AppearanceSettings';
 
@@ -55,6 +56,9 @@ export function Settings() {
       </Section>
       <Section icon={BookOpen} title="Study">
         <StudyCard />
+      </Section>
+      <Section icon={Bell} title="Notifications">
+        <NotificationSettings />
       </Section>
       <Section icon={Mail} title="Mail">
         <EmailSettings />

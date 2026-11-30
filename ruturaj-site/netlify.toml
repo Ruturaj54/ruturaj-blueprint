@@ -21,6 +21,13 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
 
+# The service worker (notifications only) must never be cached, so a fix reaches every phone.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+    Service-Worker-Allowed = "/"
+
 # SPA fallback — every route is served by the single React entry point.
 [[redirects]]
   from = "/*"

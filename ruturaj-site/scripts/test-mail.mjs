@@ -136,7 +136,7 @@ console.log('\n=== 4. The log helpers ===');
   check('mask never returns the full address', [mask('ruturaj@example.com'), mask(''), mask('nope')], ['r•••@example.com', null, '•••']);
 }
 
-console.log('\n=== 5. Exactly two scheduled functions, with the agreed cron strings ===');
+console.log('\n=== 5. Exactly two scheduled mails (plus the notification ticker), with the agreed cron strings ===');
 {
   const files = (await readdir(functionsDir)).filter((f) => f.endsWith('.mjs'));
   const scheduled = [];
@@ -145,7 +145,8 @@ console.log('\n=== 5. Exactly two scheduled functions, with the agreed cron stri
     const m = /schedule:\s*'([^']+)'/.exec(src);
     if (m) scheduled.push([f, m[1]]);
   }
-  check('two scheduled functions', scheduled.map(([f]) => f).sort(), ['send-evening-email.mjs', 'send-morning-email.mjs']);
+  check('two scheduled mails and the push ticker, nothing else', scheduled.map(([f]) => f).sort(), ['send-evening-email.mjs', 'send-morning-email.mjs', 'send-push.mjs']);
+  check('the push ticker never sends mail', /sendMail|nodemailer/.test(await readFile(resolve(functionsDir, 'send-push.mjs'), 'utf-8')), false);
   check('morning cron', scheduled.find(([f]) => f === 'send-morning-email.mjs')?.[1], CRONS.morning.cron);
   check('evening cron', scheduled.find(([f]) => f === 'send-evening-email.mjs')?.[1], CRONS.evening.cron);
 }

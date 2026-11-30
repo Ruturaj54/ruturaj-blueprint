@@ -13,6 +13,7 @@ import { OutcomeSheet } from './OutcomeSheet';
 import { Proof } from './Proof';
 import { AskedBadge, Difficulty, FreqChip, LcLink, Minutes, OutcomeChip, Rich, TierPill } from './badges';
 import { useAmazonActions } from './useAmazonActions';
+import { MissButton, MissedNote } from '@/components/ui/MissButton';
 
 /**
  * One curriculum row, shared by today's set and the plan browser. Problems
@@ -31,9 +32,12 @@ export interface ItemRowProps {
   /** The plan date; revision ticks are recorded against it. */
   date: string;
   compact?: boolean;
+  /** Marked not done today; with onMiss the row shows the cross. */
+  missed?: boolean;
+  onMiss?: (next: boolean) => void;
 }
 
-export function ItemRow({ item, tier, minutes, reason, revision = false, date, compact = false }: ItemRowProps) {
+export function ItemRow({ item, tier, minutes, reason, revision = false, date, compact = false, missed = false, onMiss }: ItemRowProps) {
   const state = useAppState();
   const act = useAmazonActions();
   const [open, setOpen] = useState(false);
@@ -86,7 +90,9 @@ export function ItemRow({ item, tier, minutes, reason, revision = false, date, c
           {reason && <p className="mt-1 text-[12px] leading-snug text-muted">Why: {reason}</p>}
           {!compact && item.note && <p className="mt-1 text-[12px] italic leading-snug text-muted">{item.note}</p>}
           {checked && log && <DoneLine log={log} date={date} compact={compact} />}
+          {missed && !checked && <MissedNote />}
         </div>
+        {onMiss && !checked && <MissButton missed={missed} onChange={onMiss} label={item.title} />}
       </div>
       <AnimatePresence initial={false}>
         {open && !checked && (

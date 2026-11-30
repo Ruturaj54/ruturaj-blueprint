@@ -1,4 +1,5 @@
 import { defaultState, isStaleEpoch, DATA_EPOCH, type AppState } from './schema';
+import { readLocal, writeLocal, clearLocal, statusForFailure, type SyncStatus } from './storage-local';
 import { freshForNewEpoch, freshKeepingSettings } from './restart';
 import { parseState } from './parse';
 import { getPassphrase } from './passphrase';
@@ -15,17 +16,9 @@ export { getPassphrase, setPassphrase, clearPassphrase } from './passphrase';
  * day anchor is reconfigured so day math follows the programme.
  */
 
-export const LOCAL_KEY = 'ruturaj_blueprint_v2_state';
+export { LOCAL_KEY, type SyncStatus } from './storage-local';
 const SYNC_URL = '/.netlify/functions/sync';
 const PUSH_DEBOUNCE_MS = 1500;
-
-export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'offline' | 'unauthorized' | 'misconfigured';
-
-function statusForFailure(status: number): SyncStatus {
-  if (status === 503) return 'misconfigured';
-  if (status === 401) return 'unauthorized';
-  return 'offline';
-}
 
 type Listener = (state: AppState) => void;
 type StatusListener = (status: SyncStatus) => void;
@@ -51,32 +44,6 @@ let pending: Array<(draft: AppState) => void> = [];
 
 const listeners = new Set<Listener>();
 const statusListeners = new Set<StatusListener>();
-
-/* ---------- local --------------------------------------------------------- */
-
-function readLocal(): AppState {
-  try {
-    const raw = localStorage.getItem(LOCAL_KEY);
-    if (!raw) return defaultState();
-    const parsed = parseState(JSON.parse(raw));
-    hadLocal = true;
-    if (isStaleEpoch(parsed)) {
-      resetOnLoad = true;
-      return freshForNewEpoch(parsed);
-    }
-    return parsed;
-  } catch {
-    return defaultState();
-  }
-}
-
-function writeLocal(next: AppState): void {
-  try {
-    localStorage.setItem(LOCAL_KEY, JSON.stringify(next));
-  } catch {
-    /* quota or private mode; remote sync is still attempted */
-  }
-}
 
 /** Every state change goes through here so the day anchor can never drift. */
 function adopt(next: AppState): void {
@@ -229,8 +196,11 @@ export function pullIfIdle(): void {
 export function init(): AppState {
   if (!loaded) {
     loaded = true;
-    const local = readLocal();
+    const read = readLocal();
+    const local = read.state;
     state = local;
+    hadLocal = read.hadLocal;
+    resetOnLoad = read.resetOnLoad;
     baseUpdatedAt = local.updatedAt;
     configureMission(local.program.phase === 'general' ? local.program.generalStartedOn : null);
     if (resetOnLoad) writeLocal(state);
@@ -292,12 +262,7 @@ export async function resetAll(): Promise<{ localCleared: boolean; remoteCleared
   }
   const fresh = freshKeepingSettings(state);
   fresh.updatedAt = new Date().toISOString();
-  let localCleared = true;
-  try {
-    localStorage.removeItem(LOCAL_KEY);
-  } catch {
-    localCleared = false;
-  }
+  const localCleared = clearLocal();
   adopt(fresh);
 
   const pass = getPassphrase();

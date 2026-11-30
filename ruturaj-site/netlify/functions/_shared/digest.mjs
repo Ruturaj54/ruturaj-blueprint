@@ -50,6 +50,13 @@ function goalLine(state, day) {
   return `Apna AI/ML: ${g.ticked} of ${g.total} modules · goal ${E.formatShort(g.goalDate)} · ${pace}.`;
 }
 
+/** The reality check as the mail's closing line; the old rotating quote before Day 1 or with no history. */
+function realityQuote(state, today, info) {
+  if (!info.started) return E.quoteForDay(1);
+  const rc = E.realityCheck(state, today, null);
+  return rc.tone === 'fresh' ? E.quoteForDay(info.day) : { line: rc.line, by: '' };
+}
+
 function workoutLabel(logged) {
   if (!logged) return null;
   const kind = logged.kind === 'run' ? 'Run' : logged.kind === 'walk' ? 'Walk' : logged.kind.charAt(0).toUpperCase() + logged.kind.slice(1);
@@ -177,7 +184,8 @@ export function buildDigest(raw, now = new Date()) {
       plan: state.days[yesterday]?.tomorrow ?? null,
     },
     todayActivity: E.hasActivity(todayActivity) ? E.activityLine(todayActivity) : null,
-    quote: E.quoteForDay(info.started ? info.day : 1),
+    // The morning line is the reality check once there is a finished day to judge: praise or a hard truth.
+    quote: realityQuote(state, today, info),
     summary: work.phase === 'general' ? null : E.amazonSummary(state, today),
     settings: {
       name: settings.name.trim() || 'Ruturaj',

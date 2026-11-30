@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import * as storage from '@/lib/storage';
+import { restorePush } from '@/lib/push';
 import './index.css';
 
 storage.init();
@@ -25,6 +26,7 @@ window.addEventListener('storage', (e) => {
   if (e.key === storage.LOCAL_KEY) storage.adoptFromOtherTab(e.newValue);
 });
 storage.startPolling();
+restorePush();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root missing from index.html');

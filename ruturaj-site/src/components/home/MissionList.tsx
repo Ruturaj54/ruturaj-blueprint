@@ -2,9 +2,11 @@ import type { ReactNode } from 'react';
 import { Code2, BrainCircuit, RotateCcw } from 'lucide-react';
 import { Card, PriorityPill, Chip } from '@/components/ui/primitives';
 import { TaskCheckbox } from '@/components/ui/controls';
+import { MissButton, MissedNote } from '@/components/ui/MissButton';
 import { useAppState, useUpdateState } from '@/hooks/useAppState';
 import { todayISO } from '@/engine/dates';
 import { formatHM } from '@/engine/schedule';
+import { missedIds, setMissed } from '@/engine/missed';
 import type { DailyPlan, Mission } from '@/engine/planner';
 import { coachFor, TIER_SHORT } from '@/data/foundation';
 import { MissionCard, CarriedChip } from './MissionCard';
@@ -12,13 +14,16 @@ import { MissionCard, CarriedChip } from './MissionCard';
 /**
  * Today's work in the order the day runs: revise first, then the AI track,
  * then the DSA track. Ticking writes the course and the day log together, so
- * the day score and the roadmap can never disagree.
+ * the day score and the roadmap can never disagree. The cross marks a task
+ * not done: it stays on today's score and comes back first tomorrow.
  */
 export function MissionList({ plan }: { plan: DailyPlan }) {
   const state = useAppState();
   const update = useUpdateState();
   const today = todayISO();
   const completed = new Set(state.days[today]?.completed ?? []);
+  const crossed = missedIds(state, today);
+  const miss = (id: string, next: boolean) => update((draft) => setMissed(draft, today, id, next, plan.plannedIds));
 
   const isDone = (id: string): boolean => {
     if (!plan.gateOpen) return Boolean(state.foundation[id]);
@@ -39,6 +44,7 @@ export function MissionList({ plan }: { plan: DailyPlan }) {
       if (next) set.add(id);
       else set.delete(id);
       log.completed = [...set];
+      if (next) setMissed(draft, today, id, false, plan.plannedIds);
     });
   };
 
@@ -60,14 +66,14 @@ export function MissionList({ plan }: { plan: DailyPlan }) {
   let n = 0;
   const card = (m: Mission) => {
     n += 1;
-    return <MissionRow key={m.kind === 'foundation' ? m.milestone.id : m.scored.task.id} m={m} index={n - 1} isDone={isDone} toggle={toggle} />;
+    return <MissionRow key={m.kind === 'foundation' ? m.milestone.id : m.scored.task.id} m={m} index={n - 1} isDone={isDone} toggle={toggle} crossed={crossed} miss={miss} />;
   };
 
   return (
     <div className="space-y-5">
       {plan.recall && (
         <Group icon={<RotateCcw size={13} />} title="Revise first" tone="text-warn" hint={formatHM(plan.recall.minutes)}>
-          <Card tone="warn" className="p-1">
+          <Card tone="warn" className="flex items-start gap-1 p-1">
             <TaskCheckbox
               checked={completed.has(plan.recall.id)}
               onChange={(v) => toggle(plan.recall!.id, v, false)}
@@ -79,9 +85,13 @@ export function MissionList({ plan }: { plan: DailyPlan }) {
                       {t}
                     </span>
                   ))}
+                  {crossed.has(plan.recall.id) && <MissedNote />}
                 </span>
               }
             />
+            {!completed.has(plan.recall.id) && (
+              <MissButton missed={crossed.has(plan.recall.id)} onChange={(v) => miss(plan.recall!.id, v)} label="Revision" />
+            )}
           </Card>
         </Group>
       )}
@@ -148,11 +158,15 @@ function MissionRow({
   index,
   isDone,
   toggle,
+  crossed,
+  miss,
 }: {
   m: Mission;
   index: number;
   isDone: (id: string) => boolean;
   toggle: (id: string, next: boolean) => void;
+  crossed: ReadonlySet<string>;
+  miss: (id: string, next: boolean) => void;
 }) {
   if (m.kind === 'foundation') {
     return (
@@ -172,6 +186,8 @@ function MissionRow({
         coach={coachFor(m.subject.id)}
         checked={isDone(m.milestone.id)}
         onToggle={(v) => toggle(m.milestone.id, v)}
+        missed={crossed.has(m.milestone.id)}
+        onMiss={(v) => miss(m.milestone.id, v)}
       />
     );
   }
@@ -196,6 +212,8 @@ function MissionRow({
       score={score}
       checked={isDone(task.id)}
       onToggle={(v) => toggle(task.id, v)}
+      missed={crossed.has(task.id)}
+      onMiss={(v) => miss(task.id, v)}
     />
   );
 }

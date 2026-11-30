@@ -17,6 +17,8 @@ import { TodayPlan } from '@/components/home/TodayPlan';
 import { StatsRow } from '@/components/home/StatsRow';
 import { DinnerCard } from '@/components/home/DinnerCard';
 import { SwitchCard } from '@/components/home/SwitchCard';
+import { RealityCard } from '@/components/home/RealityCard';
+import { NotifyPrompt } from '@/components/home/NotifyPrompt';
 import { ExerciseCard } from '@/components/fitness/ExerciseCard';
 import { DayTimetable } from '@/components/today/DayTimetable';
 import { revealTimetable } from '@/components/today/timetableReveal';
@@ -71,6 +73,8 @@ export function MyDay({ navigate }: { navigate: (id: string) => void }) {
 
       <InstallHint />
       <DayHeader info={info} work={work} today={today} navigate={navigate} />
+      {info.started && <RealityCard date={today} />}
+      {info.started && <NotifyPrompt />}
       <NowCard items={work.items} date={today} onOpen={revealTimetable} onFocus={() => navigate('focus')} />
       <TodayPlan work={work} date={today} lectureStart={lectureStart} navigate={navigate} />
       <DeferredStrip date={today} items={work.deferred} />

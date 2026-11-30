@@ -3,6 +3,8 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { ChevronDown, Info, CornerDownRight } from 'lucide-react';
 import { Card, Chip } from '@/components/ui/primitives';
 import { TaskCheckbox } from '@/components/ui/controls';
+import { MissButton, MissedNote } from '@/components/ui/MissButton';
+import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
 import { formatShort } from '@/engine/dates';
 import type { ScoreReason } from '@/engine/priority';
@@ -20,6 +22,8 @@ export function MissionCard({
   coach,
   checked,
   onToggle,
+  missed = false,
+  onMiss,
 }: {
   index: number;
   id: string;
@@ -32,14 +36,17 @@ export function MissionCard({
   coach?: Coach;
   checked: boolean;
   onToggle: (next: boolean) => void;
+  /** Marked not done today; with onMiss the card shows the cross. */
+  missed?: boolean;
+  onMiss?: (next: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const reduce = useReducedMotion();
   const hasDetail = Boolean(rationale || reasons?.length || coach);
 
   return (
-    <Card className="p-0">
-      <div className="flex items-start gap-2 p-1">
+    <Card className={cn('p-0', missed && !checked && 'border-danger/40')}>
+      <div className="flex items-start gap-1 p-1">
         <span className="tnum mt-[18px] pl-3 font-mono text-[11px] text-faint">
           {index + 1}
         </span>
@@ -52,8 +59,14 @@ export function MissionCard({
               {priority}
             </span>
           }
-          sublabel={<span className="mt-1.5 flex flex-wrap gap-1.5">{meta}</span>}
+          sublabel={
+            <>
+              <span className="mt-1.5 flex flex-wrap gap-1.5">{meta}</span>
+              {missed && !checked && <MissedNote />}
+            </>
+          }
         />
+        {onMiss && !checked && <MissButton missed={missed} onChange={onMiss} label={title} />}
       </div>
 
       {hasDetail && (

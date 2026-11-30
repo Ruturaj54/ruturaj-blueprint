@@ -24,8 +24,10 @@ export interface DayLog {
   notes?: string;
   score?: number;
   blockers?: string;
-  /** His one-line plan for the next day, written in the 23:15 revise-and-plan block. */
+  /** His one-line plan for the next day, written in the revise-and-plan block. */
   tomorrow?: string;
+  /** Planned ids he marked as not done: they stay on the day's score and come back first tomorrow. */
+  missed?: string[];
 }
 
 /**

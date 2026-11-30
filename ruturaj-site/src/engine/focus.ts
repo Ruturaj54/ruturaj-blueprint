@@ -27,6 +27,8 @@ export interface FocusItem {
   /** A LeetCode problem: finishing asks how it went. */
   lc: boolean;
   done: boolean;
+  /** Marked not done today with the cross. */
+  missed: boolean;
   block?: { label: string; start: string; end: string };
 }
 
@@ -35,6 +37,7 @@ export function focusQueue(state: AppState, date: string): FocusItem[] {
   const work = todayWork(state, date);
   const schedule = scheduleFor(state, date, work.items);
   const completed = new Set(state.days[date]?.completed ?? []);
+  const crossed = new Set(state.days[date]?.missed ?? []);
   const prep = new Map((work.amazon?.planned ?? []).map((p) => [p.id, p]));
   const missions = new Map((work.general?.missions ?? []).map((m) => [m.kind === 'foundation' ? m.milestone.id : m.scored.task.id, m]));
   const extras = new Map(work.extras.map((e) => [e.id, e]));
@@ -70,6 +73,7 @@ export function focusQueue(state: AppState, date: string): FocusItem[] {
       ...(lc && slug ? { url: lcUrl(slug) } : {}),
       lc,
       done: completed.has(item.id),
+      missed: crossed.has(item.id) && !completed.has(item.id),
       ...(block ? { block } : {}),
     });
   };

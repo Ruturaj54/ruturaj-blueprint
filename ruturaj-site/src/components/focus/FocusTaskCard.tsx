@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { Check, ExternalLink, SkipForward, Lightbulb, BookOpenCheck, Sparkles } from 'lucide-react';
+import { Check, ExternalLink, SkipForward, Lightbulb, BookOpenCheck, Sparkles, X } from 'lucide-react';
 import type { AmazonOutcome } from '@/lib/schema';
 import { spring } from '@/lib/motion';
 import { cn } from '@/lib/cn';
@@ -25,19 +25,22 @@ const OUTCOMES: ReadonlyArray<{ id: AmazonOutcome; label: string; icon: typeof C
 /**
  * The task in front of him: what it is, why it is today's, the problem link,
  * and how to finish it. A LeetCode problem asks how it went (that sets the
- * spaced re-solve); anything else is simply done. Skip moves on without
- * marking anything.
+ * spaced re-solve); anything else is simply done. Not done marks it with the
+ * cross (it counts against today and comes back first tomorrow); skip moves on
+ * without marking anything.
  */
 export function FocusTaskCard({
   item,
   onFinish,
   onSkip,
   canSkip,
+  onMiss,
 }: {
   item: FocusItem;
   onFinish: (outcome?: AmazonOutcome) => void;
   onSkip: () => void;
   canSkip: boolean;
+  onMiss: () => void;
 }) {
   const reduce = useReducedMotion();
   const tap = reduce ? undefined : { scale: 0.96 };
@@ -98,18 +101,32 @@ export function FocusTaskCard({
             Mark done
           </motion.button>
         )}
-        {canSkip && (
+        <div className="mt-2 grid grid-cols-2 gap-2">
           <motion.button
             type="button"
-            onClick={onSkip}
+            onClick={onMiss}
             whileTap={tap}
             transition={spring}
-            className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-[14px] text-[13.5px] font-medium text-white/75 hover:bg-white/10"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[14px] text-[13.5px] font-medium text-red-200 ring-1 ring-red-300/30 hover:bg-red-400/10"
           >
-            <SkipForward size={15} />
-            Skip for now
+            <X size={15} strokeWidth={2.75} />
+            Not done
           </motion.button>
-        )}
+          {canSkip ? (
+            <motion.button
+              type="button"
+              onClick={onSkip}
+              whileTap={tap}
+              transition={spring}
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[14px] text-[13.5px] font-medium text-white/75 hover:bg-white/10"
+            >
+              <SkipForward size={15} />
+              Skip for now
+            </motion.button>
+          ) : (
+            <span />
+          )}
+        </div>
       </div>
     </div>
   );

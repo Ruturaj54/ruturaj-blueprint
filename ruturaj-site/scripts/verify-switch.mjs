@@ -104,5 +104,71 @@ const sunSlots = E.slotsFor(r, '2027-01-03').map((x) => x.id);
 truthy('the stories block replaces the Sunday lecture from then', sunSlots.includes('sun-stories') && !sunSlots.includes('sun-lecture'));
 truthy('before then, the Sunday lecture stays', E.slotsFor(r, '2026-12-06').map((x) => x.id).includes('sun-lecture'));
 
+console.log('\n=== Not done, said out loud ===');
+{
+  const x = structuredClone(r);
+  const mon = E.todayWork(x, MON);
+  x.days[MON] = { planned: mon.plannedIds, completed: ['recall'] };
+  E.setMissed(x, MON, 'ap-06', true, mon.plannedIds);
+  check('a crossed task is recorded and stays open', [...E.missedIds(x, MON)], ['ap-06']);
+  truthy('it still counts against the day', E.dayScore(x, MON) < 50);
+  check('and comes back first tomorrow', E.todayWork(x, '2026-12-01').items.find((i) => i.kind === 'ai')?.id, 'ap-06');
+  x.days[MON].completed.push('ap-06');
+  check('ticking it afterwards wins over the cross', E.missedIds(x, MON).size, 0);
+  E.setMissed(x, MON, 'ap-06', false, mon.plannedIds);
+  check('clearing the cross removes the record', x.days[MON].missed ?? null, null);
+  const back = E.parseState(JSON.parse(JSON.stringify({ ...x, days: { [MON]: { planned: ['a', 'b'], completed: ['a'], missed: ['b', 7] } } })));
+  check('parse keeps the crosses as strings only', back.days[MON].missed, ['b']);
+}
+
+console.log('\n=== The reality check: praise when consistent, hard truths when not ===');
+{
+  const withDays = (scores) => {
+    const x = structuredClone(r);
+    scores.forEach(([date, hits]) => {
+      x.days[date] = { planned: ['a', 'b', 'c', 'd'], completed: ['a', 'b', 'c', 'd'].slice(0, hits) };
+    });
+    return x;
+  };
+  const DEC1 = '2026-12-01';
+  check('no finished day yet is a fresh start', E.realityCheck(r, RESTART).tone, 'fresh');
+  check('two full days is strong', E.realityCheck(withDays([[RESTART, 4], [MON, 4]]), DEC1).tone, 'strong');
+  check('half done is steady', E.realityCheck(withDays([[RESTART, 2], [MON, 2]]), DEC1).tone, 'steady');
+  check('a quarter done is slipping', E.realityCheck(withDays([[RESTART, 1], [MON, 1]]), DEC1).tone, 'slipping');
+  check('nothing done is off', E.realityCheck(withDays([[RESTART, 0], [MON, 0]]), DEC1).tone, 'off');
+  const empty = withDays([[RESTART, 4], [MON, 4]]);
+  empty.days[DEC1] = { planned: ['a', 'b'], completed: [] };
+  check('an empty evening after block 1 drags strong down to slipping', E.realityCheck(empty, DEC1, 20 * 60).tone, 'slipping');
+  check('before block 1 ends it is still judged on the last days', E.realityCheck(empty, DEC1, 18 * 60).tone, 'strong');
+  const full = withDays([[RESTART, 0], [MON, 0]]);
+  full.days[DEC1] = { planned: ['a', 'b'], completed: ['a', 'b'] };
+  check('a finished plan today lifts even an off week to strong', E.realityCheck(full, DEC1, 23 * 60).tone, 'strong');
+  const a = E.realityCheck(withDays([[RESTART, 1], [MON, 1]]), DEC1);
+  check('the same day always gets the same line', E.realityCheck(withDays([[RESTART, 1], [MON, 1]]), DEC1).line, a.line);
+  truthy('the headline gives the real numbers', /Last 2 days: 25% of the plan done/.test(a.headline));
+}
+
+console.log('\n=== Phone notifications: what goes out when ===');
+{
+  const at = (iso, hhmm) => new Date(`${iso}T${hhmm}:00+05:30`);
+  const ids = (st, d) => E.nudgesDue(st, d).map((n) => n.id);
+  const x = structuredClone(r);
+  const mon = E.todayWork(x, MON);
+  x.days[MON] = { planned: mon.plannedIds, completed: [] };
+  const first = E.nudgesDue(x, at(MON, '17:30')).find((n) => n.id === 'start:block1');
+  check('17:30: block 1 starts, named and with its first task', [first?.title, /^First: /.test(first?.body ?? '')], ['17:30 · AI track — revise, then the next module', true]);
+  check('17:45 with nothing open: the idle nudge', ids(x, at(MON, '17:45')), ['nudge:idle']);
+  const working = structuredClone(x);
+  working.days[MON].completed = ['recall'];
+  check('17:45 with something ticked: quiet', ids(working, at(MON, '17:45')), []);
+  check('19:30: the run', ids(x, at(MON, '19:30')), ['run']);
+  check('21:15 Java DSA, 22:30 the sheet', [ids(x, at(MON, '21:15')), ids(x, at(MON, '22:30'))], [['start:block2'], ['start:sheet']]);
+  check('after midnight it is still Monday: the night AI block, then design', [ids(x, at('2026-12-01', '00:00')), ids(x, at('2026-12-01', '01:00'))], [['start:night-ai'], ['start:night-design']]);
+  const close = E.nudgesDue(x, at('2026-12-01', '01:45'))[0];
+  check('01:45: the day close with the count', [close?.id, close?.title], ['close', `0 of ${mon.plannedIds.length} done today`]);
+  check('between events: nothing', ids(x, at(MON, '18:05')), []);
+  check('before Day 1: nothing', E.nudgesDue(E.parseState({}), at(MON, '17:30')).length, 0);
+}
+
 console.log(fail ? `\n${fail} SWITCH CHECK(S) FAILED` : '\nALL SWITCH CHECKS PASSED');
 process.exit(fail ? 1 : 0);

@@ -2,6 +2,7 @@ import { Card, Chip, PriorityPill, SectionTitle } from '@/components/ui/primitiv
 import { useAppState, useUpdateState } from '@/hooks/useAppState';
 import { formatHM } from '@/engine/schedule';
 import { tickExtra, type ExtraItem } from '@/engine/extras';
+import { missedIds, setMissed } from '@/engine/missed';
 import { amazonItem } from '@/engine/amazon';
 import type { TodayWork } from '@/engine/today-items';
 import { designTopic } from '@/data/system-design';
@@ -45,6 +46,8 @@ export function ExtrasCard({ work, date }: { work: TodayWork; date: string }) {
   const design = work.extras.filter((e) => e.kind === 'design');
   const stories = work.extras.filter((e) => e.kind === 'story');
   const ticked = (e: ExtraItem) => completed.has(e.id) || e.done;
+  const crossed = missedIds(state, date);
+  const miss = (id: string, next: boolean) => update((d) => setMissed(d, date, id, next, work.plannedIds));
 
   return (
     <div className="space-y-6">
@@ -54,7 +57,17 @@ export function ExtrasCard({ work, date }: { work: TodayWork; date: string }) {
           if (!item) return null;
           return (
             <Card key={e.id} className="p-1">
-              <ItemRow item={item} tier={item.tier} minutes={e.minutes} reason={e.reason} revision={e.revision} date={date} compact />
+              <ItemRow
+                item={item}
+                tier={item.tier}
+                minutes={e.minutes}
+                reason={e.reason}
+                revision={e.revision}
+                date={date}
+                compact
+                missed={crossed.has(e.id)}
+                onMiss={(v) => miss(e.id, v)}
+              />
             </Card>
           );
         })}
@@ -81,7 +94,12 @@ export function ExtrasCard({ work, date }: { work: TodayWork; date: string }) {
                 }
                 rationale={rationaleFor(e)}
                 checked={ticked(e)}
-                onToggle={(v) => update((d) => tickExtra(d, e, v, date, work.plannedIds))}
+                onToggle={(v) => update((d) => {
+                  tickExtra(d, e, v, date, work.plannedIds);
+                  if (v) setMissed(d, date, e.id, false, work.plannedIds);
+                })}
+                missed={crossed.has(e.id)}
+                onMiss={(v) => miss(e.id, v)}
               />
             );
           })}

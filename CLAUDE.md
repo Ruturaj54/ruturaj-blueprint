@@ -39,6 +39,26 @@ timetable order, a timer stored as timestamps in `state.focus` (survives a locke
 phone or a reload), and a finish that logs the task like its own screen would plus a
 deep-work session. The centre button of the mobile bottom bar opens it.
 
+**Not done, said out loud** (`src/engine/missed.ts`): the cross beside any task (My Day,
+the sheets, Focus's Not done) writes `days[date].missed`. The task stays on the day's
+plan, so it counts against the score, and comes back first tomorrow. Once a day is over,
+every planned item left unticked is a miss too. A tick always wins over a cross.
+
+**The reality check** (`src/engine/accountability.ts`, lines in `src/data/tough-lines.ts`):
+the tone comes from the last three finished days (strong at 75% or more, steady at 50%,
+slipping at 20%, off below), lowered when block 1 ends with nothing ticked and raised
+when today's plan is done. It shows on top of My Day, as the morning mail's closing line
+and in the idle and day-close notifications. Hard-hitting because he asked for it, but
+never humiliating: consequences and the people moving ahead, no insults, no attributions.
+
+**Phone notifications** (`src/engine/nudges.ts` decides; `src/lib/push.ts`, `public/sw.js`,
+`netlify/functions/push.mjs` and the scheduled `send-push.mjs` deliver): web push to the
+Home Screen app (iOS 16.4+). Each study block as it starts, an idle nudge 15 minutes after
+the first block if nothing is open, the run, and the day close. `send-push` ticks every
+15 minutes 05:00–20:45 UTC; each event goes out once (push log in Blobs, claimed before
+sending, never late). The service worker handles push and clicks only: no fetch
+handler, no cache. VAPID keys come from the environment or are generated once into Blobs.
+
 **The switch** (`src/engine/switch-plan.ts`; Roadmap, Switch tab; a card on My Day; one
 line in the morning mail) is planned around two years in his current role
 (`settings.twoYearMark`, default 15 Jan 2027) and `TARGET_DATE`: build the skills, package
@@ -72,7 +92,8 @@ guidance, LeetCode's Amazon company tag, candidate reports), which must stay acc
 ## Stack — do not add to this without a reason
 Vite · React 18 · TypeScript (strict) · Tailwind v4 (CSS-first tokens) ·
 Radix primitives · Framer Motion · lucide-react.
-Backend is Netlify Functions only. Storage is Netlify Blobs + localStorage mirror.
+Backend is Netlify Functions only (`web-push` there, for notifications). Storage is
+Netlify Blobs + localStorage mirror.
 No database server. No SSR. No Next.js. Push to `main` = live.
 
 ## Hard rules

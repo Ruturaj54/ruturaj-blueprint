@@ -6,6 +6,7 @@ import { useAppState, useUpdateState } from '@/hooks/useAppState';
 import { spring } from '@/lib/motion';
 import { todayISO, formatLong } from '@/engine/dates';
 import { todayWork } from '@/engine/today-items';
+import { setMissed } from '@/engine/missed';
 import { focusQueue, focusElapsed, startFocus, pauseFocus, extendFocus, endFocus, completeFocusItem, type FocusItem } from '@/engine/focus';
 import { FocusRing } from '@/components/focus/FocusRing';
 import { FocusTaskCard } from '@/components/focus/FocusTaskCard';
@@ -29,7 +30,7 @@ export function Focus({ navigate }: { navigate: (id: string) => void }) {
 
   const queue = focusQueue(state, today);
   const plannedIds = todayWork(state, today).plannedIds;
-  const open = queue.filter((i) => !i.done);
+  const open = queue.filter((i) => !i.done && !i.missed);
   const session = state.focus?.date === today ? state.focus : undefined;
   const byId = (id: string | null | undefined) => (id ? open.find((i) => i.id === id) : undefined);
   const current: FocusItem | null = free
@@ -64,6 +65,14 @@ export function Focus({ navigate }: { navigate: (id: string) => void }) {
     update((d) => {
       const minutes = d.focus?.itemId === current.id ? endFocus(d, Date.now(), 'completed') : 0;
       completeFocusItem(d, current, today, plannedIds, { ...(outcome ? { outcome } : {}), ...(minutes ? { minutes } : {}) });
+    });
+    setPicked(null);
+  };
+  const miss = () => {
+    if (!current) return;
+    update((d) => {
+      if (d.focus?.itemId === current.id) endFocus(d, Date.now(), 'partial');
+      setMissed(d, today, current.id, true, plannedIds);
     });
     setPicked(null);
   };
@@ -152,7 +161,7 @@ export function Focus({ navigate }: { navigate: (id: string) => void }) {
                 transition={spring}
               >
                 {current ? (
-                  <FocusTaskCard item={current} onFinish={finish} onSkip={skip} canSkip={open.length > 1} />
+                  <FocusTaskCard item={current} onFinish={finish} onSkip={skip} canSkip={open.length > 1} onMiss={miss} />
                 ) : (
                   <FreeCard onFinish={() => finish()} hasSession={onThis} />
                 )}

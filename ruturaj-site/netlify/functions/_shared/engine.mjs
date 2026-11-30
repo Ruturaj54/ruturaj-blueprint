@@ -178,6 +178,7 @@ function parseDays(raw) {
     const blockers = str(v.blockers);
     const tomorrow = str(v.tomorrow);
     const score = num(v.score);
+    const missed = strings(v.missed);
     out[date] = {
       planned: strings(v.planned),
       completed: strings(v.completed),
@@ -185,7 +186,8 @@ function parseDays(raw) {
       ...notes ? { notes } : {},
       ...blockers ? { blockers } : {},
       ...tomorrow ? { tomorrow } : {},
-      ...score !== void 0 ? { score } : {}
+      ...score !== void 0 ? { score } : {},
+      ...missed.length ? { missed } : {}
     };
   }
   return out;
@@ -7175,6 +7177,10 @@ function blockMinutes(start, end) {
   const wrapped = 24 * 60 - a + b;
   return wrapped > 14 * 60 ? 0 : wrapped;
 }
+function dayClock(hhmm2) {
+  const m = toMinutes(hhmm2);
+  return m < DAY_START_HOUR * 60 ? m + 1440 : m;
+}
 function formatHM(minutes) {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
@@ -10466,6 +10472,7 @@ function focusQueue(state, date) {
   const work = todayWork(state, date);
   const schedule = scheduleFor(state, date, work.items);
   const completed = new Set(state.days[date]?.completed ?? []);
+  const crossed = new Set(state.days[date]?.missed ?? []);
   const prep = new Map((work.amazon?.planned ?? []).map((p) => [p.id, p]));
   const missions = new Map((work.general?.missions ?? []).map((m) => [m.kind === "foundation" ? m.milestone.id : m.scored.task.id, m]));
   const extras = new Map(work.extras.map((e) => [e.id, e]));
@@ -10490,6 +10497,7 @@ function focusQueue(state, date) {
       ...lc && slug ? { url: lcUrl(slug) } : {},
       lc,
       done: completed.has(item.id),
+      missed: crossed.has(item.id) && !completed.has(item.id),
       ...block ? { block } : {}
     });
   };
@@ -10717,6 +10725,169 @@ function buildPraise(state, date = todayISO()) {
   };
 }
 
+// src/data/tough-lines.ts
+var TOUGH_LINES = {
+  fresh: [
+    "New plan, clean slate. The first three days decide the habit; make every one of them full.",
+    "Day one sets the tone for the whole switch. Do every block tonight, exactly as written.",
+    "Nobody remembers the plan. They remember whether you followed it. Start tonight."
+  ],
+  strong: [
+    "You did what you said you would. Keep it boring and daily; this is exactly how switches happen.",
+    "Days of planned work, done. The version of you in February is being built right now.",
+    "This is the standard. Not mood, not motivation: you showed up and closed the plan.",
+    "Most people only talk about switching. You are doing the work every evening. Protect the streak.",
+    "Clean days stack. One more tonight and the gap to your target gets visibly smaller.",
+    "Strong run. Do not celebrate by skipping; celebrate by doing it again tonight.",
+    "You are well ahead of the version of you that started on 29 Nov. Stay there.",
+    "Your interviewer will never see these evenings, but you will feel them in the room. Keep going."
+  ],
+  steady: [
+    "Half the plan done is half a switch. Close the other half tonight.",
+    "Decent is not the target. The people who get the offer finished the whole list.",
+    "You are moving, just not fast enough for 15 Jan. One more finished block tonight changes that.",
+    "Good days and skipped blocks cancel out. Make tonight a full one.",
+    "You know exactly which task you avoided. Start with that one.",
+    "Close enough is how people stay in the same role for another year. Finish the set.",
+    "The timetable is already written. Tonight, follow all of it, not the easy half."
+  ],
+  slipping: [
+    "Your batchmates are interviewing this month. You gave yesterday\u2019s blocks away. Take tonight back.",
+    "Tired is real. So is one more year in the same role because tired kept winning.",
+    "Every skipped block is a question you will not be able to answer in an interview.",
+    "Nobody is coming to rescue the 2027 version of you. Either you study tonight or you stay exactly here.",
+    "The people you will compete with studied last night. That gap is yours to close, nobody else\u2019s.",
+    "You promised yourself a switch. Yesterday you broke that promise. Keep the next one.",
+    "Sleeping through 17:30 felt good for an hour. Staying stuck feels bad for a year.",
+    "Your friends are moving ahead while you plan to start tomorrow. Start tonight."
+  ],
+  off: [
+    "This is what staying stuck looks like: same desk, same salary, same excuses, one more year.",
+    "If tonight looks like yesterday, February looks exactly like November. Start the timer now.",
+    "Nothing planned got done. The switch does not care how tired you were; it only counts what you did.",
+    "Someone with your exact background is solving problems tonight. Next year they have the job you wanted.",
+    "You wrote this plan yourself. Ignoring it is choosing to stay where you are.",
+    "Excuses feel like rest. They are the reason nothing changes.",
+    "Your switch date is fixed. Every empty evening makes it less likely, not later.",
+    "Stop scrolling. Open the first task, timer on, twenty-five minutes. That is all tonight asks."
+  ]
+};
+
+// src/engine/missed.ts
+function setMissed(draft, date, id, missed, plannedIds) {
+  const log = draft.days[date] ??= { planned: plannedIds, completed: [] };
+  const set = new Set(log.missed ?? []);
+  if (missed) set.add(id);
+  else set.delete(id);
+  if (set.size > 0) log.missed = [...set];
+  else delete log.missed;
+}
+function missedIds(state, date) {
+  const log = state.days[date];
+  const done = new Set(log?.completed ?? []);
+  return new Set((log?.missed ?? []).filter((id) => !done.has(id)));
+}
+function dayMisses(state, date) {
+  const log = state.days[date];
+  if (!log) return 0;
+  const done = new Set(log.completed);
+  return log.planned.filter((id) => !done.has(id)).length;
+}
+
+// src/engine/accountability.ts
+var ORDER = ["off", "slipping", "steady", "strong"];
+var BLOCK1_END = 19 * 60 + 30;
+function toneFromAvg(avg) {
+  if (avg >= 75) return "strong";
+  if (avg >= 50) return "steady";
+  if (avg >= 20) return "slipping";
+  return "off";
+}
+var dayIndex = (date) => Math.abs(daysBetween("2026-01-01", date));
+function realityCheck(state, today, nowMinutes = null) {
+  const startedOn = state.program.startedOn ?? today;
+  const recent = [];
+  let yesterdayLine = "";
+  for (let i = 1; i <= 7 && recent.length < 3; i += 1) {
+    const date = addDays(today, -i);
+    if (date < startedOn) break;
+    const score = dayScore(state, date);
+    if (score === void 0) continue;
+    if (recent.length === 0) {
+      const log2 = state.days[date];
+      yesterdayLine = `${plannedHits(state, date)} of ${log2?.planned.length ?? 0} planned done on your last day`;
+    }
+    recent.push(score);
+  }
+  const avg = recent.length ? Math.round(recent.reduce((a, b) => a + b, 0) / recent.length) : null;
+  let tone = avg === null ? "fresh" : toneFromAvg(avg);
+  const log = state.days[today];
+  const planned = log?.planned.length ?? 0;
+  const hits = plannedHits(state, today);
+  const missed = missedIds(state, today).size;
+  if (planned > 0 && hits >= planned) tone = "strong";
+  else if (planned > 0 && hits === 0 && nowMinutes !== null && nowMinutes >= BLOCK1_END) {
+    tone = tone === "off" || tone === "slipping" ? "off" : "slipping";
+  } else if (missed > 0 && (tone === "strong" || tone === "fresh")) {
+    tone = ORDER[Math.max(0, ORDER.indexOf(tone === "fresh" ? "steady" : tone) - 1)];
+  }
+  const streak = executionStreak(state, today);
+  const pool = TOUGH_LINES[tone];
+  const line = pool[dayIndex(today) % pool.length];
+  const headline = tone === "fresh" ? "No finished day on record yet" : tone === "strong" && streak >= 2 ? `${streak} days in a row at 50% or more` : avg !== null ? `Last ${recent.length === 1 ? "day" : `${recent.length} days`}: ${avg}% of the plan done${yesterdayLine && tone !== "strong" ? ` \xB7 ${yesterdayLine}` : ""}` : "Today is what counts";
+  return { tone, line, headline, avg, streak, today: { planned, hits, missed } };
+}
+
+// src/engine/nudges.ts
+var WINDOW = 15;
+var FIRST_BLOCK_IDS = /* @__PURE__ */ new Set(["block1", "sat-a", "sun-a", "k-a", "k-one"]);
+var CLOSE_IDS = /* @__PURE__ */ new Set(["block3", "sat-plan", "sun-prep", "k-plan"]);
+function nudgesDue(state, now = /* @__PURE__ */ new Date()) {
+  const date = todayISO(now);
+  if (!programInfo(state, date).started) return [];
+  const m = istMinutes(now);
+  const clock = m < DAY_START_HOUR * 60 ? m + 1440 : m;
+  const due = (hhmm2) => {
+    const t2 = dayClock(hhmm2);
+    return clock >= t2 && clock < t2 + WINDOW;
+  };
+  const work = todayWork(state, date);
+  const slots = scheduleFor(state, date, work.items).slots;
+  const completed = new Set(state.days[date]?.completed ?? []);
+  const crossed = missedIds(state, date);
+  const planned = state.days[date]?.planned.length || work.plannedIds.length;
+  const hits = plannedHits(state, date);
+  const sofar = planned ? ` \xB7 ${hits} of ${planned} done so far` : "";
+  const out = [];
+  for (const slot of slots) {
+    if (slot.skipped) continue;
+    if (slot.kind === "study" && slot.capacity > 0 && slot.study !== "office" && slot.study !== "review" && due(slot.start)) {
+      const open = slot.items.filter((i) => !completed.has(i.id) && !crossed.has(i.id));
+      if (open.length === 0) continue;
+      const first = open[0]?.title ?? "";
+      const more = open.length > 1 ? ` (+${open.length - 1} more)` : "";
+      out.push({ id: `start:${slot.id}`, title: `${slot.start} \xB7 ${slot.label}`, body: `First: ${first}${more}. Phone in the other room${sofar}.`, url: "/#/focus" });
+    }
+    if (FIRST_BLOCK_IDS.has(slot.id) && due(addMinutes(slot.start, WINDOW)) && hits === 0 && state.focus?.date !== date) {
+      const rc = realityCheck(state, date, clock);
+      out.push({ id: "nudge:idle", title: `${slot.start} has come and gone. Nothing is open.`, body: rc.line, url: "/#/focus" });
+    }
+    if (slot.kind === "move" && due(slot.start) && !sessionFor(state, date).done) {
+      out.push({ id: "run", title: `Run time \xB7 ${slot.start}`, body: `${sessionFor(state, date).session.name}. Shoes on, then log the km.`, url: "/#/fitness" });
+    }
+    if (CLOSE_IDS.has(slot.id) && due(slot.start)) {
+      const rc = realityCheck(state, date, clock);
+      out.push({ id: "close", title: planned ? `${hits} of ${planned} done today` : "The day is closing", body: `${rc.line} Log today and write tomorrow\u2019s line.`, url: "/#/home" });
+    }
+  }
+  return out;
+}
+function addMinutes(hhmm2, n) {
+  const [h, m] = hhmm2.split(":").map(Number);
+  const t2 = ((h ?? 0) * 60 + (m ?? 0) + n) % 1440;
+  return `${String(Math.floor(t2 / 60)).padStart(2, "0")}:${String(t2 % 60).padStart(2, "0")}`;
+}
+
 // src/engine/switch-plan.ts
 var APPLY_DAYS = 21;
 var PHASE_COPY = {
@@ -10893,6 +11064,7 @@ export {
   dailyBudget,
   dayEditFor,
   dayExtras,
+  dayMisses,
   dayModeFor,
   dayScore,
   daySlots,
@@ -10929,8 +11101,10 @@ export {
   lectureActive,
   lectureMinutes,
   lecturePlan,
+  missedIds,
   missionTotalDays,
   moveItem,
+  nudgesDue,
   openApnaModules,
   parseState,
   pauseFocus,
@@ -10938,6 +11112,7 @@ export {
   prepCapacity,
   programInfo,
   quoteForDay,
+  realityCheck,
   resetDay,
   revisionsDue,
   roleCapacity,
@@ -10947,6 +11122,7 @@ export {
   sessionFor,
   setActivity,
   setBlockStart,
+  setMissed,
   setSkipped,
   setSwitchStep,
   sheetCandidates,
