@@ -6,7 +6,6 @@ import { spring } from '@/lib/motion';
 import { cn } from '@/lib/cn';
 import { formatShort } from '@/engine/dates';
 import { switchPlan } from '@/engine/switch-plan';
-import { openApnaModules } from '@/engine/lecture';
 
 /**
  * The switch in one glance on My Day: days to two years in his current role,
@@ -21,7 +20,6 @@ export function SwitchCard({ date, onOpen }: { date: string; onOpen: () => void 
   if (!current) return null;
   const at = plan.phases.findIndex((p) => p.id === current.id);
   const d = plan.daysToMark;
-  const sprintNote = state.settings.aiSprint && openApnaModules(state).some((m) => m.milestone.mandatory);
 
   return (
     <Card className="p-0">
@@ -57,11 +55,6 @@ export function SwitchCard({ date, onOpen }: { date: string; onOpen: () => void 
           {current.title} · to {formatShort(current.to)}
         </span>
         <span className="mt-0.5 block text-[12.5px] leading-snug text-muted">{current.aim}</span>
-        {sprintNote && (
-          <span className="mt-2 block text-[12.5px] leading-snug text-warn">
-            The AI sprint is holding Java DSA back. Open the plan to compare the two settings.
-          </span>
-        )}
       </motion.button>
     </Card>
   );

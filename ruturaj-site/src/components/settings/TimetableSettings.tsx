@@ -33,17 +33,17 @@ interface TimeField {
 
 const DAYTIME: TimeField[] = [
   { key: 'wakeTime', label: 'Wake' },
-  { key: 'exerciseStart', label: 'Run start' },
-  { key: 'exerciseEnd', label: 'Run end' },
+  { key: 'exerciseStart', label: 'Home workout starts' },
+  { key: 'exerciseEnd', label: 'Home workout ends' },
   { key: 'officeStart', label: 'Leave for office' },
-  { key: 'officeEnd', label: 'Home from office', hint: 'Your own time runs from here to the prep block.' },
-  { key: 'studyBlock1Start', label: 'Surprise prep starts' },
+  { key: 'officeEnd', label: 'Leave the office', hint: 'The trip home runs from here to block 1.' },
+  { key: 'studyBlock1Start', label: 'Block 1 starts · AI track' },
 ];
 
 const LECTURE: TimeField[] = [
-  { key: 'studyBlock2Start', label: 'Lecture starts' },
-  { key: 'studyBlock2End', label: 'Lecture ends', hint: 'The walk starts here.' },
-  { key: 'walkEnd', label: 'Walk ends' },
+  { key: 'studyBlock2Start', label: 'Block 2 starts · Java DSA' },
+  { key: 'studyBlock2End', label: 'Block 2 ends', hint: 'Its last 45 minutes are the DSA sheet; the walk starts here.' },
+  { key: 'walkEnd', label: 'Walk ends · block 3 starts' },
 ];
 
 const WEEKEND: TimeField[] = [
@@ -102,11 +102,11 @@ export function TimetableSettings() {
           <Toggle
             checked={settings.freelanceEnabled}
             onChange={(v) => setToggle('freelanceEnabled', v)}
-            label="Startup & freelance block before dinner"
-            hint="Off gives that time back to surprise prep. The weekend startup blocks follow this too."
+            label="Startup & freelance at the weekend"
+            hint="Saturday and Sunday afternoons. Off gives that time back as free time."
           />
         </div>
-        {timeInput({ key: 'studyBlock1End', label: 'Prep ends · startup starts' }, !settings.freelanceEnabled)}
+        {timeInput({ key: 'studyBlock1End', label: 'Block 1 ends · run starts' })}
         {timeInput({ key: 'dinnerStart', label: 'Dinner starts' })}
       </div>
 
@@ -127,8 +127,8 @@ export function TimetableSettings() {
           <Toggle
             checked={settings.studyBlock3Enabled}
             onChange={(v) => setToggle('studyBlock3Enabled', v)}
-            label="Revise and plan tomorrow after the walk"
-            hint="Off means sleep starts when the walk ends."
+            label="Block 3 after the walk"
+            hint="The AI track, a system design topic, then revise and plan. Off means sleep starts when the walk ends."
           />
         </div>
         {timeInput({ key: 'studyBlock3End', label: 'Lights out' }, !settings.studyBlock3Enabled)}

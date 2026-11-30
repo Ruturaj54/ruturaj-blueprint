@@ -78,9 +78,9 @@ export function exerciseCard(today, schedule) {
   const { session, slot, logged } = today;
   const done = Boolean(logged);
   const at = schedule.slots.find((s) => s.kind === 'move')?.start ?? null;
-  if (slot === 'rest') return { rest: true, evening: false, at, title: 'Rest morning', name: session.name, minutes: 0, done };
+  if (slot === 'rest') return { rest: true, evening: false, at, title: 'Rest day', name: session.name, minutes: 0, done };
   const evening = slot === 'evening';
-  return { rest: false, evening, at, title: evening ? `Run moved to ${at} this evening` : session.name, name: session.name, minutes: session.minutes, done };
+  return { rest: false, evening, at, title: evening && at ? `${session.name} at ${at}` : session.name, name: session.name, minutes: session.minutes, done };
 }
 
 /* ---------- rows ------------------------------------------------------------------- */
@@ -102,11 +102,11 @@ function slotItem(i, views) {
   };
 }
 
-const KEY_KINDS = new Set(['move', 'walk']);
+const KEY_KINDS = new Set(['workout', 'move', 'walk']);
 const HIDDEN_STUDY = new Set(['office', 'review']);
 const FREELANCE = new Set(['freelance', 'sat-freelance', 'sun-freelance']);
 
-/** The rows worth a line in the morning: the run, every study block with work, freelance, dinner, the walk. */
+/** The rows worth a line in the morning: the workout, the run, every study block with work, freelance, dinner, the walk. */
 export function dayPlanRows(slots, views, dinnerIds) {
   return slots
     .filter(

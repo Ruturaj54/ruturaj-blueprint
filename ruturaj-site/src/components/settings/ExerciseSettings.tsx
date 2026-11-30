@@ -4,30 +4,31 @@ import { useAppState, useUpdateState } from '@/hooks/useAppState';
 import { daySlots } from '@/engine/schedule';
 
 /**
- * Runs are morning-only and the evening is the walk, so there is no slot to
- * choose here: the readout shows where both sit, and the walk target is his.
+ * Where exercise sits on a weekday, read from the same routine as My Day: the
+ * home workout after waking, the run after block 1, the walk after block 2.
+ * The walk target is his.
  */
 export function ExerciseSettings() {
   const { settings } = useAppState();
   const update = useUpdateState();
-  const slots = daySlots(settings, 'weekday', 'morning');
-  const run = slots.find((s) => s.kind === 'move');
-  const walk = slots.find((s) => s.kind === 'walk');
+  const slots = daySlots(settings, 'weekday', 'evening');
+  const rows = [
+    { slot: slots.find((s) => s.kind === 'workout'), name: 'Home workout', how: 'Home workout start and end under Timetable' },
+    { slot: slots.find((s) => s.kind === 'move'), name: 'Run', how: 'from the end of block 1 to dinner' },
+    { slot: slots.find((s) => s.kind === 'walk'), name: 'Walk', how: 'in the society, while you call home' },
+  ];
 
   return (
     <Card>
       <div className="space-y-1.5 text-[13px] text-fg">
-        {run && (
-          <p>
-            Weekday run <span className="tnum font-medium">{run.start} – {run.end}</span>
-            <span className="text-muted"> · move it with Exercise start and end under Timetable</span>
-          </p>
-        )}
-        {walk && (
-          <p>
-            Evening walk <span className="tnum font-medium">{walk.start} – {walk.end}</span>
-            <span className="text-muted"> · in the society, while you call home</span>
-          </p>
+        {rows.map(
+          (r) =>
+            r.slot && (
+              <p key={r.name}>
+                {r.name} <span className="tnum font-medium">{r.slot.start} – {r.slot.end}</span>
+                <span className="text-muted"> · {r.how}</span>
+              </p>
+            ),
         )}
       </div>
 
@@ -53,8 +54,8 @@ export function ExerciseSettings() {
       </div>
 
       <p className="mt-3 text-[12.5px] leading-relaxed text-muted">
-        Runs are in the morning only. Any single day can be marked as rest on My Day or on Fitness, and that
-        morning&rsquo;s timetable follows.
+        Weekday runs are at the end of block 1; weekend runs are in the morning. Any single day can be marked as
+        rest on My Day or on Fitness, and that day&rsquo;s timetable follows.
       </p>
     </Card>
   );

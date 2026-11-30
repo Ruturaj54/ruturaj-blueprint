@@ -3,7 +3,7 @@ import { FOUNDATION_SUBJECTS, TIER_LABEL, TIER_SHORT, streamOf, type Stream } fr
 import type { FoundationTier } from './types';
 import { currentDay, dateForDay, missionTotalDays, daysBetween } from './dates';
 import { missionPhases } from './mission';
-import { streamQueue, streamCapacity, budgetsFor, takeByBudget, type QueueSlot } from './streams';
+import { streamQueue, streamCapacity, budgetsFor, type QueueSlot } from './streams';
 
 /**
  * Both tracks in order, with a forecast finish day for each course: the
@@ -39,6 +39,7 @@ function forecast(state: AppState, fromDay: number): Map<FoundationTier, number>
   const lastOf = new Map<FoundationTier, string>();
   for (const q of Object.values(queues)) for (const x of q) lastOf.set(x.subject.tier, x.milestone.id);
   const eta = new Map<FoundationTier, number>();
+  const remaining = new Map<string, number>();
   const horizon = fromDay + 400;
   // About what the daily revision takes out of the AI track's first block.
   const RECALL = 25;
@@ -47,11 +48,21 @@ function forecast(state: AppState, fromDay: number): Map<FoundationTier, number>
     const date = dateForDay(day);
     const cap = streamCapacity(state, date);
     const budget = budgetsFor({ ai: Math.max(0, cap.ai - RECALL), dsa: cap.dsa }, queues.ai.length > 0, queues.dsa.length > 0);
+    // Minutes, not whole modules: a module started tonight finishes tomorrow.
     for (const stream of ['ai', 'dsa'] as const) {
-      if (budget[stream] <= 0 || queues[stream].length === 0) continue;
-      const taken = takeByBudget(queues[stream], (x) => x.milestone.estMinutes, budget[stream]);
-      queues[stream] = queues[stream].slice(taken.length);
-      for (const x of taken) if (lastOf.get(x.subject.tier) === x.milestone.id) eta.set(x.subject.tier, day);
+      let left = budget[stream];
+      while (left > 0 && queues[stream].length > 0) {
+        const head = queues[stream][0] as QueueSlot;
+        const rem = remaining.get(head.milestone.id) ?? head.milestone.estMinutes;
+        if (rem > left) {
+          remaining.set(head.milestone.id, rem - left);
+          left = 0;
+          break;
+        }
+        left -= rem;
+        queues[stream] = queues[stream].slice(1);
+        if (lastOf.get(head.subject.tier) === head.milestone.id) eta.set(head.subject.tier, day);
+      }
     }
   }
   return eta;

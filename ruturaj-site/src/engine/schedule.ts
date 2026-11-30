@@ -3,10 +3,8 @@ import { DEFAULT_SETTINGS } from '@/lib/schema';
 import { ROUTINES, type DayType, type EntryKind, type StudyRole, type Condition } from '@/data/routine';
 import type { DayEdit } from '@/lib/records';
 import { weekdayOf } from './dates';
-import { FOUNDATION_SUBJECTS } from '@/data/foundation';
 import { HHMM, toMinutes, toHHMM, blockMinutes, dayClock } from './clock';
 import { applyDayEdit, placePinned } from './day-edit';
-import { withEveningRun } from './evening-run';
 
 export { blockMinutes, dayClock, formatHM, formatRange } from './clock';
 
@@ -21,14 +19,22 @@ export { blockMinutes, dayClock, formatHM, formatRange } from './clock';
  * It is never silently dropped.
  */
 
-/** Runs are in the morning; a weekday can move the run to the evening once, or be a rest day. */
+/**
+ * When the day's run is: in the evening on a weekday (after block 1), in the
+ * morning at the weekend, or a planned rest. Weekday mornings hold the home
+ * workout either way.
+ */
 export type ExerciseSlot = 'morning' | 'evening' | 'rest';
 
 /** Which labels the study blocks wear: surprise prep, or the general roadmap after it. */
 export type DayMode = 'prep' | 'general';
 
-/** amazon/revision/lecture: surprise prep. ai, alpha, recall: the two daily tracks and revision. */
-export type ItemKind = 'amazon' | 'revision' | 'lecture' | 'course' | 'build' | 'dsa' | 'ai' | 'alpha' | 'recall' | 'design' | 'story';
+/**
+ * amazon/revision/lecture: surprise prep. ai, alpha, recall: the two daily
+ * tracks and revision. sheet, design, story: the day's DSA sheet problems,
+ * system design topic and STAR stories.
+ */
+export type ItemKind = 'amazon' | 'revision' | 'lecture' | 'course' | 'build' | 'dsa' | 'ai' | 'alpha' | 'recall' | 'design' | 'story' | 'sheet';
 
 export interface SlotItem {
   id: string;
@@ -68,8 +74,8 @@ export interface DaySchedule {
   overflow: SlotItem[];
 }
 
-/** Settings plus the restart-day start and whether the AI sprint holds today. */
-export type ScheduleSettings = Settings & { kickoffFrom?: string; sprintActive?: boolean; storiesActive?: boolean };
+/** Settings plus the restart-day start and whether story prep has begun. */
+export type ScheduleSettings = Settings & { kickoffFrom?: string; storiesActive?: boolean };
 
 /** "HH:MM", a Settings key, or a key plus a minute offset ("walkEnd+30"). */
 export function resolveTime(ref: string, settings: ScheduleSettings): string {
@@ -79,7 +85,7 @@ export function resolveTime(ref: string, settings: ScheduleSettings): string {
   const key = match[1] as keyof ScheduleSettings;
   const isTime = (v: unknown): v is string => typeof v === 'string' && HHMM.test(v);
   const raw = settings[key];
-  const fallback = key === 'kickoffFrom' || key === 'sprintActive' || key === 'storiesActive' ? undefined : DEFAULT_SETTINGS[key];
+  const fallback = key === 'kickoffFrom' || key === 'storiesActive' ? undefined : DEFAULT_SETTINGS[key];
   const base = isTime(raw) ? raw : isTime(fallback) ? fallback : '00:00';
   return toHHMM(toMinutes(base) + Number(match[2] ?? 0));
 }
@@ -94,18 +100,11 @@ export function dayTypeFor(state: AppState, iso: string): DayType {
   return state.program.kickoff?.date === iso ? 'kickoff' : dayTypeOf(iso);
 }
 
-/** True while the AI sprint holds: the setting is on and Course 1 has mandatory modules open. */
-export function sprintActive(state: AppState): boolean {
-  if (!state.settings.aiSprint) return false;
-  return FOUNDATION_SUBJECTS.some((s) => s.tier === 1 && s.milestones.some((m) => m.mandatory && !state.foundation[m.id]));
-}
-
 /** The settings the timetable for `iso` is built from. */
 export function scheduleSettingsFor(state: AppState, iso: string): ScheduleSettings {
   const k = state.program.kickoff;
   return {
     ...state.settings,
-    sprintActive: sprintActive(state),
     storiesActive: iso >= state.settings.storiesFrom,
     ...(k?.date === iso ? { kickoffFrom: k.from } : {}),
   };
@@ -120,9 +119,8 @@ function conditionHolds(when: Condition | undefined, exercise: ExerciseSlot, set
       return when === 'kick-long' ? long : !long;
     }
     case undefined: return true;
-    case 'am-run': return exercise === 'morning';
-    case 'am-rest': return exercise === 'rest';
-    case 'am-pm': return exercise === 'evening';
+    case 'run': return exercise !== 'rest';
+    case 'rest': return exercise === 'rest';
     case 'stories': return settings.storiesActive === true;
     case 'nostories': return settings.storiesActive !== true;
     case 'block3': return settings.studyBlock3Enabled;
@@ -145,12 +143,11 @@ export function daySlots(settings: ScheduleSettings, dayType: DayType, exercise:
           : e.study && e.study !== 'review'
             ? blockMinutes(start, end)
             : 0;
-      const general = settings.sprintActive && e.sprint ? e.sprint : e.general;
-      const label = mode === 'general' && general ? general : e.label;
+      const label = mode === 'general' && e.general ? e.general : e.label;
       return { id: e.id, label, kind: e.kind, study: e.study, start, end, capacity, items: [], used: 0, note: e.note };
     });
-  // A weekday run moved to the evening takes the minutes after the office.
-  return exercise === 'evening' && dayType === 'weekday' ? withEveningRun(slots) : slots;
+  // A block squeezed to nothing by the settings (Sunday's free time after a late wake) is not shown.
+  return slots.filter((x) => x.kind === 'sleep' || blockMinutes(x.start, x.end) > 0);
 }
 
 /** Study minutes available on a day of this type. Office spare time is excluded. */
@@ -173,8 +170,8 @@ export function roleCapacity(settings: ScheduleSettings, dayType: DayType, role:
  * (when the parallel lecture is off); the lecture itself never leaves it.
  */
 const PLACEMENT: Record<ItemKind, StudyRole[]> = {
-  amazon: ['deep', 'dsa', 'course', 'light', 'lecture'],
-  revision: ['deep', 'dsa', 'course', 'light', 'lecture'],
+  amazon: ['deep', 'sheet', 'dsa', 'course', 'light', 'lecture'],
+  revision: ['deep', 'sheet', 'dsa', 'course', 'light', 'lecture'],
   lecture: ['lecture'],
   course: ['lecture', 'course', 'office', 'deep', 'light'],
   build: ['deep', 'course', 'light', 'lecture'],
@@ -184,17 +181,18 @@ const PLACEMENT: Record<ItemKind, StudyRole[]> = {
   alpha: ['lecture', 'dsa', 'light', 'deep'],
   design: ['design'],
   story: ['stories'],
+  // The sheet's own block first; once Alpha is done it also takes the Java DSA blocks.
+  sheet: ['sheet', 'lecture', 'dsa', 'light'],
 };
 
 /**
  * The blocks each daily track owns: on a weekday AI has the 17:30 block and
- * Java DSA the lecture block; at the weekend (or in the AI sprint) AI also
- * takes the lecture blocks. The planner's budgets are these real minutes.
+ * the first hour after midnight, Java DSA the after-dinner block; at the
+ * weekend AI also takes the lecture block. The planner's budgets are these
+ * real minutes.
  */
-export function trackRoles(track: 'ai' | 'dsa', dayType: DayType, sprint = false): StudyRole[] {
-  // The AI sprint hands the weekday lecture block to the AI track too; the
-  // restart day keeps its night block for Java DSA either way.
-  const aiGetsLecture = dayType === 'saturday' || dayType === 'sunday' || (sprint && dayType === 'weekday');
+export function trackRoles(track: 'ai' | 'dsa', dayType: DayType): StudyRole[] {
+  const aiGetsLecture = dayType === 'saturday' || dayType === 'sunday';
   if (track === 'ai') return aiGetsLecture ? ['deep', 'course', 'lecture'] : ['deep', 'course'];
   return aiGetsLecture ? ['dsa', 'light'] : ['lecture', 'dsa', 'light'];
 }
@@ -202,9 +200,10 @@ export function trackRoles(track: 'ai' | 'dsa', dayType: DayType, sprint = false
 const uniq = (roles: StudyRole[]): StudyRole[] => roles.filter((r, i) => roles.indexOf(r) === i);
 
 /** A track's own blocks first, then spill-over into the other track's. */
-function placementFor(kind: ItemKind, dayType: DayType, sprint: boolean): StudyRole[] {
-  if (kind === 'ai' || kind === 'recall') return uniq([...trackRoles('ai', dayType, sprint), 'light', 'lecture', 'dsa']);
-  if (kind === 'alpha') return uniq([...trackRoles('dsa', dayType, sprint), 'lecture', 'deep']);
+function placementFor(kind: ItemKind, dayType: DayType): StudyRole[] {
+  // AI never spills into Java DSA's blocks; what does not fit continues tomorrow.
+  if (kind === 'ai' || kind === 'recall') return uniq([...trackRoles('ai', dayType), 'light']);
+  if (kind === 'alpha') return uniq([...trackRoles('dsa', dayType), 'lecture', 'deep']);
   return PLACEMENT[kind];
 }
 
@@ -227,7 +226,7 @@ export function buildSchedule(
   const ordered = [...placeable.filter((i) => i.kind === 'lecture'), ...placeable.filter((i) => i.kind !== 'lecture')];
 
   for (const item of ordered) {
-    const order = placementFor(item.kind, dayType, settings.sprintActive === true).flatMap((role) => slots.filter((x) => x.study === role && x.capacity > 0));
+    const order = placementFor(item.kind, dayType).flatMap((role) => slots.filter((x) => x.study === role && x.capacity > 0));
     let remaining = item.minutes;
     const pieces: Array<{ slot: Slot; minutes: number }> = [];
     for (const slot of order) {

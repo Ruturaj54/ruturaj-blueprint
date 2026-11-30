@@ -1,4 +1,4 @@
-import { Sunrise, Target, Route, FolderGit2, Activity, BarChart3, Settings, type LucideIcon } from 'lucide-react';
+import { Sunrise, Target, Route, ListChecks, FolderGit2, Activity, BarChart3, Settings, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
   id: string;
@@ -10,11 +10,12 @@ export interface NavItem {
   primary?: boolean;
 }
 
-/** Seven destinations. Surprise Prep sits second while it is the active priority. */
+/** Eight destinations. Surprise Prep sits second only while it is the active priority. */
 export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'home', label: 'My Day', icon: Sunrise, primary: true },
   { id: 'prep', label: 'Surprise Prep', short: 'Prep', icon: Target, primary: true },
   { id: 'roadmap', label: 'Courses', icon: Route, primary: true },
+  { id: 'sheets', label: 'Sheets', icon: ListChecks },
   { id: 'fitness', label: 'Fitness', icon: Activity, primary: true },
   { id: 'projects', label: 'Projects', icon: FolderGit2 },
   { id: 'progress', label: 'Progress', icon: BarChart3 },
@@ -28,13 +29,14 @@ const byId = (id: string): NavItem => NAV_ITEMS.find((n) => n.id === id) as NavI
 
 /**
  * The navigation for the current phase. While surprise prep is the daily
- * programme it sits in the bottom bar; while it is paused, Courses and
- * Progress take its place and prep moves to More, one tap from resuming.
+ * programme it sits in the bottom bar. Since 30 Nov 2026 it is stopped: the
+ * sheets hold its DSA problems and the system design topics, and the paused
+ * tracker opens from Settings, one tap from resuming.
  */
 export function navFor(phase: 'amazon' | 'general'): { all: NavItem[]; primary: NavItem[]; overflow: NavItem[] } {
   if (phase === 'amazon') return { all: [...NAV_ITEMS], primary: [...PRIMARY_NAV], overflow: [...OVERFLOW_NAV] };
-  const primaryIds = ['home', 'roadmap', 'fitness', 'progress'];
-  const all = ['home', 'roadmap', 'fitness', 'progress', 'projects', 'prep', 'settings'].map(byId);
+  const primaryIds = ['home', 'roadmap', 'sheets', 'fitness'];
+  const all = ['home', 'roadmap', 'sheets', 'fitness', 'progress', 'projects', 'settings'].map(byId);
   return { all, primary: primaryIds.map(byId), overflow: all.filter((n) => !primaryIds.includes(n.id)) };
 }
 

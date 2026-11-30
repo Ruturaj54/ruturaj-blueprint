@@ -1,5 +1,6 @@
-import { Flag, PauseCircle, RotateCcw, CalendarCheck } from 'lucide-react';
-import { Card, Chip, inputCls } from '@/components/ui/primitives';
+import { Flag, PauseCircle, RotateCcw, CalendarCheck, Archive } from 'lucide-react';
+import { Card, Chip, Button, inputCls } from '@/components/ui/primitives';
+import { useRoute } from '@/lib/router';
 import { Field } from '@/components/ui/controls';
 import { useAppState, useUpdateState } from '@/hooks/useAppState';
 import { programInfo, startProgram, pauseAmazonPhase, reactivateAmazonPhase, setDayOne } from '@/engine/program';
@@ -17,6 +18,7 @@ export function ProgramSettings() {
   const update = useUpdateState();
   const info = programInfo(state);
   const program = state.program;
+  const [, go] = useRoute();
   // The calendar date, not the 04:00 mission date: after midnight he still means the new day.
   const today = istDateISO();
 
@@ -123,6 +125,12 @@ export function ProgramSettings() {
             explain="Prep goes back to being the daily priority, for example when the interview invitation lands. Nothing is deleted: the roadmap keeps its Day 1 and every tick, and its day count carries on."
             onConfirm={() => update((draft) => reactivateAmazonPhase(draft))}
           />
+        )}
+
+        {info.started && info.phase === 'general' && (
+          <Button variant="outline" size="sm" onClick={() => go('prep')}>
+            <Archive size={14} /> Browse the paused tracker
+          </Button>
         )}
       </div>
     </Card>

@@ -12,15 +12,14 @@ import { RoundsCard } from './RoundsCard';
 import { StrategyCard } from './StrategyCard';
 import { DayOfList } from './DayOfList';
 import { SourcesList } from './SourcesList';
-import { DesignList } from './DesignList';
 
 /**
- * The ten reference tabs. Only the active tab is mounted, so the screen
+ * The nine reference tabs. Only the active tab is mounted, so the screen
  * stays light on a phone. Other tabs can jump to a day in the plan browser;
  * the focus carries a nonce so the same day can be asked for twice.
  */
 
-export type AmazonTab = 'plan' | 'design' | 'asked' | 'freq' | 'stories' | 'resume' | 'genai' | 'rounds' | 'dayof' | 'sources';
+export type AmazonTab = 'plan' | 'asked' | 'freq' | 'stories' | 'resume' | 'genai' | 'rounds' | 'dayof' | 'sources';
 
 export interface DayFocus {
   day: number;
@@ -29,7 +28,6 @@ export interface DayFocus {
 
 const TABS: ReadonlyArray<{ id: AmazonTab; label: string }> = [
   { id: 'plan', label: 'Plan' },
-  { id: 'design', label: 'System design' },
   { id: 'asked', label: 'Asked' },
   { id: 'freq', label: 'Frequency' },
   { id: 'stories', label: 'Stories' },
@@ -54,7 +52,7 @@ export function AmazonTabs() {
       <div className="no-scrollbar -mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
         <div className="flex">
           <Segmented
-            className="min-w-[1120px] flex-1 lg:min-w-0"
+            className="min-w-[760px] flex-1 lg:min-w-0"
             tone="amazon"
             layoutId="amazon-tabs"
             value={tab}
@@ -85,8 +83,6 @@ function TabBody({
   switch (tab) {
     case 'plan':
       return <PlanBrowser focus={focus} onGoDay={goDay} onGoTab={goTab} />;
-    case 'design':
-      return <DesignList />;
     case 'asked':
       return <BankList onGoDay={goDay} />;
     case 'freq':

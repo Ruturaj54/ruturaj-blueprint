@@ -68,7 +68,7 @@ export function withDinner<T extends Pick<Slot, 'id' | 'label' | 'note' | 'kind'
     if (DINNER_SLOT_IDS.has(s.id)) {
       return { ...s, label: `Protein dinner · ${d.name}`, note: `${d.plate}. About ${d.proteinG} g protein (rough estimate). ${s.note}` };
     }
-    if (s.kind === 'walk' && walkKm) return { ...s, label: s.label.replace(/^Evening walk/, `${walkKm} km walk`) };
+    if (s.kind === 'walk' && walkKm) return { ...s, label: s.label.replace(/^(Evening walk|Walk)/, `${walkKm} km walk`) };
     return s;
   });
 }

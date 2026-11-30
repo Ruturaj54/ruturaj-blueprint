@@ -10,9 +10,10 @@ preview/test send, and a mail-status endpoint. No accounts, no database server.
 
 | Screen | What it is for |
 |---|---|
-| **My Day** | The day number and objective, what is happening right now, today's prep set and tonight's Apna College lecture with tick + outcome, Saturday's system design topics and Sunday's stories, the switch countdown, the morning run (or, for one weekday, an evening run), tonight's protein dinner, the timetable with every block filled, today's numbers (run and walk km, steps, total distance, active and total calories), tomorrow's plan in one line, and the close. **Edit day** changes one day's block times, skips a block, and moves any task to another block or to tomorrow, without touching the usual timetable. Before Day 1 it shows the "Start Day 1" card with a preview of the first day. |
-| **Surprise Prep** | Study for surprises: the Amazon SDE-1 tracker, worked before any interview call arrives. Today's planned set (P0–P3 tiers, a reason per item, LeetCode links, cold re-solves), the window, evidence counters, the 28-day curriculum, **system design** (37 HLD and LLD topics in study order, what to cover, what to watch in English or Hindi, the Saturday forecast), asked-problem bank, LP stories (from 3 Jan, two each Sunday), resume and GenAI prep, the day-of checklist, and the status of the call (OA done 19 Oct 2026; invite / scheduled / done). |
-| **Roadmap** | **Switch** first: the countdown to two years in the current role, the two courses forecast against it with the AI sprint on and off (one tap to balance), four phases with steps to tick, what to watch, and the longer aim of an AI lab. Then the general programme after prep: Course 1 Apna College, Course 2 Five Minute Engineering, then practice (PPA, LB, DSA, LSP), with the Foundation Gate and the priority engine. Apna College already moves during prep, one module a night. |
+| **My Day** | The day number and objective, what is happening right now, today's missions (Apna AI/ML, Java DSA), today's DSA sheet problems with their outcome chooser, the night's system design topic and, from January, Sunday's stories, the switch countdown, the run (19:30 on a weekday, or a planned rest), tonight's protein dinner, the timetable with every block filled, today's numbers (run and walk km, steps, total distance, active and total calories), tomorrow's plan in one line, and the close. **Edit day** changes one day's block times, skips a block, and moves any task to another block or to tomorrow, without touching the usual timetable. Before Day 1 it shows the "Start Day 1" card with a preview of the first day. |
+| **Sheets** | The DSA sheet (the paused tracker's 227 LeetCode problems, core P0 and P1 first, grouped by pattern, outcome and cold re-solve on every tick), the system design sheet (37 HLD and LLD topics in study order, what to cover, what to watch in English or Hindi) and the STAR stories (from 3 Jan). My Day plans each day's share. |
+| **Surprise Prep** | Stopped since 30 Nov 2026 and opened from Settings: the Amazon SDE-1 tracker with every log kept (today's set, the window, evidence counters, the 28-day curriculum, asked-problem bank, resume and GenAI prep, the day-of checklist, the status of the call). One tap resumes it. |
+| **Roadmap** | **Switch** first: the countdown to two years in the current role, the courses, the DSA sheet and system design forecast against it, four phases with steps to tick, what to watch, and the longer aim of an AI lab. Then the general programme after prep: Course 1 Apna College, Course 2 Five Minute Engineering, then practice (PPA, LB, DSA, LSP), with the Foundation Gate and the priority engine. Apna College already moves during prep, one module a night. |
 | **Projects** | The small number of defensible projects and their milestones. |
 | **Fitness** | Today's run (or a planned rest), today's numbers and the last seven days of them with totals and the walk streak, the session week, the protein dinner rotation, habits, sleep and weight. The honest note on fat loss lives here. |
 | **Focus** | Full screen, from the centre button of the bottom bar: today's tasks one at a time in timetable order, a ring timer that keeps the phone awake and survives a reload, outcome buttons for problems, Mark done for everything else, and a deep-work record of every session. |
@@ -40,12 +41,14 @@ Nothing is hard-coded to a calendar. A mission day runs 04:00 → 04:00 IST, so 
    the switch target, 28 Feb 2027 (`TARGET_DATE`).
 
 The timetable (`src/data/routine.ts`, driven by Settings) is his real day, as he
-described it on 23 Nov 2026: wake 08:00, run 08:05–08:30, office, home 17:15 with his
-own time to 17:30, surprise prep 17:30–19:30, freelance to 20:15, protein dinner to
-21:00, lecture 21:00–22:15, a 5 km walk in the society while he calls home to 23:15,
-then revise the day and plan tomorrow until lights out at 23:45. Runs are morning-only.
-Weekends have their own shapes (long run, a three-hour prep block, a lecture,
-freelance, the walk); Sunday has the weekly review at 20:15.
+described it on 30 Nov 2026: wake 09:00 and a home workout, the office until 17:00,
+the AI track 17:30–19:30, a run 19:30–20:30, protein dinner to 21:15, Java DSA and then
+the DSA sheet 21:15–23:15, a walk while he calls home to midnight, then the AI track
+for an hour, a system design topic, and revise-and-plan until lights out at 02:00.
+Weekday runs are in the evening, weekend runs in the morning. Weekends have their own
+shapes (a long run, three hours of AI, two hours of system design on Saturday, a timed
+DSA-sheet hour on Sunday, startup and freelance, the walk); Sunday has the weekly
+review at 20:15.
 
 Dinners (`src/data/meals.ts`) are vegetarian with eggs, one per weekday, each with a
 protein figure labelled as a rough estimate for the portion written. Today's numbers
@@ -61,7 +64,7 @@ build; never edit it by hand).
 
 | Mail | Default IST time | Cron (UTC) | Ticks cover (IST) |
 |---|---|---|---|
-| Morning (`send-morning-email.mjs`) | 07:45 | `0,15,30,45 0-3 * * *` | 05:30–09:15 |
+| Morning (`send-morning-email.mjs`) | 08:45 | `0,15,30,45 0-3 * * *` | 05:30–09:15 |
 | Evening (`send-evening-email.mjs`) | 17:15 | `0,15,30,45 10-13 * * *` | 15:30–19:15 |
 
 Each function ticks every 15 minutes inside its window. On every tick,

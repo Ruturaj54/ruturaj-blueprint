@@ -64,8 +64,8 @@ console.log('\n=== 3. runScheduled: once per day, retried on failure, morning an
   truthy(`first tick sends: ${first}`, first.startsWith('sent:'));
   const second = await runScheduled({ type: 'morning', now: tick, store, readState, send: sendOk('msg-2') });
   truthy(`same tick again skips: ${second}`, second.includes('already sent'));
-  const later = await runScheduled({ type: 'morning', now: F.ist(F.FRI, '08:00'), store, readState, send: sendOk('msg-3') });
-  truthy('the 08:00 tick skips too', later.includes('already sent'));
+  const later = await runScheduled({ type: 'morning', now: F.ist(F.FRI, '09:00'), store, readState, send: sendOk('msg-3') });
+  truthy('the 09:00 tick skips too', later.includes('already sent'));
   const log = JSON.parse(store.data.get('mail-log'));
   check('exactly one morning entry for the day', [log.days[F.FRI].morning.ok, log.days[F.FRI].morning.messageId], [true, 'msg-1']);
 
@@ -81,7 +81,7 @@ console.log('\n=== 3. runScheduled: once per day, retried on failure, morning an
   truthy(`a failed send is reported: ${failed}`, failed.startsWith('failed:'));
   const log1 = JSON.parse(store.data.get('mail-log'));
   check('the failure is recorded with its error', [log1.days[F.FRI].morning.ok, log1.days[F.FRI].morning.error], [false, 'SMTP refused']);
-  const retry = await runScheduled({ type: 'morning', now: F.ist(F.FRI, '08:00'), store, readState, send: sendOk('msg-r') });
+  const retry = await runScheduled({ type: 'morning', now: F.ist(F.FRI, '09:00'), store, readState, send: sendOk('msg-r') });
   truthy(`the next tick retries and sends: ${retry}`, retry.startsWith('sent:'));
   const log2 = JSON.parse(store.data.get('mail-log'));
   check('the retry overwrites the failed entry', [log2.days[F.FRI].morning.ok, log2.days[F.FRI].morning.messageId], [true, 'msg-r']);
@@ -106,11 +106,11 @@ console.log('\n=== 3. runScheduled: once per day, retried on failure, morning an
   const sendCount = async () => { sends += 1; return { ok: true, messageId: `m${sends}` }; };
   const r3 = await runScheduled({ type: 'morning', now: F.ist(F.FRI, F.AM), store: flaky, readState: async () => F.weekday(), send: sendCount });
   truthy(`the send happened once although the result write failed: ${r3}`, sends === 1 && r3.startsWith('sent:'));
-  const r4 = await runScheduled({ type: 'morning', now: F.ist(F.FRI, '08:00'), store: flaky, readState: async () => F.weekday(), send: sendCount });
+  const r4 = await runScheduled({ type: 'morning', now: F.ist(F.FRI, '09:00'), store: flaky, readState: async () => F.weekday(), send: sendCount });
   truthy(`the next tick honours the pending claim: ${r4}`, sends === 1 && r4.includes('already sent'));
-  const r5 = await runScheduled({ type: 'morning', now: F.ist(F.FRI, '08:30'), store: flaky, readState: async () => F.weekday(), send: sendCount });
+  const r5 = await runScheduled({ type: 'morning', now: F.ist(F.FRI, '09:30'), store: flaky, readState: async () => F.weekday(), send: sendCount });
   truthy(`an abandoned claim older than 20 minutes is retried: ${r5}`, sends === 2 && r5.startsWith('sent:'));
-  const late = await runScheduled({ type: 'morning', now: F.ist(F.FRI, '12:00'), store: memoryStore(), readState: async () => F.weekday(), send: sendOk() });
+  const late = await runScheduled({ type: 'morning', now: F.ist(F.FRI, '13:00'), store: memoryStore(), readState: async () => F.weekday(), send: sendOk() });
   truthy(`past the window is reported as such: ${late}`, late.includes('past the window'));
 }
 {
@@ -151,7 +151,7 @@ console.log('\n=== 5. Exactly two scheduled functions, with the agreed cron stri
 }
 
 console.log('\n=== 6. Rendering ===');
-check('default send times are 07:45 and 17:15', [DEFAULT_SETTINGS.morningEmailTime, DEFAULT_SETTINGS.eveningEmailTime], ['07:45', '17:15']);
+check('default send times are 08:45 and 17:15', [DEFAULT_SETTINGS.morningEmailTime, DEFAULT_SETTINGS.eveningEmailTime], ['08:45', '17:15']);
 const morningFri = buildDigest(F.weekday(), F.ist(F.FRI, F.AM));
 const renders = {
   'before-start': [buildDigest(F.beforeStart(), F.ist(F.THU, F.AM)), buildDigest(F.beforeStart(), F.ist(F.THU, F.PM))],
@@ -169,14 +169,14 @@ truthy('before start: the Day 1 prep set is previewed under its block', renders[
 truthy('before start: CTA is Start Day 1', before.html.includes('Start Day 1'));
 check('two prep days have different subjects', buildMorning(renders.thursday[0]).subject === buildMorning(renders.weekday[0]).subject, false);
 truthy('Friday has two cold re-solves in the subject', buildMorning(renders.weekday[0]).subject.includes('2 cold re-solves'));
-truthy('the morning mail names the run and its time', before.html.includes(renders['before-start'][0].exercise.name) && before.html.includes('07:20'));
+truthy('the morning mail names the run and its time', before.html.includes(renders['before-start'][0].exercise.name) && before.html.includes('19:30'));
 truthy('every key row of the day is in the morning mail', renders['before-start'][0].rows.every((r) => before.html.includes(r.start)));
-check('the key rows are run, prep, freelance, dinner, lecture, walk', renders.thursday[0].rows.map((r) => r.id), ['am-move', 'block1', 'freelance', 'dinner', 'block2', 'walk']);
+check('the key rows: workout, prep, run, dinner, lecture, sheet, walk, night set, design', renders.thursday[0].rows.map((r) => r.id), ['am-workout', 'block1', 'pm-run', 'dinner', 'block2', 'sheet', 'walk', 'night-ai', 'night-design']);
 truthy('the morning mail has the prep set with reasons', buildMorning(renders.weekday[0]).html.includes(renders.weekday[0].prepItems[0].reason.replace(/&/g, '&amp;')));
 truthy('tonight’s Apna College lecture is in the morning mail', renders.weekday[0].lecture.length === 1 && buildMorning(renders.weekday[0]).html.includes(renders.weekday[0].lecture[0].title));
 truthy('tonight’s protein dinner is in both mails', buildMorning(renders.weekday[0]).html.includes(renders.weekday[0].dinner.name) && buildEvening(renders.weekday[1]).html.includes(renders.weekday[1].dinner.name));
 truthy('Friday morning reads back Thursday’s line and numbers', buildMorning(renders.weekday[0]).html.includes('Two re-solves before 18:30') && buildMorning(renders.weekday[0]).html.includes('9,240 steps'));
-truthy('a rest morning says so', buildMorning(renders['rest-morning'][0]).html.includes('Rest morning'));
+truthy('a rest day says so', buildMorning(renders['rest-morning'][0]).html.includes('Rest day'));
 truthy('the evening mail points at the 17:30 block', buildEvening(renders.thursday[1]).html.includes('17:30') && renders.thursday[1].nextMove.at === '17:30');
 truthy('the evening mail lists the walk and the lecture', buildEvening(renders.weekday[1]).html.includes('5 km walk') && buildEvening(renders.weekday[1]).html.includes('Lecture block'));
 truthy('the evening mail lists what was already done', buildEvening(renders.weekday[1]).html.includes('Done today'));

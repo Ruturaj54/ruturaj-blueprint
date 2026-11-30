@@ -15,7 +15,7 @@ function itemSubs(items) {
 }
 
 function rowText(r, d) {
-  if (r.kind === 'move') return d.exercise.rest ? 'Rest morning · stretch' : `${d.exercise.evening ? 'Evening run · ' : ''}${d.exercise.name} · ${d.exercise.minutes} min${d.exercise.done ? ' · done' : ''}`;
+  if (r.kind === 'move') return d.exercise.rest ? 'Rest day · stretch' : `${d.exercise.evening ? 'Evening run · ' : ''}${d.exercise.name} · ${d.exercise.minutes} min${d.exercise.done ? ' · done' : ''}`;
   if (r.kind === 'meal') return `${r.label} · about ${d.dinner.proteinG} g protein`;
   if (r.lecture) return r.items.length ? `Lecture · ${r.items.map((i) => i.title).join(', ')}` : r.label;
   return r.label;

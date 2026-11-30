@@ -8,7 +8,7 @@ import { addDays, todayISO } from '../netlify/functions/_shared/engine.mjs';
 export const ist = (iso, hhmm) => new Date(`${iso}T${hhmm}:00+05:30`);
 
 /** The default send times (Settings): morning 07:45, evening 17:15. */
-export const AM = '07:45';
+export const AM = '08:45';
 export const PM = '17:15';
 
 /** Day 1 of the fixtures: Tuesday 27 Oct 2026. */
@@ -30,7 +30,7 @@ export function amazonState({ startedOn = DAY1, program = {}, amazon = {}, items
     runs,
     activity,
     exerciseOverrides,
-    settings: { settingsVersion: 3, ...settings },
+    settings: { settingsVersion: 4, ...settings },
   };
 }
 

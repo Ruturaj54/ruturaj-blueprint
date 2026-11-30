@@ -28,7 +28,7 @@ export { buildAmazonDay, dailyBudget, prepCapacity } from '@/engine/amazon-plan'
 export { amazonSummary, amazonLoggedOn } from '@/engine/amazon-stats';
 export { AMAZON_ITEMS, amazonItem, revisionsDue } from '@/engine/amazon';
 export { AMAZON_DAYS, AMAZON_DAYOF, lcUrl } from '@/data/amazon';
-export { buildSchedule, daySlots, studyCapacity, roleCapacity, dayTypeOf, dayTypeFor, scheduleSettingsFor, formatHM, weekdaySleepHours } from '@/engine/schedule';
+export { buildSchedule, daySlots, studyCapacity, roleCapacity, trackRoles, dayTypeOf, dayTypeFor, scheduleSettingsFor, formatHM, weekdaySleepHours } from '@/engine/schedule';
 export { sessionFor, exerciseSlotFor, fitnessWeek, fitnessStreak } from '@/engine/fitness';
 export { FAT_LOSS_NOTE } from '@/data/fitness';
 export { activityFor, activityLine, activityWeek, walkStreak, hasActivity, setActivity } from '@/engine/activity';
@@ -47,6 +47,7 @@ export { dsaTotals, dsaStreak } from '@/engine/dsa';
 export { taskById } from '@/data/tasks';
 export { FOUNDATION_SUBJECTS, coachFor } from '@/data/foundation';
 export { DAY_TYPE_LABEL } from '@/data/routine';
-export { extrasFor, tickExtra, roleMinutesOn, STORY_MINUTES } from '@/engine/extras';
+export { extrasFor, tickExtra, roleMinutesOn, sheetMinutesOn, STORY_MINUTES } from '@/engine/extras';
 export { DESIGN_TOPICS, designTopic } from '@/data/system-design';
-export { switchPlan, switchPhases, switchLine, setSwitchStep, courseScenario, sprintComparison, designForecast, storiesBefore, APPLY_DAYS } from '@/engine/switch-plan';
+export { switchPlan, switchPhases, switchLine, setSwitchStep, switchForecast, designForecast, storiesBefore, APPLY_DAYS } from '@/engine/switch-plan';
+export { SHEET, sheetCandidates, sheetProgress, sheetCoreDate, sheetTopic, sheetPart } from '@/engine/dsa-sheet';

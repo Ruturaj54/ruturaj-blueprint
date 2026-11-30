@@ -4,20 +4,24 @@ import type { ExerciseSlot } from '@/engine/schedule';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
 
-const OPTIONS: ReadonlyArray<{ id: ExerciseSlot; label: string; Icon: LucideIcon }> = [
-  { id: 'morning', label: 'Morning', Icon: Sunrise },
-  { id: 'evening', label: 'This evening', Icon: Sunset },
-  { id: 'rest', label: 'Rest', Icon: BedDouble },
+const WEEKDAY: ReadonlyArray<{ id: ExerciseSlot; label: string; Icon: LucideIcon }> = [
+  { id: 'evening', label: 'Run today', Icon: Sunset },
+  { id: 'rest', label: 'Rest today', Icon: BedDouble },
+];
+
+const WEEKEND: ReadonlyArray<{ id: ExerciseSlot; label: string; Icon: LucideIcon }> = [
+  { id: 'morning', label: 'Run today', Icon: Sunrise },
+  { id: 'rest', label: 'Rest today', Icon: BedDouble },
 ];
 
 /**
- * Today's run: in the morning as usual, moved to this evening (a missed
- * morning on a weekday: 17:15 after the office, block 1 waits), or a planned
- * rest. Weekends stay morning or rest. The night walk stays either way.
+ * Today's run or a planned rest. A weekday run is after block 1, before
+ * dinner; the weekend run is in the morning. The home workout and the night
+ * walk stay either way.
  */
 export function SlotToggle({ value, weekend, onChange }: { value: ExerciseSlot; weekend: boolean; onChange: (next: ExerciseSlot) => void }) {
   const reduce = useReducedMotion();
-  const options = weekend ? OPTIONS.filter((o) => o.id !== 'evening') : OPTIONS;
+  const options = weekend ? WEEKEND : WEEKDAY;
   return (
     <div>
       <div role="radiogroup" aria-label="Today's run" className={cn('grid gap-1.5', options.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
@@ -44,9 +48,9 @@ export function SlotToggle({ value, weekend, onChange }: { value: ExerciseSlot; 
         })}
       </div>
       <p className="mt-2 text-[12px] text-faint">
-        {value === 'evening'
-          ? 'Today only: the run is at 17:15 after the office and block 1 starts at 18:00. Tomorrow it is back in the morning.'
-          : 'Today only. Missed the morning on a weekday? Move it to this evening. The night walk stays either way.'}
+        {value === 'rest'
+          ? 'Today only: that hour becomes stretching and a slow walk. The night walk still stands.'
+          : 'Today only. Rest gives the run’s hour to stretching; the home workout and the night walk stay.'}
       </p>
     </div>
   );

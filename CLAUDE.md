@@ -8,19 +8,21 @@ extendable; internal ids stay `amazon`) and then the **general roadmap**, whose 
 the date prep was marked complete and whose length runs to the switch target
 `TARGET_DATE` (28 Feb 2027). During prep the after-dinner lecture block holds the next
 Apna College module (`src/engine/lecture.ts`). A mission day runs 04:00→04:00 IST
-(`DAY_START_HOUR`). Timetable: `src/data/routine.ts` driven by `Settings` (wake 07:15,
-home warm-up 07:20, run from 07:30 with the daily core set to 08:15, home 17:15, own
-time to 17:30, block 1 17:30–19:30, freelance to 20:15, protein dinner to 21:00,
-lecture 21:00–22:15, 5 km walk and a call home to 23:15, revise and plan tomorrow to
-23:45). Saturday afternoon (after lunch, two hours) is system design. Runs are
-morning-only by default; a weekday can be marked rest, or moved to that evening only
-(`exerciseOverrides[date] = 'evening'`, `src/engine/evening-run.ts`: own time becomes a
-45-minute run and block 1 starts at 18:00).
+(`DAY_START_HOUR`), so the study block that ends at 02:00 belongs to the day before.
+Timetable: `src/data/routine.ts` driven by `Settings` (settings v4, his day from 30 Nov
+2026): wake 09:00 and a 30-minute home workout, office until 17:00, block 1 17:30–19:30
+(AI track), run 19:30–20:30, protein dinner to 21:15, block 2 21:15–23:15 (Java DSA,
+then the DSA sheet in its last 45 minutes), walk and a call home to 00:00, block 3
+00:00–02:00 (an hour of the AI track, a system design topic, then revise and plan),
+sleep to 09:00. Saturday afternoon is two hours of system design; Sunday has a timed
+DSA-sheet hour. Weekday runs are at 19:30, weekend runs in the morning; any day can be
+a planned rest (`exerciseOverrides[date] = 'rest'`, the only override stored).
 
 **Since 29 Nov 2026 (epoch 7) surprise prep is paused, not finished**
 (`program.amazonPausedOn`): the courses are the daily programme and prep resumes in
-one tap with every log intact. An afternoon restart turns the rest of that day into
-study blocks (`program.kickoff`).
+one tap with every log intact. Since 30 Nov 2026 it is out of the navigation (the
+tracker opens from Settings); its LeetCode problems are the **DSA sheet**. An
+afternoon restart turns the rest of that day into study blocks (`program.kickoff`).
 
 **The day is editable, the usual day is not touched.** `state.dayEdits[date]`
 (`src/engine/day-edit.ts`) holds one day's changes: a block's new start (the block
@@ -40,16 +42,23 @@ deep-work session. The centre button of the mobile bottom bar opens it.
 line in the morning mail) is planned around two years in his current role
 (`settings.twoYearMark`, default 15 Jan 2027) and `TARGET_DATE`: build the skills, package
 them (from `settings.storiesFrom`, default Sun 3 Jan), apply (from the mark, `APPLY_DAYS`),
-interview and close. Steps tick once into `state.switchSteps`. The course comparison runs
-the planner's forecast with the AI sprint on and off (`sprintComparison`) and offers the
-faster setting as one tap; never flip his settings silently. Keep the employer's name out
-of new code and copy: say "your current role".
+interview and close. Steps tick once into `state.switchSteps`. The forecast card
+(`switchForecast`) shows Course 1, Java DSA, the sheet's core problems and the P0 system
+design topics against the mark; never change his settings silently. Keep the employer's
+name out of new code and copy: say "your current role".
 
-**System design and stories** (`src/data/system-design.ts`, `src/engine/extras.ts`): the
-Saturday design block takes topics in study order (every P0 before the first P1); from
-`storiesFrom` the Sunday 21:00 block holds two STAR stories instead of the lecture. Both
-show on My Day as extras, count in the day score, and tick onto the records their Surprise
-Prep tabs keep (design: `state.foundation['sd-*']`; stories: `state.amazon.items`).
+**The sheets** (`#/sheets`; `src/engine/extras.ts` plans each day's share):
+- **DSA sheet** (`src/engine/dsa-sheet.ts`): the paused tracker's 227 LeetCode problems,
+  P0 and P1 first in curriculum order, then P2, then P3, with due cold re-solves first
+  each day. It fills the `sheet` blocks, plus the Java DSA blocks once Alpha is done.
+  Ticks go through `logAmazonItem` (outcome and spaced re-solve), never a second store.
+  No sheet items while prep is the active programme.
+- **System design** (`src/data/system-design.ts`): the design blocks (45 minutes after
+  midnight on a weeknight, two hours on Saturday) take topics in study order, every P0
+  before the first P1; ticks are `state.foundation['sd-*']`.
+- **Stories**: from `storiesFrom` the Sunday 21:00 block holds two STAR stories instead
+  of the lecture; ticks are `state.amazon.items`.
+All three show on My Day and in Focus, and count in the day score.
 
 **What to watch** (`src/data/watch.ts`): one main pick and one backup per subject, in
 Hindi, Hinglish or English, each checked to exist before it was added. Link channel pages,
@@ -91,8 +100,8 @@ No database server. No SSR. No Next.js. Push to `main` = live.
    `src/engine/server-entry.ts` into `netlify/functions/_shared/engine.mjs`
    (generated, committed, regenerated on every build). Functions import from it;
    never re-implement engine logic in `.mjs`.
-10. **Exactly two routine emails a day**: morning (default 07:45 IST, waiting when
-    he wakes) and evening (default 17:15 IST, as he gets home). Both are short, and
+10. **Exactly two routine emails a day**: morning (default 08:45 IST, waiting when
+    he wakes at 09:00) and evening (default 17:15 IST, on his way home). Both are short, and
     every subject opens with one emoji and is built from the day's real content.
     Both run inside a 15-minute cron window and are guarded
     by the send log in Netlify Blobs (`_shared/maillog.mjs`), so a retry can never
@@ -117,9 +126,12 @@ No database server. No SSR. No Next.js. Push to `main` = live.
   Course 2 Five Minute Engineering, then practice (PPA, LSP) — and the **DSA
   track**, Apna College Alpha (Java), built from the curriculum PDF he supplied
   (`src/data/foundation/alpha.ts`). A track's budget is the real minutes of the
-  blocks it owns (`trackRoles`). The **AI sprint** (`settings.aiSprint`, on by
-  default) gives the weekday lecture block to the AI track too until Apna is
-  done. Do not invent expansions of PPA, LB, DSA or LSP.
+  blocks it owns (`trackRoles`): on a weekday the AI track has about three hours
+  (block 1 and the first hour of block 3), Java DSA the 21:15 block every night.
+  The AI sprint was removed on 30 Nov 2026. A track fills its blocks with
+  `takeToFill` and never spills into the other track's; what does not fit
+  continues tomorrow, and the forecast counts minutes, not whole modules. Do not
+  invent expansions of PPA, LB, DSA or LSP.
 - Fitness tracks and informs. Never claim spot fat reduction; the honest note is
   `FAT_LOSS_NOTE` in `src/data/fitness.ts`. Food guidance (`src/data/nutrition.ts`)
   is labelled general guidance; never a dose or a diagnosis.

@@ -1,12 +1,11 @@
 /**
  * The whole day, not just the study blocks.
  *
- * Ruturaj's weekday as he described it on 23 Nov 2026: up at 08:00 and out for
- * a run until about 08:30, home from the office around 17:15, fifteen minutes
- * that are his, then surprise prep, startup and freelance work, a protein dinner, a lecture
- * after dinner, a 5 km walk in the society while he calls home, and finally
- * revise the day and plan tomorrow before sleeping by midnight. Runs are
- * morning-only; the evening belongs to the walk.
+ * Ruturaj's weekday as he described it on 30 Nov 2026: up at 09:00 with a home
+ * workout, the office until 17:00, then three study blocks around a run at
+ * 19:30, a protein dinner and a walk while he calls home: 17:30 to 19:30 the
+ * AI track, 21:15 to 23:15 Java DSA and the DSA sheet, midnight to 02:00 the
+ * AI track again, system design, and revise-and-plan. Seven hours of sleep.
  *
  * Weekday times reference Settings, so changing a block moves the whole day.
  * A ref is "HH:MM", a Settings key, or a key with a minute offset ("walkEnd+30").
@@ -15,16 +14,18 @@
 
 export type DayType = 'weekday' | 'saturday' | 'sunday' | 'kickoff';
 
-export type EntryKind = 'wake' | 'move' | 'meal' | 'work' | 'study' | 'walk' | 'free' | 'routine' | 'sleep';
+export type EntryKind = 'wake' | 'workout' | 'move' | 'meal' | 'work' | 'study' | 'walk' | 'free' | 'routine' | 'sleep';
 
 /**
  * What a study block is for; the scheduler places work by role. `lecture` is
- * the after-dinner video block (Apna College during surprise prep); `review`
- * holds no items (weekly review, revise-and-plan).
+ * the after-dinner block (Java DSA; Apna College during surprise prep);
+ * `sheet` holds the day's DSA sheet problems, `design` system design topics,
+ * `stories` STAR stories; `review` holds no items (weekly review,
+ * revise-and-plan).
  */
-export type StudyRole = 'office' | 'course' | 'deep' | 'dsa' | 'light' | 'lecture' | 'review' | 'design' | 'stories';
+export type StudyRole = 'office' | 'course' | 'deep' | 'dsa' | 'light' | 'lecture' | 'review' | 'design' | 'stories' | 'sheet';
 
-export type Condition = 'am-run' | 'am-rest' | 'am-pm' | 'block3' | 'noblock3' | 'freelance' | 'nofreelance' | 'kick-long' | 'kick-short' | 'stories' | 'nostories';
+export type Condition = 'run' | 'rest' | 'block3' | 'noblock3' | 'freelance' | 'nofreelance' | 'kick-long' | 'kick-short' | 'stories' | 'nostories';
 
 export interface RoutineEntry {
   id: string;
@@ -37,29 +38,28 @@ export interface RoutineEntry {
   when?: Condition;
   /** The label once surprise prep is complete and the general roadmap runs the day. */
   general?: string;
-  /** The label while the AI sprint gives this block to the AI track too. */
-  sprint?: string;
 }
 
 const PREP_NOTE = 'Timer on, phone in another room. Restate, brute force, improve, code, dry run, complexity. Log every outcome honestly.';
-const WALK_NOTE = 'An easy pace in the society, about an hour. Call home while you walk; you come back lighter and the day settles.';
+const WALK_NOTE = 'A brisk pace in the society. Call home while you walk; you come back lighter and the day settles.';
 
 const WEEKDAY: RoutineEntry[] = [
-  { id: 'wake', start: 'wakeTime', end: 'exerciseStart', label: 'Wake · water · shoes on', kind: 'wake', note: 'A glass of water and straight out. The run decides itself once you are through the gate.' },
-  { id: 'am-move', start: 'exerciseStart', end: 'exerciseEnd', label: 'Home warm-up · run · core', kind: 'move', when: 'am-run', note: 'Ten minutes of warm-up at home, out of the door by 07:30, an easy run, then the belly and side core set. The session is on the Fitness tab; log the km when you are back.' },
-  { id: 'am-rest', start: 'exerciseStart', end: 'exerciseEnd', label: 'Rest morning · stretch', kind: 'routine', when: 'am-rest', note: 'Planned rest. Ten minutes of stretching and daylight; the evening walk still stands.' },
-  { id: 'am-moved', start: 'exerciseStart', end: 'exerciseEnd', label: 'Easy morning · the run moves to this evening', kind: 'routine', when: 'am-pm', note: 'Water, ten minutes of stretching, daylight on your face. The run is after the office today; tomorrow it is back here.' },
+  { id: 'wake', start: 'wakeTime', end: 'exerciseStart', label: 'Wake · water · window open', kind: 'wake', note: 'A glass of water and daylight before the phone. The mat is already out.' },
+  { id: 'am-workout', start: 'exerciseStart', end: 'exerciseEnd', label: 'Home workout · strength and core', kind: 'workout', note: 'Thirty minutes on the mat, no equipment: squats, push-ups, lunges, glute bridges, plank, then the core set. Start easy and add a round each week.' },
   { id: 'ready', start: 'exerciseEnd', end: 'officeStart', label: 'Shower · protein breakfast · get ready', kind: 'meal', note: 'Protein first: eggs, paneer, curd or a besan chilla before anything sweet.' },
-  { id: 'office', start: 'officeStart', end: 'officeEnd', label: 'Office · commute both ways', kind: 'work', study: 'office', note: 'The job comes first; the resume lines come from here. Pack fruit or chana so the 4 pm craving already has an answer.' },
-  { id: 'settle', start: 'officeEnd', end: 'studyBlock1Start', label: 'Home · your own time', kind: 'free', note: 'Change, wash your face, eat something small. Fifteen minutes that are yours, then the block starts on time.' },
-  { id: 'block1', start: 'studyBlock1Start', end: 'studyBlock1End', label: 'Surprise prep', general: 'AI track — revise, then the next module', kind: 'study', study: 'deep', when: 'freelance', note: PREP_NOTE },
-  { id: 'block1', start: 'studyBlock1Start', end: 'dinnerStart', label: 'Surprise prep', general: 'AI track — revise, then the next module', kind: 'study', study: 'deep', when: 'nofreelance', note: PREP_NOTE },
-  { id: 'freelance', start: 'studyBlock1End', end: 'dinnerStart', label: 'Startup & freelance', kind: 'work', when: 'freelance', note: 'Your startup or client work, timeboxed. Pick one thing a user or client can see, ship it, stop when the block ends.' },
-  { id: 'dinner', start: 'dinnerStart', end: 'studyBlock2Start', label: 'Protein dinner', kind: 'meal', note: 'Tonight’s plate is on My Day. Protein first, vegetables next, roti or rice last. The kitchen closes after this.' },
-  { id: 'block2', start: 'studyBlock2Start', end: 'studyBlock2End', label: 'Lecture block', general: 'Java DSA — Alpha lecture and its questions', sprint: 'AI sprint — the next Apna module', kind: 'study', study: 'lecture', note: 'One module, notes open, code along. Pause the video and type it yourself; watching is not learning.' },
-  { id: 'walk', start: 'studyBlock2End', end: 'walkEnd', label: 'Evening walk · call home', kind: 'walk', note: WALK_NOTE },
-  { id: 'block3', start: 'walkEnd', end: 'studyBlock3End', label: 'Revise today · plan tomorrow', kind: 'study', study: 'review', when: 'block3', note: 'Ten minutes revising what you solved, five on the mistakes notebook, then log today’s numbers and write tomorrow’s plan in one line.' },
-  { id: 'sleep', start: 'studyBlock3End', end: 'wakeTime', label: 'Sleep · lights out by 00:00', kind: 'sleep', when: 'block3', note: 'Screens off. Eight hours is what makes 17:30 sharp tomorrow.' },
+  { id: 'office', start: 'officeStart', end: 'officeEnd', label: 'Office', kind: 'work', study: 'office', note: 'The job comes first; the résumé lines come from here. Pack fruit or chana so the 4 pm craving already has an answer.' },
+  { id: 'settle', start: 'officeEnd', end: 'studyBlock1Start', label: 'Head home · reset', kind: 'free', note: 'The trip home, change, wash your face, something small to eat. The block starts at 17:30 sharp.' },
+  { id: 'block1', start: 'studyBlock1Start', end: 'studyBlock1End', label: 'Surprise prep', general: 'AI track — revise, then the next module', kind: 'study', study: 'deep', note: PREP_NOTE },
+  { id: 'pm-run', start: 'studyBlock1End', end: 'dinnerStart', label: 'Run · warm-up, run, core', kind: 'move', when: 'run', note: 'Ten minutes of warm-up, an easy run, then the core set. The session is on the Fitness tab; log the km when you are back.' },
+  { id: 'pm-rest', start: 'studyBlock1End', end: 'dinnerStart', label: 'Rest evening · stretch', kind: 'routine', when: 'rest', note: 'Planned rest. Fifteen minutes of stretching, then a slow walk; the night walk still stands.' },
+  { id: 'dinner', start: 'dinnerStart', end: 'studyBlock2Start', label: 'Protein dinner', kind: 'meal', note: 'Tonight’s plate is on My Day. Protein first, vegetables next, roti or rice last, then ten easy minutes on your feet. The kitchen closes after this.' },
+  { id: 'block2', start: 'studyBlock2Start', end: 'studyBlock2End-45', label: 'Lecture block', general: 'Java DSA — Alpha lecture and its questions', kind: 'study', study: 'lecture', note: 'One Alpha part, notes open, code along. Pause the video and type it yourself; watching is not learning.' },
+  { id: 'sheet', start: 'studyBlock2End-45', end: 'studyBlock2End', label: 'Surprise prep — one more set', general: 'DSA sheet — on your own', kind: 'study', study: 'sheet', note: 'Timer on and no hints for the first 25 minutes. Then log how it went: on your own, with a hint, or from the solution. Misses come back as cold re-solves.' },
+  { id: 'walk', start: 'studyBlock2End', end: 'walkEnd', label: 'Walk · call home', kind: 'walk', note: WALK_NOTE },
+  { id: 'night-ai', start: 'walkEnd', end: 'walkEnd+60', label: 'Surprise prep — second set', general: 'AI track — second session', kind: 'study', study: 'course', when: 'block3', note: 'The next module with the code typed in. Late and quiet: one module, finished, beats two half-watched.' },
+  { id: 'night-design', start: 'walkEnd+60', end: 'studyBlock3End-15', label: 'System design — one topic', general: 'System design — one topic', kind: 'study', study: 'design', when: 'block3', note: 'One topic: watch or read it, then explain it out loud in your own words with a small diagram. Tick it only when you can do that without notes.' },
+  { id: 'block3', start: 'studyBlock3End-15', end: 'studyBlock3End', label: 'Revise today · plan tomorrow', kind: 'study', study: 'review', when: 'block3', note: 'Five minutes on what you learned today, five on the mistakes notebook, then log today and write tomorrow’s plan in one line.' },
+  { id: 'sleep', start: 'studyBlock3End', end: 'wakeTime', label: 'Sleep · lights out by 02:00', kind: 'sleep', when: 'block3', note: 'Screens off, phone across the room. Seven hours is the floor that keeps 17:30 sharp tomorrow.' },
   { id: 'sleep-early', start: 'walkEnd', end: 'wakeTime', label: 'Sleep', kind: 'sleep', when: 'noblock3', note: 'Screens off. A longer night tonight is tomorrow’s better block.' },
 ];
 
@@ -86,7 +86,8 @@ const SUNDAY: RoutineEntry[] = [
   { id: 'sun-breakfast', start: 'weekendWakeTime+60', end: 'weekendWakeTime+120', label: 'Shower · breakfast', kind: 'meal', note: 'Unhurried.' },
   { id: 'sun-a', start: 'weekendWakeTime+120', end: 'weekendWakeTime+300', label: 'Surprise prep — clear the carry-over', general: 'AI track — clear the carry-over', kind: 'study', study: 'deep', note: 'Anything still open from the week goes first, so Monday starts clean.' },
   { id: 'sun-lunch', start: 'weekendWakeTime+300', end: 'weekendWakeTime+390', label: 'Lunch · rest', kind: 'meal', note: 'Home food if you can. Cook extra for Monday.' },
-  { id: 'sun-mock', start: 'weekendWakeTime+390', end: 'weekendWakeTime+510', label: 'Mock or timed set', general: 'Java DSA — Alpha part, then a timed question', kind: 'study', study: 'dsa', note: 'Two problems under time, out loud, no hints. Log the solve times.' },
+  { id: 'sun-mock', start: 'weekendWakeTime+390', end: 'weekendWakeTime+450', label: 'Mock or timed set', general: 'Java DSA — Alpha part', kind: 'study', study: 'dsa', note: 'One Alpha part with its questions, typed, not watched.' },
+  { id: 'sun-sheet', start: 'weekendWakeTime+450', end: 'weekendWakeTime+510', label: 'DSA sheet — against the clock', general: 'DSA sheet — against the clock', kind: 'study', study: 'sheet', note: 'Two problems under time, out loud, no hints. Log the solve times and how each one went.' },
   { id: 'sun-freelance', start: 'weekendWakeTime+510', end: 'weekendWakeTime+630', label: 'Startup & freelance', kind: 'work', when: 'freelance', note: 'Close the week’s startup and client loose ends so Monday evening is free for prep.' },
   { id: 'sun-free', start: 'weekendWakeTime+630', end: '19:30', label: 'Free time', kind: 'free', when: 'freelance', note: 'Back by 19:30 so Sunday night resets the week.' },
   { id: 'sun-free', start: 'weekendWakeTime+510', end: '19:30', label: 'Free time', kind: 'free', when: 'nofreelance', note: 'Back by 19:30 so Sunday night resets the week.' },
@@ -114,8 +115,8 @@ const KICKOFF: RoutineEntry[] = [
   { id: 'k-dinner', start: 'dinnerStart', end: 'studyBlock2Start', label: 'Protein dinner', kind: 'meal', note: 'Tonight’s plate is on My Day. The kitchen closes after this.' },
   { id: 'k-night', start: 'studyBlock2Start', end: 'studyBlock2End', label: 'Java DSA — Alpha, lecture 1', kind: 'study', study: 'lecture', note: 'Set up Java, then the first Alpha parts and their questions. Type every line.' },
   { id: 'k-walk', start: 'studyBlock2End', end: 'walkEnd', label: 'Evening walk · call home', kind: 'walk', note: WALK_NOTE },
-  { id: 'k-plan', start: 'walkEnd', end: 'studyBlock3End', label: 'Revise today · plan tomorrow · lay out running kit', kind: 'study', study: 'review', note: 'One page of what you learned today from memory, tomorrow in one line, shoes by the door.' },
-  { id: 'k-sleep', start: 'studyBlock3End', end: 'wakeTime', label: 'Sleep', kind: 'sleep', note: 'Tomorrow starts with the warm-up and the run at 07:30.' },
+  { id: 'k-plan', start: 'walkEnd', end: 'walkEnd+30', label: 'Revise today · plan tomorrow · lay out running kit', kind: 'study', study: 'review', note: 'One page of what you learned today from memory, tomorrow in one line, shoes by the door.' },
+  { id: 'k-sleep', start: 'walkEnd+30', end: 'wakeTime', label: 'Sleep', kind: 'sleep', note: 'Tomorrow starts with the home workout.' },
 ];
 
 export const ROUTINES: Record<DayType, readonly RoutineEntry[]> = {

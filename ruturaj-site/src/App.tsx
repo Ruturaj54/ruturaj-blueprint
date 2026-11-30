@@ -12,6 +12,7 @@ import { LEGACY_ROUTES, NAV_ITEMS } from '@/nav';
 import { MyDay } from '@/screens/MyDay';
 import { Amazon } from '@/screens/Amazon';
 import { Roadmap } from '@/screens/Roadmap';
+import { Sheets } from '@/screens/Sheets';
 import { Projects } from '@/screens/Projects';
 import { Fitness } from '@/screens/Fitness';
 import { Progress } from '@/screens/Progress';
@@ -24,6 +25,7 @@ function screenFor(route: string, navigate: (id: string) => void): ReactElement 
     home: () => <MyDay navigate={navigate} />,
     prep: () => <Amazon navigate={navigate} />,
     roadmap: () => <Roadmap navigate={navigate} />,
+    sheets: () => <Sheets />,
     projects: () => <Projects />,
     fitness: () => <Fitness />,
     progress: () => <Progress navigate={navigate} />,

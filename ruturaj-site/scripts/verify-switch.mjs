@@ -1,7 +1,7 @@
 // Switch-plan checks against the generated bundle: the four phases around
 // two years in the current role, the countdown line the morning mail uses,
-// the course comparison behind "Balance for the switch", system design on
-// Saturdays and stories on Sundays from his start date. Run: npm run verify
+// the forecast against the mark, the daily DSA sheet and system design, and
+// stories on Sundays from his start date. Run: npm run verify
 
 import * as E from '../netlify/functions/_shared/engine.mjs';
 
@@ -61,33 +61,40 @@ check('parse keeps dated steps and drops junk', back.switchSteps, { 'sw-notice':
 E.setSwitchStep(ticked, 'sw-notice', false, MON);
 check('unticking removes it', ticked.switchSteps, {});
 
-console.log('\n=== The courses against the mark: sprint on or balanced ===');
-const cmp = E.sprintComparison(r, MON);
-truthy('balanced closes Java DSA before the mark', cmp.off.alpha.date && cmp.off.alpha.date <= r.settings.twoYearMark);
-truthy('with the sprint, Java DSA runs past the mark', cmp.on.alpha.date && cmp.on.alpha.date > r.settings.twoYearMark);
-truthy('the sprint still finishes Course 1 sooner', cmp.on.course1.date < cmp.off.course1.date);
-check('so balanced closes both courses first', cmp.better, false);
+console.log('\n=== Ready by the mark? ===');
+const f = E.switchForecast(r, MON);
+truthy('every part has a forecast', [f.course1, f.alpha, f.sheetCore, f.designP0].every((x) => x.date));
+truthy('three hours of AI a day closes Course 1 before the mark', f.course1.date <= r.settings.twoYearMark);
+truthy('45 minutes a night closes the P0 design topics before the mark', f.designP0.date <= r.settings.twoYearMark);
+const alphaDone = structuredClone(r);
+for (const subject of E.FOUNDATION_SUBJECTS) if (subject.tier === 0) for (const m of subject.milestones) alphaDone.foundation[m.id] = true;
+check('once Alpha is done, its block joins the sheet', [E.sheetMinutesOn(r, MON), E.sheetMinutesOn(alphaDone, MON)], [45, 120]);
+check('and no AI module spills into it', E.todayWork(alphaDone, MON).items.filter((i) => i.kind === 'ai').length, 2);
+check('a weekday plans the DSA sheet: re-solves first, then new problems', E.todayWork(r, MON).extras.filter((e) => e.kind === 'sheet').map((e) => e.id), ['two-sum', 'best-time-to-buy-and-sell-stock']);
+const hinted = structuredClone(r);
+hinted.amazon.items['two-sum'] = { doneOn: '2026-11-27', outcome: 'hint', revisitOn: MON, revisits: 0 };
+check('a due cold re-solve leads the sheet', E.todayWork(hinted, MON).extras.filter((e) => e.kind === 'sheet')[0]?.id, 'rev:two-sum');
 
-console.log('\n=== System design on Saturdays ===');
+console.log('\n=== System design every night, two hours on Saturday ===');
 const SAT = '2026-12-05';
 const sat = E.todayWork(r, SAT);
 check('Saturday lists the first topics in study order', sat.extras.map((e) => e.id), ['sd-method', 'sd-estimate']);
 truthy('and they are planned, so they score', sat.extras.every((e) => sat.plannedIds.includes(e.id)));
-check('nothing extra on a weekday', E.todayWork(r, MON).extras.length, 0);
+check('a weekday holds the sheet and one design topic after midnight', E.todayWork(r, MON).extras.map((e) => e.kind), ['sheet', 'sheet', 'design']);
 const designDone = structuredClone(r);
 E.tickExtra(designDone, { id: 'sd-method', kind: 'design' }, true, SAT, sat.plannedIds);
 check('a ticked topic lands on the record and the day log', [designDone.foundation['sd-method'], designDone.days[SAT].completed], [true, ['sd-method']]);
 check('and stays in that day’s list', E.todayWork(designDone, SAT).extras.map((e) => e.id), ['sd-method', 'sd-estimate']);
 check('the next Saturday starts after it', E.todayWork(designDone, '2026-12-12').extras[0]?.id, 'sd-estimate');
 const fc = E.designForecast(r, MON);
-check('two hours of design a week', fc.weekly, 120);
-truthy('the P0 forecast is a Saturday, before the end of the list', E.weekdayOf(fc.p0Date) === 6 && fc.p0Date < fc.allDate);
-check('P0 closes on Sat 6 Feb at this pace', fc.p0Date, '2027-02-06');
+check('45 minutes a weeknight and two hours on Saturday', fc.weekly, 345);
+truthy('the P0 forecast comes before the end of the list', fc.p0Date < fc.allDate);
+check('P0 closes on 23 Dec at this pace', fc.p0Date, '2026-12-23');
 
 console.log('\n=== Stories wait for 3 Jan, then two each Sunday ===');
-check('no stories on a Sunday in December', E.todayWork(r, '2026-12-06').extras.length, 0);
+check('no stories on a Sunday in December', E.todayWork(r, '2026-12-06').extras.filter((e) => e.kind === 'story').length, 0);
 const sun = E.todayWork(r, '2027-01-03');
-check('two stories on Sun 3 Jan', sun.extras.map((e) => e.kind), ['story', 'story']);
+check('two stories on Sun 3 Jan', sun.extras.filter((e) => e.kind === 'story').length, 2);
 check('about ten are ready before interviews begin', E.storiesBefore(r, '2027-02-05'), 10);
 const sunSlots = E.slotsFor(r, '2027-01-03').map((x) => x.id);
 truthy('the stories block replaces the Sunday lecture from then', sunSlots.includes('sun-stories') && !sunSlots.includes('sun-lecture'));

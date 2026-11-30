@@ -1,105 +1,56 @@
 import { useMemo } from 'react';
-import { CheckCircle2, AlertTriangle, Scale } from 'lucide-react';
-import { useAppState, useUpdateState } from '@/hooks/useAppState';
-import { Card, Button } from '@/components/ui/primitives';
+import { CheckCircle2, AlertTriangle } from 'lucide-react';
+import { useAppState } from '@/hooks/useAppState';
+import { Card } from '@/components/ui/primitives';
 import { cn } from '@/lib/cn';
 import { daysBetween, formatShort } from '@/engine/dates';
-import { sprintComparison, designForecast, type TrackEta } from '@/engine/switch-plan';
+import { switchForecast, type TrackEta } from '@/engine/switch-plan';
 
-function Cell({ eta, mark }: { eta: TrackEta; mark: string }) {
-  if (eta.done) return <span className="inline-flex items-center gap-1 text-success"><CheckCircle2 size={13} /> Done</span>;
-  if (!eta.date) return <span className="text-faint">No forecast</span>;
-  const ok = eta.date <= mark;
+function Row({ label, sub, eta, mark }: { label: string; sub: string; eta: TrackEta; mark: string }) {
+  const late = !eta.done && eta.date ? daysBetween(mark, eta.date) : 0;
   return (
-    <span className={cn('tnum inline-flex items-center gap-1', ok ? 'text-success' : 'text-warn')}>
-      {ok ? <CheckCircle2 size={13} /> : <AlertTriangle size={13} />}
-      {formatShort(eta.date)}
-    </span>
-  );
-}
-
-function Head({ label, current }: { label: string; current: boolean }) {
-  return (
-    <div className={cn('p-2.5', current && 'bg-accent-soft')}>
-      <p className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-muted">{label}</p>
-      <p className={cn('text-[10.5px] font-semibold', current ? 'text-accent' : 'text-transparent')} aria-hidden={!current}>
-        Now
-      </p>
+    <div className="flex items-center gap-3 border-t border-line py-2.5 first:border-t-0">
+      <div className="min-w-0 flex-1">
+        <p className="text-[13.5px] font-medium leading-snug text-fg">{label}</p>
+        <p className="text-[11.5px] text-faint">{sub}</p>
+      </div>
+      {eta.done ? (
+        <span className="inline-flex items-center gap-1 text-[13px] text-success"><CheckCircle2 size={14} /> Done</span>
+      ) : !eta.date ? (
+        <span className="text-[13px] text-faint">No forecast</span>
+      ) : (
+        <span className={cn('tnum inline-flex shrink-0 items-center gap-1 text-[13px]', late > 0 ? 'text-warn' : 'text-success')}>
+          {late > 0 ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />}
+          {formatShort(eta.date)}
+          {late > 0 && <span className="text-[11.5px] text-faint">· {late}d after</span>}
+        </span>
+      )}
     </div>
   );
 }
 
-function Row({ label, on, off, sprint, mark }: { label: string; on: TrackEta; off: TrackEta; sprint: boolean; mark: string }) {
-  return (
-    <>
-      <div className="border-t border-line p-2.5 text-muted">{label}</div>
-      <div className={cn('border-t border-line p-2.5', sprint && 'bg-accent-soft')}>
-        <Cell eta={on} mark={mark} />
-      </div>
-      <div className={cn('border-t border-line p-2.5', !sprint && 'bg-accent-soft')}>
-        <Cell eta={off} mark={mark} />
-      </div>
-    </>
-  );
-}
-
 /**
- * The two courses against the two-year mark, with the AI sprint on and off,
- * from what is ticked today at the planner's own pace. When one setting
- * closes both courses sooner, it is one tap away.
+ * Everything the switch needs, against two years in his current role, at
+ * today's pace: both courses from the planner's forecast, the DSA sheet's
+ * core problems and the P0 system design topics from a usual week.
  */
 export function SwitchForecast({ today }: { today: string }) {
   const state = useAppState();
-  const update = useUpdateState();
   const mark = state.settings.twoYearMark;
-  const cmp = useMemo(() => sprintComparison(state, today), [state, today]);
-  const design = useMemo(() => designForecast(state, today), [state, today]);
-  const sprint = state.settings.aiSprint;
-  const wantOff = cmp.better === false && sprint;
-  const wantOn = cmp.better === true && !sprint;
-  const better = wantOff ? cmp.off : wantOn ? cmp.on : null;
-  const worse = wantOff ? cmp.on : wantOn ? cmp.off : null;
-  const gain = better?.both && worse?.both ? daysBetween(better.both, worse.both) : 0;
+  const f = useMemo(() => switchForecast(state, today), [state, today]);
 
   return (
     <Card>
-      <p className="text-[14px] font-medium text-fg">The courses against {formatShort(mark)}</p>
-      <div className="mt-3 grid grid-cols-3 overflow-hidden rounded-[12px] border border-line text-[13px]">
-        <div className="p-2.5" />
-        <Head label="Sprint on" current={sprint} />
-        <Head label="Balanced" current={!sprint} />
-        <Row label="Course 1" on={cmp.on.course1} off={cmp.off.course1} sprint={sprint} mark={mark} />
-        <Row label="Java DSA" on={cmp.on.alpha} off={cmp.off.alpha} sprint={sprint} mark={mark} />
+      <p className="text-[14px] font-medium text-fg">Ready by {formatShort(mark)}?</p>
+      <div className="mt-2">
+        <Row label="Course 1 · Apna AI/ML" sub="About 3 h a day: 17:30 and after midnight" eta={f.course1} mark={mark} />
+        <Row label="Java DSA · Alpha" sub="Every night at 21:15" eta={f.alpha} mark={mark} />
+        <Row label="DSA sheet · core problems" sub="45 min a night, an hour on Sunday" eta={f.sheetCore} mark={mark} />
+        <Row label="System design · P0 topics" sub="45 min a night, two hours on Saturday" eta={f.designP0} mark={mark} />
       </div>
-
-      {better ? (
-        <div className="mt-3 rounded-[12px] border border-accent/30 bg-accent-soft p-3">
-          <p className="flex items-start gap-1.5 text-[13px] leading-snug text-fg">
-            <Scale size={14} className="mt-0.5 shrink-0 text-accent" />
-            {wantOff
-              ? `Balanced closes both courses by ${formatShort(better.both ?? mark)}, ${gain} days sooner. First rounds test DSA, so Java DSA should be ready when applications open.`
-              : `The sprint closes both courses by ${formatShort(better.both ?? mark)}, ${gain} days sooner.`}
-          </p>
-          <Button size="sm" variant="primary" className="mt-2.5" onClick={() => update((d) => { d.settings.aiSprint = !wantOff; })}>
-            {wantOff ? 'Balance for the switch' : 'Turn the sprint on'}
-          </Button>
-        </div>
-      ) : (
-        <p className="mt-3 text-[13px] leading-snug text-muted">
-          {cmp.better === null ? 'Both settings close the courses together now; keep either.' : 'This is the faster setting for closing both courses.'}
-        </p>
-      )}
-
-      <p className="mt-3 border-t border-line pt-3 text-[13px] leading-snug text-fg">
-        System design, Saturdays:{' '}
-        {design.p0Done === design.p0Total
-          ? 'every P0 topic is done.'
-          : design.p0Date
-            ? `the P0 topics close by ${formatShort(design.p0Date)} (${design.p0Done} of ${design.p0Total} done).`
-            : 'no block in your usual week.'}
-      </p>
       <p className="mt-2 text-[11.5px] leading-snug text-faint">
-        Forecasts are the planner&rsquo;s own pace from what is ticked today. Which setting to pick is our own inference.
+        Forecasts at today&rsquo;s pace from what is ticked. Once Alpha is done its block goes to the DSA sheet, so the
+        sheet speeds up from then.
       </p>
     </Card>
   );

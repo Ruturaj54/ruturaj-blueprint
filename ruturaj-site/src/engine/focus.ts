@@ -3,7 +3,7 @@ import type { DeepWorkOutcome } from './types';
 import type { ItemKind, SlotItem } from './schedule';
 import { todayWork } from './today-items';
 import { scheduleFor } from './day-plan';
-import { logAmazonItem } from './amazon';
+import { logAmazonItem, amazonItem } from './amazon';
 import { toggleLecture } from './lecture';
 import { tickExtra } from './extras';
 import { lcUrl } from '@/data/amazon';
@@ -46,7 +46,9 @@ export function focusQueue(state: AppState, date: string): FocusItem[] {
     seen.add(item.id);
     const p = prep.get(item.id);
     const m = missions.get(item.id);
-    const lc = Boolean(p && p.item.type === 'lc');
+    const sheet = extras.get(item.id)?.kind === 'sheet' ? amazonItem(extras.get(item.id)?.key ?? '') : undefined;
+    const slug = p?.item.slug ?? sheet?.slug;
+    const lc = Boolean((p && p.item.type === 'lc') || sheet?.type === 'lc');
     const reason = p
       ? p.reason
       : extras.has(item.id)
@@ -65,7 +67,7 @@ export function focusQueue(state: AppState, date: string): FocusItem[] {
       kind: item.kind,
       context: item.context,
       reason,
-      ...(lc && p?.item.slug ? { url: lcUrl(p.item.slug) } : {}),
+      ...(lc && slug ? { url: lcUrl(slug) } : {}),
       lc,
       done: completed.has(item.id),
       ...(block ? { block } : {}),
@@ -147,7 +149,8 @@ export function completeFocusItem(
   };
   switch (item.kind) {
     case 'amazon':
-    case 'revision': {
+    case 'revision':
+    case 'sheet': {
       const key = item.id.startsWith('rev:') ? item.id.slice(4) : item.id;
       logAmazonItem(draft, key, { ...(item.lc ? { outcome: opts.outcome ?? 'independent' } : {}), ...(opts.minutes ? { minutes: opts.minutes } : {}) }, date);
       return;

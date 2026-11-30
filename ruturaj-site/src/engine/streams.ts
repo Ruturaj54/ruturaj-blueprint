@@ -31,6 +31,25 @@ export function takeByBudget<T>(queue: readonly T[], minutesOf: (t: T) => number
   return out;
 }
 
+/** Less than this left in the day is a natural stop, not a reason to start a module. */
+const MIN_START = 30;
+
+/**
+ * A track's work for the day, filling its blocks: whole items while they fit,
+ * then one more if at least half an hour is left, so a one-hour block after a
+ * 90-minute module is not left empty. What does not fit continues tomorrow.
+ */
+export function takeToFill<T>(queue: readonly T[], minutesOf: (t: T) => number, budget: number): T[] {
+  const out: T[] = [];
+  let used = 0;
+  for (const item of queue) {
+    if (used >= budget || (out.length > 0 && budget - used < MIN_START)) break;
+    out.push(item);
+    used += minutesOf(item);
+  }
+  return out;
+}
+
 export interface QueueSlot {
   subject: FoundationSubject;
   milestone: FoundationMilestone;
@@ -75,15 +94,19 @@ export function streamCapacity(state: AppState, date: string): Record<Stream, nu
   const settings = scheduleSettingsFor(state, date);
   const slots = daySlots(settings, type, exerciseSlotFor(state, date), 'general');
   const sum = (stream: Stream) => {
-    const roles = trackRoles(stream, type, settings.sprintActive === true);
+    const roles = trackRoles(stream, type);
     return slots.filter((x) => x.study !== undefined && roles.includes(x.study)).reduce((n, x) => n + x.capacity, 0);
   };
   return { ai: sum('ai'), dsa: sum('dsa') };
 }
 
-/** The day's budgets, with an empty track's minutes handed to the other one. */
+/**
+ * The day's budgets. Once Java DSA (Alpha) is done its blocks go to the DSA
+ * sheet (src/engine/extras.ts), not to the AI track; once the AI track is
+ * done its blocks go to Java DSA.
+ */
 export function budgetsFor(cap: Record<Stream, number>, aiOpen: boolean, dsaOpen: boolean): Record<Stream, number> {
-  if (!dsaOpen) return { ai: cap.ai + cap.dsa, dsa: 0 };
+  if (!dsaOpen) return { ai: cap.ai, dsa: 0 };
   if (!aiOpen) return { ai: 0, dsa: cap.ai + cap.dsa };
   return { ...cap };
 }

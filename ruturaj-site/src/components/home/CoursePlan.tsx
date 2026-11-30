@@ -1,7 +1,7 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import { Lock, Unlock, ArrowRight, BrainCircuit, Code2, Target } from 'lucide-react';
-import { Card, SectionTitle, ProgressBar, Chip, Button } from '@/components/ui/primitives';
-import { useAppState, useUpdateState } from '@/hooks/useAppState';
+import { Card, SectionTitle, ProgressBar, Chip } from '@/components/ui/primitives';
+import { useAppState } from '@/hooks/useAppState';
 import { spring } from '@/lib/motion';
 import { cn } from '@/lib/cn';
 import { courseProgress, course1Goal, gateDeadlineDay, type CourseStatus, type CourseProgress } from '@/engine/courses';
@@ -41,7 +41,6 @@ function CourseRow({ c, active }: { c: CourseProgress; active: boolean }) {
  */
 export function CoursePlan({ onOpen }: { onOpen: () => void }) {
   const state = useAppState();
-  const update = useUpdateState();
   const reduce = useReducedMotion();
   const courses = courseProgress(state);
   const goal = course1Goal(state);
@@ -78,16 +77,10 @@ export function CoursePlan({ onOpen }: { onOpen: () => void }) {
               {late > 0 ? `, ${late} day${late === 1 ? '' : 's'} after the goal.` : ', inside the goal.'}
             </p>
           )}
-          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-accent/20 pt-3">
-            <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-muted">
-              {state.settings.aiSprint
-                ? 'AI sprint on: both weekday blocks go to Apna until it is done; Java DSA runs at the weekend, then every night.'
-                : 'AI sprint off: Java DSA has the lecture block every night, so Apna takes longer.'}
-            </p>
-            <Button size="sm" variant={state.settings.aiSprint ? 'outline' : 'primary'} onClick={() => update((d) => { d.settings.aiSprint = !d.settings.aiSprint; })}>
-              {state.settings.aiSprint ? 'Turn sprint off' : 'Turn sprint on'}
-            </Button>
-          </div>
+          <p className="mt-3 border-t border-accent/20 pt-3 text-[12.5px] leading-snug text-muted">
+            Apna has the 17:30 block and the first hour after midnight, about three hours a day. Java DSA runs every night
+            at 21:15, then the DSA sheet.
+          </p>
         </Card>
       )}
       <Card className="p-0">

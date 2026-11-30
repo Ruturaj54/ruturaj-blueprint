@@ -6,7 +6,7 @@ import { weakPatternIds, patternStats } from './dsa';
 import { isBehindSchedule } from './scoring';
 import { FOUNDATION_SUBJECTS, streamOf, type Stream } from '@/data/foundation';
 import { currentDay, addDays } from './dates';
-import { streamQueue, streamCapacity, budgetsFor, takeByBudget, type QueueSlot } from './streams';
+import { streamQueue, streamCapacity, budgetsFor, takeToFill, type QueueSlot } from './streams';
 import { TOMORROW } from './day-edit';
 import type { FoundationMilestone, FoundationSubject } from './types';
 
@@ -142,8 +142,8 @@ function nextFoundationMissions(state: AppState, date: string, recallMinutes = 0
   const budget = budgetsFor({ ai: Math.max(0, cap.ai - recallMinutes), dsa: cap.dsa }, ai.length > 0, dsa.length > 0);
   const minutes = (x: QueueSlot) => x.milestone.estMinutes;
   return [
-    ...(budget.ai > 0 ? takeByBudget(ai, minutes, budget.ai) : []),
-    ...(budget.dsa > 0 ? takeByBudget(dsa, minutes, budget.dsa) : []),
+    ...(budget.ai > 0 ? takeToFill(ai, minutes, budget.ai) : []),
+    ...(budget.dsa > 0 ? takeToFill(dsa, minutes, budget.dsa) : []),
   ].map(mission);
 }
 

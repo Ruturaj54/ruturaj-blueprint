@@ -1,10 +1,10 @@
 import type { WorkoutKind } from '@/lib/schema';
 
 /**
- * A simple, progressive routine that fits his morning (29 Nov 2026): wake
- * 07:15, ten minutes of warm-up at home, out of the door at 07:30, an easy run,
- * the belly and side core set every day, strength three times a week, a longer
- * run on Saturday and a recovery walk on Sunday. The 5 km evening walk is
+ * A simple, progressive routine that fits his day (30 Nov 2026): a home
+ * workout after waking, the weekday run at 19:30 after block 1 with ten minutes
+ * of warm-up first, the belly and side core set every day, strength three
+ * times a week, a longer run on Saturday morning and a recovery walk on Sunday. The 5 km evening walk is
  * separate and logged in today's numbers. The honest note on belly fat is
  * FAT_LOSS_NOTE, shown in the UI.
  */
@@ -25,7 +25,7 @@ export interface Session {
   note: string;
 }
 
-/** At home, before stepping out: he asked for a warm-up first, then the run at 07:30. */
+/** At home, before stepping out: he asked for a warm-up first, then the run. */
 const WARM_UP: SessionPart = {
   id: 'warm',
   label: 'Home warm-up',
@@ -119,7 +119,7 @@ export const WEEKLY_SESSION: Record<number, string> = {
 };
 
 export const FAT_LOSS_NOTE =
-  'Core work strengthens the muscles under the belly; it does not burn the fat on top of it. Fat comes off everywhere at once when you stay in a modest calorie deficit for weeks: the morning runs, the 5 km walk, enough sleep, protein at dinner and a kitchen that closes after it do more than any abdominal exercise.';
+  'Core work strengthens the muscles under the belly; it does not burn the fat on top of it. Fat comes off everywhere at once when you stay in a modest calorie deficit for weeks: the runs, the home workouts, the 5 km walk, enough sleep, protein at dinner and a kitchen that closes after it do more than any abdominal exercise.';
 
 export function sessionById(id: string): Session | undefined {
   return SESSIONS.find((s) => s.id === id);

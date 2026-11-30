@@ -50,7 +50,7 @@ export function RoadmapBanner({ navigate }: { navigate: (id: string) => void }) 
       <p className="mt-1 text-[11px] uppercase tracking-[0.1em] text-faint">{ctx.phase.focus}</p>
       {info.amazonPaused && (
         <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
-          Surprise prep is paused, not dropped: it waits in More, with every log intact, until the courses are done.
+          Surprise prep is stopped, not deleted: its DSA problems and the system design topics are your Sheets, and the tracker itself waits in Settings with every log intact.
         </p>
       )}
     </Card>

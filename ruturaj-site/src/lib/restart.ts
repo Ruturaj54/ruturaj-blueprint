@@ -50,7 +50,7 @@ export function kickoffFor(now: Date, today: string, settings: Settings): Progra
  * Forgotten, so the record starts clean: day logs, DSA attempts, deep-work
  * sessions, habits, praise, weekly reviews, rest-day overrides. Kept: course
  * ticks (finished lectures, not a streak), the prep tracker, the whole
- * timetable with his new morning (wake 07:15, home warm-up, run at 07:30),
+ * timetable (his current settings, migrated to the newest day if older),
  * and every real-life record. Surprise prep is paused, not completed: the
  * courses are the daily programme and prep resumes in one tap.
  */

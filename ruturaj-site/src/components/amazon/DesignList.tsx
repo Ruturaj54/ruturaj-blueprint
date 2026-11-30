@@ -15,15 +15,16 @@ import { DesignTopicRow } from './DesignTopicRow';
 function forecastLine(f: ReturnType<typeof designForecast>): string {
   if (f.done === f.total) return 'Every topic is done. Keep one practice design a week so it stays warm.';
   if (f.weekly === 0 || !f.allDate) return 'No system design block is in your usual week, so nothing is forecast.';
-  const pace = `At ${formatHM(f.weekly)} a week, Saturday afternoon`;
+  const pace = `At ${formatHM(f.weekly)} a week`;
   if (f.p0Done === f.p0Total) return `${pace}: every P0 topic is done; the whole list closes by ${formatShort(f.allDate)}.`;
   return `${pace}: the P0 topics close by ${formatShort(f.p0Date ?? f.allDate)}, the whole list by ${formatShort(f.allDate)}.`;
 }
 
 /**
  * System design for the switch: the syllabus in study order, ticked when he
- * can explain a topic without notes. The Saturday design block takes topics
- * from the top of this list, so the order here is the order of the weeks.
+ * can explain a topic without notes. The design blocks (after midnight on a
+ * weeknight, Saturday afternoon) take topics from the top of this list, so
+ * the order here is the order of the weeks.
  */
 export function DesignList() {
   const state = useAppState();

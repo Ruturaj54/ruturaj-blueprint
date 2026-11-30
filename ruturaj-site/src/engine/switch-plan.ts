@@ -2,7 +2,9 @@ import type { AppState } from '@/lib/schema';
 import { DESIGN_TOPICS } from '@/data/system-design';
 import { addDays, daysBetween, formatShort, TARGET_DATE } from './dates';
 import { courseProgress } from './courses';
-import { roleMinutesOn, STORY_MINUTES } from './extras';
+import { roleMinutesOn, sheetMinutesOn, STORY_MINUTES } from './extras';
+import { streamOpen } from './streams';
+import { sheetCoreDate } from './dsa-sheet';
 
 /**
  * The switch, planned around two years in his current role
@@ -148,37 +150,38 @@ export interface TrackEta {
   date: string | null;
 }
 
-export interface CourseScenario {
-  aiSprint: boolean;
+export interface SwitchForecast {
   course1: TrackEta;
   alpha: TrackEta;
-  /** The later of the two: when both are closed. */
-  both: string | null;
+  /** The DSA sheet's core (P0 and P1) problems. */
+  sheetCore: TrackEta;
+  designP0: TrackEta;
 }
 
 const COURSE1_TIER = 1;
 const ALPHA_TIER = 0;
 
-/** Course 1 and Java DSA (Alpha) forecasts with the AI sprint on or off. */
-export function courseScenario(state: AppState, aiSprint: boolean, today: string): CourseScenario {
-  const s = aiSprint === state.settings.aiSprint ? state : { ...state, settings: { ...state.settings, aiSprint } };
-  const courses = courseProgress(s);
+/**
+ * When each part of the switch closes at today's pace: Course 1 and Java DSA
+ * from the planner's own forecast, the sheet's core problems and the P0
+ * system design topics from a usual week of their blocks.
+ */
+export function switchForecast(state: AppState, today: string): SwitchForecast {
+  const courses = courseProgress(state);
   const eta = (tier: number): TrackEta => {
     const c = courses.find((x) => x.tier === tier);
     return c?.status === 'done' ? { done: true, date: today } : { done: false, date: c?.etaDate ?? null };
   };
-  const course1 = eta(COURSE1_TIER);
-  const alpha = eta(ALPHA_TIER);
-  const both = course1.date && alpha.date ? (course1.date > alpha.date ? course1.date : alpha.date) : null;
-  return { aiSprint, course1, alpha, both };
-}
-
-/** Both settings side by side, and which one closes both courses first (null when they tie). */
-export function sprintComparison(state: AppState, today: string): { on: CourseScenario; off: CourseScenario; better: boolean | null } {
-  const on = courseScenario(state, true, today);
-  const off = courseScenario(state, false, today);
-  const better = on.both && off.both && on.both !== off.both ? on.both < off.both : null;
-  return { on, off, better };
+  const dsaOpen = streamOpen(state, 'dsa');
+  const week = Array.from({ length: 7 }, (_, i) => sheetMinutesOn(state, addDays(today, i), dsaOpen));
+  const sheetDate = sheetCoreDate(state, today, week);
+  const design = designForecast(state, today);
+  return {
+    course1: eta(COURSE1_TIER),
+    alpha: eta(ALPHA_TIER),
+    sheetCore: { done: sheetDate === today, date: sheetDate },
+    designP0: { done: design.p0Done === design.p0Total, date: design.p0Date },
+  };
 }
 
 export interface DesignForecast {

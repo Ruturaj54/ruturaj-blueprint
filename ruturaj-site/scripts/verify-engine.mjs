@@ -18,7 +18,7 @@ const fresh = (extra = {}) =>
   E.parseState({
     program: { startedOn, phase: 'amazon', amazonWindowDays: 14, amazonExtendedDays: 0, ...(extra.program ?? {}) },
     amazon: { stage: 'awaiting_invite', oaDate: '2026-10-19', items: {}, extras: {}, solidTopics: [], ...(extra.amazon ?? {}) },
-    settings: { settingsVersion: 3, ...(extra.settings ?? {}) },
+    settings: { settingsVersion: 4, ...(extra.settings ?? {}) },
     ...(extra.rest ?? {}),
   });
 
@@ -33,21 +33,25 @@ check('before Start the day is 0', E.programInfo(E.parseState({}), TODAY).day, 0
 
 console.log('\n=== His day: the timetable he described on 23 Nov 2026 ===');
 const s = E.DEFAULT_SETTINGS;
-const wd = E.daySlots(s, 'weekday', 'morning');
-check('the weekday runs wake, run, office, own time, prep, freelance, dinner, lecture, walk, revise, sleep', wd.map((x) => x.id), ['wake', 'am-move', 'ready', 'office', 'settle', 'block1', 'freelance', 'dinner', 'block2', 'walk', 'block3', 'sleep']);
-check('times: run, home, prep, dinner, lecture, walk, lights out', [wd[1].start, wd[1].end, wd[4].start, wd[5].start, wd[7].start, wd[8].start, wd[9].start, wd[10].end], ['07:20', '08:15', '17:15', '17:30', '20:15', '21:00', '22:15', '23:45']);
-check('weekday study is prep 120 + lecture 75', E.studyCapacity(s, 'weekday', 'morning'), 195);
-check('the lecture block is 75 minutes', E.roleCapacity(s, 'weekday', 'lecture', 'morning'), 75);
-check('freelance off gives block 1 the time to dinner', E.studyCapacity({ ...s, freelanceEnabled: false }, 'weekday', 'morning'), 240);
-check('the revise-and-plan block holds no items', wd.find((x) => x.id === 'block3')?.capacity, 0);
+const wd = E.daySlots(s, 'weekday', 'evening');
+const at = (id) => wd.find((x) => x.id === id);
+check('the weekday: wake, workout, office, home, AI, run, dinner, Java DSA, sheet, walk, AI, design, revise, sleep', wd.map((x) => x.id), ['wake', 'am-workout', 'ready', 'office', 'settle', 'block1', 'pm-run', 'dinner', 'block2', 'sheet', 'walk', 'night-ai', 'night-design', 'block3', 'sleep']);
+check('times: workout, office out, AI, run, dinner, DSA, sheet, walk, night AI, design, lights out', [at('am-workout').start, at('office').end, at('block1').start, at('pm-run').start, at('dinner').start, at('block2').start, at('sheet').start, at('walk').start, at('night-ai').start, at('night-design').start, at('block3').end], ['09:10', '17:00', '17:30', '19:30', '20:30', '21:15', '22:30', '23:15', '00:00', '01:00', '02:00']);
+check('weekday study: AI 120 + 60, Java DSA 75, sheet 45, design 45', E.studyCapacity(s, 'weekday', 'evening'), 345);
+check('the AI track owns three hours on a weekday', E.trackRoles('ai', 'weekday').reduce((n, r) => n + E.roleCapacity(s, 'weekday', r, 'evening'), 0), 180);
+check('Java DSA owns the 75-minute lecture block', E.roleCapacity(s, 'weekday', 'lecture', 'evening'), 75);
+check('the weekend freelance switch leaves a weekday alone', E.studyCapacity({ ...s, freelanceEnabled: false }, 'weekday', 'evening'), 345);
+check('the revise-and-plan block holds no items', at('block3')?.capacity, 0);
 const satSlots = E.daySlots(s, 'saturday', 'morning').filter((x) => x.capacity > 0);
 check('Saturday capacity is the sum of its study blocks', E.studyCapacity(s, 'saturday', 'morning'), satSlots.reduce((n, x) => n + x.capacity, 0));
 check('Saturday blocks', satSlots.map((x) => [x.id, x.capacity]), [['sat-a', 180], ['sat-design', 120], ['sat-c', 60]]);
-check('Sunday blocks', E.daySlots(s, 'sunday', 'morning').filter((x) => x.capacity > 0).map((x) => [x.id, x.capacity]), [['sun-a', 180], ['sun-mock', 120], ['sun-lecture', 60]]);
+check('Sunday blocks: Java DSA then a timed sheet hour', E.daySlots(s, 'sunday', 'morning').filter((x) => x.capacity > 0).map((x) => [x.id, x.capacity]), [['sun-a', 180], ['sun-mock', 60], ['sun-sheet', 60], ['sun-lecture', 60]]);
+check('no empty block survives a late weekend wake', E.daySlots(s, 'sunday', 'morning').every((x) => x.kind === 'sleep' || x.start !== x.end), true);
 check('every day type has the evening walk', ['weekday', 'saturday', 'sunday'].map((t) => E.daySlots(s, t, 'morning').some((x) => x.kind === 'walk')), [true, true, true]);
-check('weekday sleep is 7.5 hours with the 07:15 wake', E.weekdaySleepHours(s), 7.5);
-check('a rest morning swaps the run for a stretch', E.daySlots(s, 'weekday', 'rest').map((x) => x.id).slice(0, 3), ['wake', 'am-rest', 'ready']);
-check('after prep the 17:30 block is the AI track', E.daySlots(s, 'weekday', 'morning', 'general').find((x) => x.id === 'block1')?.label, 'AI track — revise, then the next module');
+check('weekday sleep is 7 hours, 02:00 to 09:00', E.weekdaySleepHours(s), 7);
+check('a rest evening swaps the run for a stretch', E.daySlots(s, 'weekday', 'rest').map((x) => x.id).slice(5, 8), ['block1', 'pm-rest', 'dinner']);
+check('the home workout stays on a rest day', E.daySlots(s, 'weekday', 'rest').some((x) => x.kind === 'workout'), true);
+check('after prep the 17:30 block is the AI track', E.daySlots(s, 'weekday', 'evening', 'general').find((x) => x.id === 'block1')?.label, 'AI track — revise, then the next module');
 
 console.log('\n=== The prep planner ===');
 const plan = E.buildAmazonDay(fresh(), TODAY);
@@ -56,9 +60,10 @@ truthy('the plan is not empty', plan.planned.length > 0);
 truthy('total minutes fit the budget', plan.totalMinutes <= plan.budget);
 truthy('at least one P0 item', plan.planned.some((p) => p.tier === 'P0'));
 truthy('every item has a reason', plan.planned.every((p) => p.reason.length > 0));
-check('prep capacity leaves the lecture block alone', [plan.capacity, E.prepCapacity(fresh(), TODAY)], [120, 120]);
-check('the budget is 85% of the prep block', plan.budget, Math.round(120 * 0.85));
-check('with the lecture off, prep gets block 2 too', E.buildAmazonDay(fresh({ settings: { parallelLecture: false } }), TODAY).capacity, 195);
+check('prep capacity: block 1, the sheet hour and the night hour, not the lecture or design', [plan.capacity, E.prepCapacity(fresh(), TODAY)], [225, 225]);
+check('the budget is 85% of that', plan.budget, Math.round(225 * 0.85));
+check('with the lecture off, prep gets block 2 too', E.buildAmazonDay(fresh({ settings: { parallelLecture: false } }), TODAY).capacity, 300);
+check('no DSA sheet while prep is the programme: its own set holds those problems', E.todayWork(fresh(), TODAY).extras.filter((e) => e.kind === 'sheet').length, 0);
 
 const tight = E.buildAmazonDay(fresh({ program: { amazonWindowDays: 7 } }), TODAY);
 truthy('a 7-day window keeps the floor at P0 or P1', tight.tierFloor === 'P0' || tight.tierFloor === 'P1');
@@ -96,19 +101,18 @@ console.log('\n=== Today’s numbers, dinners, rest days ===');
   check('Monday is egg bhurji, Sunday is rajma or chole', [E.dinnerFor('2026-11-23').id, E.dinnerFor('2026-11-29').id], ['egg-bhurji', 'rajma-curd']);
   check('every dinner is vegetarian or eggs', E.PROTEIN_DINNERS.every((d) => !/chicken|fish|mutton|meat|prawn/i.test(d.name + d.plate)), true);
   const ov = E.parseState({ exerciseOverrides: { '2026-11-24': 'evening', '2026-11-25': 'rest', '2026-11-28': 'evening' } });
-  check('a weekday can move its run to the evening; rest stays; weekends stay morning', [E.exerciseSlotFor(ov, '2026-11-24'), E.exerciseSlotFor(ov, '2026-11-25'), E.exerciseSlotFor(ov, '2026-11-28')], ['evening', 'rest', 'morning']);
+  check('weekday runs are in the evening; rest stays; weekends run in the morning', [E.exerciseSlotFor(ov, '2026-11-24'), E.exerciseSlotFor(ov, '2026-11-25'), E.exerciseSlotFor(ov, '2026-11-28')], ['evening', 'rest', 'morning']);
   const pm = E.daySlots(E.DEFAULT_SETTINGS, 'weekday', 'evening');
   const pmSlot = (id) => pm.find((x) => x.id === id);
-  check('evening run: 17:15–18:00 after the office, block 1 from 18:00', [pmSlot('pm-move')?.start, pmSlot('pm-move')?.end, pmSlot('block1')?.start, pmSlot('block1')?.capacity], ['17:15', '18:00', '18:00', 90]);
-  check('…and the morning says the run moved', [pm.some((x) => x.id === 'am-moved'), pm.some((x) => x.id === 'am-move')], [true, false]);
+  check('the run is 19:30 to 20:30, between block 1 and dinner', [pmSlot('pm-run')?.start, pmSlot('pm-run')?.end, pmSlot('block1')?.end, pmSlot('dinner')?.start], ['19:30', '20:30', '19:30', '20:30']);
 }
 
-console.log('\n=== Settings v3: an older timetable takes his new day, preferences stay ===');
+console.log('\n=== Settings v4: an older timetable takes his new day, preferences stay ===');
 {
-  const old = E.parseState({ settings: { settingsVersion: 2, wakeTime: '07:00', eveningEmailTime: '17:00', emailEnabled: false, dsaTargetPerDay: 4, theme: 'dark' } });
-  check('timetable and mail times reset to the new defaults', [old.settings.wakeTime, old.settings.officeEnd, old.settings.morningEmailTime, old.settings.eveningEmailTime], ['07:15', '17:15', '07:45', '17:15']);
-  check('preferences survive', [old.settings.emailEnabled, old.settings.dsaTargetPerDay, old.settings.theme], [false, 4, 'dark']);
-  check('a v3 blob keeps its own times', E.parseState({ settings: { settingsVersion: 3, wakeTime: '07:30', walkTargetKm: 6 } }).settings.wakeTime, '07:30');
+  const old = E.parseState({ settings: { settingsVersion: 3, wakeTime: '07:15', eveningEmailTime: '17:00', emailEnabled: false, dsaTargetPerDay: 4, theme: 'dark', walkTargetKm: 6, twoYearMark: '2027-01-18' } });
+  check('timetable and mail times reset to the new defaults', [old.settings.wakeTime, old.settings.officeEnd, old.settings.morningEmailTime, old.settings.eveningEmailTime], ['09:00', '17:00', '08:45', '17:15']);
+  check('preferences survive, with the walk target and the switch dates', [old.settings.emailEnabled, old.settings.dsaTargetPerDay, old.settings.theme, old.settings.walkTargetKm, old.settings.twoYearMark], [false, 4, 'dark', 6, '2027-01-18']);
+  check('a v4 blob keeps its own times', E.parseState({ settings: { settingsVersion: 4, wakeTime: '08:30', walkTargetKm: 6 } }).settings.wakeTime, '08:30');
   check('the target is the end of February 2027', E.TARGET_DATE, '2027-02-28');
 }
 
@@ -154,10 +158,10 @@ console.log('\n=== Epoch 7: the 29 Nov restart ===');
   check('the prep tracker survives', Object.keys(r.amazon.items), ['two-sum']);
   check('Day 1 is today; the roadmap starts today; prep is paused', [r.program.startedOn, r.program.generalStartedOn, r.program.phase, r.program.amazonPausedOn], [RESTART, RESTART, 'general', RESTART]);
   check('work, labs, weight and preferences survive', [r.work.length, r.health.labs.length, Object.keys(r.health.weight).length, r.settings.emailEnabled, r.settings.dsaTargetPerDay, r.settings.walkTargetKm], [1, 1, 1, false, 4, 6]);
-  check('the morning moves: wake 07:15, warm-up 07:20, back by 08:15', [r.settings.wakeTime, r.settings.exerciseStart, r.settings.exerciseEnd], ['07:15', '07:20', '08:15']);
+  check('the timetable is his new day: wake 09:00, home workout 09:10 to 09:40', [r.settings.wakeTime, r.settings.exerciseStart, r.settings.exerciseEnd], ['09:00', '09:10', '09:40']);
   check('restarted at 15:20: the afternoon is a kickoff from 15:15', r.program.kickoff, { date: RESTART, from: '15:15' });
   check('restarted at 09:00: no kickoff', E.freshForNewEpoch(old, RESTART, at('09:00')).program.kickoff ?? null, null);
-  check('restarted at 19:45: too close to dinner for a kickoff', E.freshForNewEpoch(old, RESTART, at('19:45')).program.kickoff ?? null, null);
+  check('restarted at 20:00: too close to dinner for a kickoff', E.freshForNewEpoch(old, RESTART, at('20:00')).program.kickoff ?? null, null);
   check('a never-written blob stays not started', Boolean(E.freshForNewEpoch(E.parseState({}), RESTART, at('15:20')).program.startedOn), false);
   check('an epoch-5 blob does not bring its old ticks back', Object.keys(E.freshForNewEpoch(E.parseState({ dataEpoch: 5, updatedAt: '2026-11-01T00:00:00.000Z', foundation: { 'ap-03': true } }), RESTART, at('15:20')).foundation).length, 0);
   check('programInfo is Day 1 today, prep paused', [E.programInfo(r, RESTART).day, E.programInfo(r, RESTART).amazonPaused], [1, true]);
@@ -169,23 +173,24 @@ console.log('\n=== Epoch 7: the 29 Nov restart ===');
   const day1 = E.todayWork(r, RESTART);
   check('the restart day is the kickoff timetable', E.dayTypeFor(r, RESTART), 'kickoff');
   check('Day 1 revises the last two modules before the restart', day1.general.recall?.modules, ['Python Fundamentals Part 1 (4)', 'Python Fundamentals Part 2 (5)']);
-  check('order: revision, two AI modules, then Java DSA', day1.items.map((i) => i.kind), ['recall', 'ai', 'ai', 'alpha']);
+  check('order: revision, three AI modules, then Java DSA', day1.items.map((i) => i.kind), ['recall', 'ai', 'ai', 'ai', 'alpha', 'alpha']);
   check('the AI track starts where the ticks stop', day1.items[1].id, 'ap-06');
-  check('the DSA track starts at Alpha part 1', day1.items[3].id, 'al-01');
+  check('the DSA track starts at Alpha part 1', day1.items.find((i) => i.kind === 'alpha')?.id, 'al-01');
   check('no separate problem count while Alpha runs', day1.general.dsa.active, false);
   const k = E.buildSchedule(E.scheduleSettingsFor(r, RESTART), day1.items, 'kickoff', 'morning', 'general');
   const block = (id) => k.slots.find((x) => x.id === id);
-  check('kickoff blocks from 15:15; Java DSA in the 21:00 block', [block('k-a').start, block('k-b').start, block('k-night').start], ['15:15', '17:45', '21:00']);
-  check('revision and AI fill the afternoon; Java DSA the night', [block('k-a').items.map((i) => i.kind), block('k-night').items.map((i) => i.kind)], [['recall', 'ai'], ['alpha']]);
+  check('kickoff blocks from 15:15; Java DSA in the 21:15 block', [block('k-a').start, block('k-b').start, block('k-night').start], ['15:15', '17:45', '21:15']);
+  check('revision and AI fill the afternoon; Java DSA the night', [block('k-a').items.map((i) => i.kind), block('k-night').items.map((i) => i.kind)], [['recall', 'ai'], ['alpha', 'alpha']]);
   check('nothing overflows on Day 1', k.overflow.length, 0);
-  check('lights out 23:45, up at 07:15', [k.slots.at(-1).start, k.slots.at(-1).end], ['23:45', '07:15']);
+  check('a short night on the restart day: lights out 00:30, up at 09:00', [k.slots.at(-1).start, k.slots.at(-1).end], ['00:30', '09:00']);
 
   const mon = E.todayWork(r, '2026-11-30');
-  check('AI sprint weekday: revise, then two AI modules across both blocks', mon.items.map((i) => i.kind), ['recall', 'ai', 'ai']);
-  const monSched = E.buildSchedule(E.scheduleSettingsFor(r, '2026-11-30'), mon.items, 'weekday', 'morning', 'general');
-  check('the second module takes the lecture block', monSched.slots.find((x) => x.id === 'block2').items.map((i) => i.kind), ['ai']);
-  const noSprint = { ...r, settings: { ...r.settings, aiSprint: false } };
-  check('sprint off: Java DSA gets the lecture block every night', E.todayWork(noSprint, '2026-11-30').items.map((i) => i.kind), ['recall', 'ai', 'alpha']);
+  check('a weekday: revise, AI, Java DSA, the sheet, a design topic', [...new Set(mon.items.map((i) => i.kind))], ['recall', 'ai', 'alpha', 'sheet', 'design']);
+  const monSched = E.buildSchedule(E.scheduleSettingsFor(r, '2026-11-30'), mon.items, 'weekday', 'evening', 'general');
+  const monBlock = (id) => monSched.slots.find((x) => x.id === id).items.map((i) => i.kind);
+  check('block 1 revises then a module; the hour after midnight takes the next one', [monBlock('block1'), monBlock('night-ai')], [['recall', 'ai'], ['ai']]);
+  check('Java DSA at 21:15, the sheet after it, system design after midnight', [monBlock('block2'), monBlock('sheet'), monBlock('night-design')], [['alpha', 'alpha'], ['sheet', 'sheet'], ['design']]);
+  check('what does not fit continues tomorrow instead of crossing tracks', monSched.overflow.map((i) => i.kind).sort(), ['ai', 'alpha']);
   check('Sunday keeps Java DSA in the timed block', E.todayWork(r, '2026-12-06').items.filter((i) => i.kind === 'alpha').length > 0, true);
 
   // Ticking keeps the item in today's plan instead of pulling the next one in.
@@ -193,7 +198,7 @@ console.log('\n=== Epoch 7: the 29 Nov restart ===');
   ticked.foundation['ap-06'] = true;
   ticked.days[RESTART] = { planned: day1.plannedIds, completed: ['ap-06', 'recall'] };
   check('a module ticked today stays in today’s list', E.todayWork(ticked, RESTART).items.map((i) => i.id), day1.items.map((i) => i.id));
-  check('revision and one module done is 2 of 4 planned', E.dayScore(ticked, RESTART), 50);
+  check('revision and one module done is 2 of 6 planned', E.dayScore(ticked, RESTART), 33);
   const next = E.todayWork(ticked, '2026-11-30');
   check('tomorrow revises what was ticked today', next.general.recall?.modules, ['Python Fundamentals Part 3 (6)']);
   check('tomorrow carries the unticked AI module first', next.items.find((i) => i.kind === 'ai')?.id, 'ap-07');
@@ -201,9 +206,7 @@ console.log('\n=== Epoch 7: the 29 Nov restart ===');
   console.log('\n=== The 30-day goal for Apna AI/ML ===');
   const goal = E.course1Goal(r, 1);
   check('the goal is Day 30, 28 Dec', [goal.goalDay, goal.goalDate], [30, '2026-12-28']);
-  // Saturday afternoon is system design now, so the sprint lands about a week after the goal.
-  truthy('with the sprint, Course 1 lands within ten days of the goal', goal.etaDay !== null && goal.etaDay <= 40);
-  truthy('without it, it lands well after', E.course1Goal(noSprint, 1).etaDay > goal.etaDay + 5);
+  truthy('three hours of AI a day lands Course 1 within a week of the goal', goal.etaDay !== null && goal.etaDay <= 37);
   const courses = E.courseProgress(r, 1);
   check('both tracks start active', courses.filter((c) => c.status === 'active').map((c) => c.tier), [1, 0]);
   truthy('5ME is forecast after Apna', courses.find((c) => c.tier === 2).etaDay > goal.etaDay);
@@ -222,7 +225,7 @@ console.log('\n=== Epoch 7: the 29 Nov restart ===');
   const skip = structuredClone(r);
   skip.dayEdits = { [MON]: { skipped: ['block2'] } };
   const skipSched = E.scheduleFor(skip, MON, E.todayWork(skip, MON).items);
-  check('a skipped lecture block keeps its time and holds nothing', [slotOf(skipSched.slots, 'block2').skipped, slotOf(skipSched.slots, 'block2').start, slotOf(skipSched.slots, 'block2').items.length], [true, '21:00', 0]);
+  check('a skipped lecture block keeps its time and holds nothing', [slotOf(skipSched.slots, 'block2').skipped, slotOf(skipSched.slots, 'block2').start, slotOf(skipSched.slots, 'block2').items.length], [true, '21:15', 0]);
   const firstAi = mon.items.find((i) => i.kind === 'ai');
   const pin = structuredClone(r);
   pin.dayEdits = { [MON]: { moves: { [firstAi.id]: 'block2' } } };
@@ -247,7 +250,7 @@ console.log('\n=== Epoch 7: the 29 Nov restart ===');
 
   console.log('\n=== Focus mode: one task at a time, a timer that survives a reload ===');
   const fq = E.focusQueue(r, MON);
-  check('the queue runs in timetable order: revise, then the AI modules', fq.map((i) => i.kind), mon.items.map((i) => i.kind));
+  check('the queue runs in timetable order: revise, AI, Java DSA, the sheet, AI again, design', fq.map((i) => i.kind), ['recall', 'ai', 'alpha', 'alpha', 'sheet', 'sheet', 'ai', 'design']);
   check('every task has a reason and nothing is done yet', [fq.every((i) => i.reason.length > 0), fq.some((i) => i.done)], [true, false]);
   const f = structuredClone(r);
   const t0 = Date.parse('2026-11-30T12:00:00Z');

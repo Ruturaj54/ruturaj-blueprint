@@ -18,6 +18,7 @@ const DOT: Record<SlotItem['kind'], string> = {
   recall: 'bg-warn',
   design: 'bg-amazon',
   story: 'bg-warn',
+  sheet: 'bg-dsa',
 };
 
 /**
@@ -55,7 +56,7 @@ export function SlotItemList({
                     ? `${formatHM(item.minutes)} of ${formatHM(item.totalMinutes)}`
                     : formatHM(item.minutes)}
                 </Chip>
-                <Chip tone={item.kind === 'dsa' || item.kind === 'lecture' ? 'info' : item.kind === 'revision' ? 'warn' : 'default'}>{item.context}</Chip>
+                <Chip tone={item.kind === 'dsa' || item.kind === 'lecture' ? 'info' : item.kind === 'sheet' ? 'dsa' : item.kind === 'revision' ? 'warn' : 'default'}>{item.context}</Chip>
                 {item.pinned && (
                   <Chip tone="accent">
                     <Pin size={11} />
