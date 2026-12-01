@@ -51,12 +51,16 @@ export const STATE_VERSION = 3;
  * the day the app is next opened; surprise prep pauses so the courses come
  * first. See freshForNewEpoch in restart.ts.
  *
- * Epoch 8 (1 Dec 2026): December starts clean, as he asked. Day 1 is the day
- * the app (or the next mail) first reads it; course ticks, the sheets, the
- * prep tracker and every real-life record stay; the restart day's own log
- * stays too, so anything ticked that morning still counts.
+ * Epoch 8 (1 Dec 2026): December starts clean, as he asked. Day 1 is 1 Dec
+ * (EPOCH_DAY1), even for a copy that first reads the new version later (the
+ * Home Screen app keeps its own storage, a browser left closed, the mails
+ * before any device has synced); course ticks, the sheets, the prep tracker
+ * and every real-life record stay, and so do the logs from Day 1 on.
  */
 export const DATA_EPOCH = 8;
+
+/** Day 1 of the current epoch: a copy restarted on a later date still starts here. */
+export const EPOCH_DAY1 = '2026-12-01';
 
 /* ---------- program: Day 1, phases ---------------------------------------- */
 

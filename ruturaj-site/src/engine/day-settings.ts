@@ -1,7 +1,7 @@
 import type { AppState, Settings } from '@/lib/schema';
 import type { DayType } from '@/data/routine';
 import { FOUNDATION_SUBJECTS } from '@/data/foundation';
-import { officeHoursRestart } from '@/lib/restart';
+import { weekdayRestart } from '@/lib/restart';
 import { weekdayOf } from './dates';
 
 /*
@@ -21,11 +21,11 @@ export function dayTypeOf(iso: string): DayType {
 
 /**
  * The restart kickoff that applies on `iso`, if any. One stored for a weekday
- * before block 1 is ignored: the usual evening is still ahead.
+ * is ignored: the usual evening, block 1 at 17:30, is the right day.
  */
 export function kickoffOn(state: AppState, iso: string): { date: string; from: string } | undefined {
   const k = state.program.kickoff;
-  return k?.date === iso && !officeHoursRestart(iso, k.from, state.settings) ? k : undefined;
+  return k?.date === iso && !weekdayRestart(iso) ? k : undefined;
 }
 
 /** The day type with the restart kickoff applied. */

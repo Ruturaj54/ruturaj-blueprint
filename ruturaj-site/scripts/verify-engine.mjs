@@ -174,9 +174,20 @@ console.log('\n=== The restart epochs: Day 1 is the day the new epoch is first r
   const TUE = '2026-12-01';
   const atTue = (hhmm) => new Date(`${TUE}T${hhmm}:00+05:30`);
   check('a weekday restart at 16:45, still at the office: no kickoff', E.freshForNewEpoch(old, TUE, atTue('16:45')).program.kickoff ?? null, null);
-  check('a weekday restart at 18:10, after block 1 began: a kickoff from 18:00', E.freshForNewEpoch(old, TUE, atTue('18:10')).program.kickoff, { date: TUE, from: '18:00' });
-  const stored = { ...E.freshForNewEpoch(old, TUE, atTue('09:00')), program: { ...E.freshForNewEpoch(old, TUE, atTue('09:00')).program, kickoff: { date: TUE, from: '16:45' } } };
-  check('a stored 16:45 kickoff on a weekday is ignored: block 1 at 17:30', [E.dayTypeFor(stored, TUE), E.slotsFor(stored, TUE).find((x) => x.id === 'block1')?.start], ['weekday', '17:30']);
+  check('a weekday restart at 18:10, after block 1 began: still no kickoff', E.freshForNewEpoch(old, TUE, atTue('18:10')).program.kickoff ?? null, null);
+  const base = E.freshForNewEpoch(old, TUE, atTue('09:00'));
+  const storedAt = (from) => ({ ...base, program: { ...base.program, kickoff: { date: TUE, from } } });
+  const block1 = (st) => [E.dayTypeFor(st, TUE), E.slotsFor(st, TUE).find((x) => x.id === 'block1')?.start];
+  check('stored weekday kickoffs from 16:45 and 18:15 are ignored: block 1 at 17:30', [block1(storedAt('16:45')), block1(storedAt('18:15'))], [['weekday', '17:30'], ['weekday', '17:30']]);
+  const WED = '2026-12-02';
+  const lateCopy = E.freshForNewEpoch(
+    E.parseState({ ...old, days: { ...old.days, [TUE]: { planned: ['ap-06'], completed: ['ap-06'] }, [WED]: { planned: ['ap-07'], completed: [] } } }),
+    WED,
+    new Date(`${WED}T18:30:00+05:30`),
+  );
+  check('a copy first opened on Wed 2 Dec keeps Day 1 on 1 Dec, and no kickoff', [lateCopy.program.startedOn, lateCopy.program.generalStartedOn, lateCopy.program.kickoff ?? null], [TUE, TUE, null]);
+  check('and keeps its logs from Day 1 on, not the older ones', Object.keys(lateCopy.days).sort(), [TUE, WED]);
+  check('so 2 Dec is Day 2 there too', E.programInfo(lateCopy, WED).day, 2);
   check('a never-written blob stays not started', Boolean(E.freshForNewEpoch(E.parseState({}), RESTART, at('15:20')).program.startedOn), false);
   check('an epoch-5 blob does not bring its old ticks back', Object.keys(E.freshForNewEpoch(E.parseState({ dataEpoch: 5, updatedAt: '2026-11-01T00:00:00.000Z', foundation: { 'ap-03': true } }), RESTART, at('15:20')).foundation).length, 0);
   check('programInfo is Day 1 today, prep paused', [E.programInfo(r, RESTART).day, E.programInfo(r, RESTART).amazonPaused], [1, true]);

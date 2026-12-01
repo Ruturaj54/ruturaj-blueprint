@@ -41,6 +41,7 @@ var PREFERENCE_KEYS = ["emailEnabled", "dsaTargetPerDay", "deepWorkMinutes", "na
 // src/lib/schema.ts
 var STATE_VERSION = 3;
 var DATA_EPOCH = 8;
+var EPOCH_DAY1 = "2026-12-01";
 var PREP_WINDOW_DAYS = 28;
 var DEFAULT_PROGRAM = {
   phase: "amazon",
@@ -442,16 +443,15 @@ var minutesOf = (t2, fallback) => {
   const [h, m] = t2.split(":").map(Number);
   return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : fallback;
 };
-function officeHoursRestart(date, from, settings) {
+function weekdayRestart(date) {
   const dow = weekdayOf(date);
-  return dow >= 1 && dow <= 5 && minutesOf(from, 0) <= minutesOf(settings.studyBlock1Start, 17 * 60 + 30);
+  return dow >= 1 && dow <= 5;
 }
 function kickoffFor(now, today, settings) {
-  if (todayISO(now) !== today) return void 0;
+  if (todayISO(now) !== today || weekdayRestart(today)) return void 0;
   const dinner = minutesOf(settings.dinnerStart, 20 * 60 + 30);
   const from = Math.floor(istMinutes(now) / 15) * 15;
   if (from < 12 * 60 || from > dinner - 45) return void 0;
-  if (officeHoursRestart(today, hhmm(from), settings)) return void 0;
   return { date: today, from: hhmm(from) };
 }
 function freshForNewEpoch(from, today = todayISO(), now = /* @__PURE__ */ new Date()) {
@@ -469,19 +469,19 @@ function freshForNewEpoch(from, today = todayISO(), now = /* @__PURE__ */ new Da
     if (from.foundationOverride) fresh.foundationOverride = true;
   }
   keepRecords(fresh, from);
-  const todayLog = from.days[today];
-  if (todayLog) fresh.days[today] = structuredClone(todayLog);
+  const day1 = today > EPOCH_DAY1 ? EPOCH_DAY1 : today;
+  for (const [date, log] of Object.entries(from.days)) if (date >= day1 && date <= today) fresh.days[date] = structuredClone(log);
   const { amazonCompletedOn: _done, kickoff: _kick, ...program } = from.program;
   fresh.program = {
     ...program,
     amazonWindowDays: from.program.amazonWindowDays || PREP_WINDOW_DAYS,
     amazonExtendedDays: 0,
-    startedOn: today,
+    startedOn: day1,
     phase: "general",
-    generalStartedOn: today,
-    amazonPausedOn: today
+    generalStartedOn: day1,
+    amazonPausedOn: day1
   };
-  const kickoff = kickoffFor(now, today, fresh.settings);
+  const kickoff = day1 === today ? kickoffFor(now, today, fresh.settings) : void 0;
   if (kickoff) fresh.program.kickoff = kickoff;
   return fresh;
 }
@@ -7469,7 +7469,7 @@ function dayTypeOf(iso2) {
 }
 function kickoffOn(state, iso2) {
   const k = state.program.kickoff;
-  return k?.date === iso2 && !officeHoursRestart(iso2, k.from, state.settings) ? k : void 0;
+  return k?.date === iso2 && !weekdayRestart(iso2) ? k : void 0;
 }
 function dayTypeFor(state, iso2) {
   return kickoffOn(state, iso2) ? "kickoff" : dayTypeOf(iso2);

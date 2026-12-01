@@ -4,6 +4,7 @@ import {
   DEFAULT_SETTINGS,
   DEFAULT_AMAZON,
   DEFAULT_PROGRAM,
+  EPOCH_DAY1,
   PREP_WINDOW_DAYS,
   type AppState,
   type Program,
@@ -36,33 +37,33 @@ const minutesOf = (t: string, fallback: number): number => {
 };
 
 /**
- * True when a restart at `from` on `date` falls at or before block 1 on a
- * weekday: he is still at the office, and the usual evening already starts
- * after it, so the day keeps its usual timetable (1 Dec 2026 showed block 1
- * at 16:45 because the app was opened at work).
+ * True on Monday to Friday: an office day, whose usual evening (block 1 at
+ * 17:30) is the right timetable whenever the app is opened. On 1 Dec 2026 one
+ * copy was first opened at 16:45 and another at 18:15, and each rebuilt the
+ * day from that minute; he wants 17:30 either way.
  */
-export function officeHoursRestart(date: string, from: string, settings: Pick<Settings, 'studyBlock1Start'>): boolean {
+export function weekdayRestart(date: string): boolean {
   const dow = weekdayOf(date);
-  return dow >= 1 && dow <= 5 && minutesOf(from, 0) <= minutesOf(settings.studyBlock1Start, 17 * 60 + 30);
+  return dow >= 1 && dow <= 5;
 }
 
 /**
- * The rest of the restart day as study, when the restart happens in the
- * afternoon. Before noon the normal day still has its blocks ahead; too close
- * to dinner there is no room for a block, and on a weekday before block 1 the
- * usual evening is still ahead, so none of them gets a kickoff.
+ * The rest of the restart day as study, when the restart happens on a
+ * weekend afternoon. Before noon the normal day still has its blocks ahead;
+ * too close to dinner there is no room for a block; a weekday keeps its usual
+ * evening. None of them gets a kickoff.
  */
 export function kickoffFor(now: Date, today: string, settings: Settings): Program['kickoff'] {
-  if (todayISO(now) !== today) return undefined;
+  if (todayISO(now) !== today || weekdayRestart(today)) return undefined;
   const dinner = minutesOf(settings.dinnerStart, 20 * 60 + 30);
   const from = Math.floor(istMinutes(now) / 15) * 15;
   if (from < 12 * 60 || from > dinner - 45) return undefined;
-  if (officeHoursRestart(today, hhmm(from), settings)) return undefined;
   return { date: today, from: hhmm(from) };
 }
 
 /**
- * A restart epoch (29 Nov 2026, then 1 Dec 2026): today is Day 1.
+ * A restart epoch (29 Nov 2026, then 1 Dec 2026): Day 1 is the epoch's date
+ * (EPOCH_DAY1), or today when that is earlier.
  *
  * Forgotten, so the record starts clean: day logs, DSA attempts, deep-work
  * sessions, habits, praise, weekly reviews, rest-day overrides. Kept: course
@@ -88,20 +89,22 @@ export function freshForNewEpoch(from: AppState, today: string = todayISO(), now
     if (from.foundationOverride) fresh.foundationOverride = true;
   }
   keepRecords(fresh, from);
-  // The restart day itself is already Day 1: what he ticked before the new version loaded still counts.
-  const todayLog = from.days[today];
-  if (todayLog) fresh.days[today] = structuredClone(todayLog);
+  // Day 1 is the epoch's own date, even when this copy first opens the new version later.
+  const day1 = today > EPOCH_DAY1 ? EPOCH_DAY1 : today;
+  // What he ticked from Day 1 on, before this copy loaded the new version, still counts.
+  for (const [date, log] of Object.entries(from.days)) if (date >= day1 && date <= today) fresh.days[date] = structuredClone(log);
   const { amazonCompletedOn: _done, kickoff: _kick, ...program } = from.program;
   fresh.program = {
     ...program,
     amazonWindowDays: from.program.amazonWindowDays || PREP_WINDOW_DAYS,
     amazonExtendedDays: 0,
-    startedOn: today,
+    startedOn: day1,
     phase: 'general',
-    generalStartedOn: today,
-    amazonPausedOn: today,
+    generalStartedOn: day1,
+    amazonPausedOn: day1,
   };
-  const kickoff = kickoffFor(now, today, fresh.settings);
+  // Only the restart day itself can become a kickoff day.
+  const kickoff = day1 === today ? kickoffFor(now, today, fresh.settings) : undefined;
   if (kickoff) fresh.program.kickoff = kickoff;
   return fresh;
 }

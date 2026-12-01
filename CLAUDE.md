@@ -24,14 +24,18 @@ session (`exerciseOverrides[date] = 'evening'`), and any day can be a planned re
 
 **Day 1 is 1 Dec 2026 (epoch 8)**, the clean December start he asked for: day logs
 before it were cleared, course ticks, the sheets, the tracker and real-life records kept.
+A copy that first opens the new version later (the Home Screen app has its own storage,
+a browser left closed, a mail before any device synced) still starts on 1 Dec
+(`EPOCH_DAY1`) and keeps its logs from that day on.
 
 **Since 29 Nov 2026 (epoch 7) surprise prep is paused, not finished**
 (`program.amazonPausedOn`): the courses are the daily programme and prep resumes in
 one tap with every log intact. Since 30 Nov 2026 it is out of the navigation (the
-tracker opens from Settings); its LeetCode problems are the **DSA sheet**. An
-afternoon restart turns the rest of that day into study blocks (`program.kickoff`),
-except on a weekday at or before block 1: he is at the office and the usual evening is
-still ahead (`officeHoursRestart`; a stored one is ignored, as on 1 Dec 2026).
+tracker opens from Settings); its LeetCode problems are the **DSA sheet**. A
+weekend-afternoon restart turns the rest of that day into study blocks
+(`program.kickoff`). A weekday never does: block 1 stays at 17:30 whenever the app is
+opened (`weekdayRestart`; a stored one is ignored, as on 1 Dec 2026, when one copy first
+opened at 16:45 and another at 18:15).
 
 **The day is editable, the usual day is not touched.** `state.dayEdits[date]`
 (`src/engine/day-edit.ts`) holds one day's changes: a block's new start (the block
