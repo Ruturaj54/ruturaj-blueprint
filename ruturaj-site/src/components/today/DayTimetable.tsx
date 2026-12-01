@@ -50,8 +50,8 @@ export function DayTimetable({ items, date }: { items: SlotItem[]; date: string 
   useTimetableReveal(useCallback(() => setOpen(true), []));
 
   const live = view === todayType;
-  // A preview of another day type assumes its usual run: the evening on a weekday, the morning at the weekend.
-  const exercise: ExerciseSlot = live ? exerciseSlotFor(state, date) : view === 'weekday' ? 'evening' : 'morning';
+  // A preview of another day type assumes its usual run, in the morning.
+  const exercise: ExerciseSlot = live ? exerciseSlotFor(state, date) : 'morning';
   const schedule = live ? scheduleFor(state, date, items) : buildSchedule(scheduleSettingsFor(state, date), items, view, exercise, dayModeFor(state, date));
   const edited = Boolean(dayEditFor(state, date));
   const slots = withDinner(schedule.slots, date, state.settings.walkTargetKm);

@@ -29,7 +29,7 @@ export { amazonSummary, amazonLoggedOn } from '@/engine/amazon-stats';
 export { AMAZON_ITEMS, amazonItem, revisionsDue } from '@/engine/amazon';
 export { AMAZON_DAYS, AMAZON_DAYOF, lcUrl } from '@/data/amazon';
 export { buildSchedule, daySlots, studyCapacity, roleCapacity, trackRoles, dayTypeOf, dayTypeFor, scheduleSettingsFor, formatHM, weekdaySleepHours } from '@/engine/schedule';
-export { sessionFor, exerciseSlotFor, fitnessWeek, fitnessStreak } from '@/engine/fitness';
+export { sessionFor, exerciseSlotFor, setExerciseOverride, fitnessWeek, fitnessStreak } from '@/engine/fitness';
 export { FAT_LOSS_NOTE } from '@/data/fitness';
 export { activityFor, activityLine, activityWeek, walkStreak, hasActivity, setActivity } from '@/engine/activity';
 export { lectureActive, lecturePlan, lectureMinutes, openApnaModules } from '@/engine/lecture';

@@ -6,11 +6,12 @@
 
 /**
  * Timetable keys were renamed on 25 Oct 2026 (v2), his day was rebuilt on
- * 23 Nov 2026 (v3) and again on 30 Nov 2026 (v4: wake 09:00 and a home
- * workout, three study blocks, the run at 19:30, sleep at 02:00). An older
- * blob keeps its preferences and takes the new timetable.
+ * 23 Nov 2026 (v3), on 30 Nov 2026 (v4: wake 09:00, three study blocks, the
+ * run at 19:30, sleep at 02:00) and on 1 Dec 2026 (v5: wake 07:45, the run
+ * 08:00 to 09:00, lights out at midnight). An older blob keeps its
+ * preferences and takes the new timetable.
  */
-export const SETTINGS_VERSION = 4;
+export const SETTINGS_VERSION = 5;
 
 /** Light is the default; system follows the device. */
 export type Theme = 'light' | 'dark' | 'system';
@@ -20,7 +21,7 @@ export interface Settings {
   name: string;
   /* weekday timetable, 24h "HH:MM" IST */
   wakeTime: string;
-  /** The morning home workout. */
+  /** The morning run and exercise. */
   exerciseStart: string;
   exerciseEnd: string;
   /** Leaving home to leaving the office. */
@@ -33,14 +34,14 @@ export interface Settings {
   studyBlock1End: string;
   /** Weekend startup and freelance blocks; off gives that time back as free time. */
   freelanceEnabled: boolean;
-  /** The run on a weekday runs from studyBlock1End to dinnerStart. */
+  /** After block 1: a 15-minute break, then system design until dinnerStart. */
   dinnerStart: string;
   /** Block 2: Java DSA, then the DSA sheet (its last 45 minutes). */
   studyBlock2Start: string;
   studyBlock2End: string;
   /** The walk (and the call home) runs from studyBlock2End to walkEnd. */
   walkEnd: string;
-  /** Block 3, from walkEnd: the AI track again, system design, then revise and plan. */
+  /** From walkEnd: revise today and plan tomorrow; lights out at studyBlock3End. */
   studyBlock3End: string;
   studyBlock3Enabled: boolean;
   /* weekend */
@@ -69,29 +70,29 @@ export interface Settings {
 }
 
 /**
- * His day as he described it on 30 Nov 2026: up at 09:00 with a home workout,
- * the office until 17:00, study 17:30 to 19:30, a run at 19:30, dinner until
- * 21:15, study until 23:15, a walk until midnight, study until 02:00, then
- * seven hours of sleep. Apna College AI/ML gets about three hours a day,
- * Java DSA and the DSA sheet two, system design the rest.
+ * His day as he set it on 1 Dec 2026: up at 07:45, the run and exercise 08:00
+ * to 09:00, bath and breakfast until 10:00, at the office by 10:15 and out at
+ * 17:00. Block 1 at 17:30 (the AI track), a break, system design, dinner at
+ * 20:30, Java DSA and the DSA sheet 21:00 to 23:00, the walk, revise and plan,
+ * lights out at midnight: seven hours forty-five of sleep.
  */
 export const DEFAULT_SETTINGS: Settings = {
   settingsVersion: SETTINGS_VERSION,
   name: 'Ruturaj',
-  wakeTime: '09:00',
-  exerciseStart: '09:10',
-  exerciseEnd: '09:40',
-  officeStart: '10:15',
+  wakeTime: '07:45',
+  exerciseStart: '08:00',
+  exerciseEnd: '09:00',
+  officeStart: '10:00',
   officeEnd: '17:00',
   officeStudyHours: 0,
   studyBlock1Start: '17:30',
   studyBlock1End: '19:30',
   freelanceEnabled: true,
   dinnerStart: '20:30',
-  studyBlock2Start: '21:15',
-  studyBlock2End: '23:15',
-  walkEnd: '00:00',
-  studyBlock3End: '02:00',
+  studyBlock2Start: '21:00',
+  studyBlock2End: '23:00',
+  walkEnd: '23:45',
+  studyBlock3End: '00:00',
   studyBlock3Enabled: true,
   weekendWakeTime: '09:00',
   weekendSleepTime: '23:45',
@@ -100,7 +101,7 @@ export const DEFAULT_SETTINGS: Settings = {
   twoYearMark: '2027-01-15',
   storiesFrom: '2027-01-03',
   timezone: 'Asia/Kolkata',
-  morningEmailTime: '08:45',
+  morningEmailTime: '07:30',
   eveningEmailTime: '17:15',
   emailEnabled: true,
   deepWorkMinutes: 50,

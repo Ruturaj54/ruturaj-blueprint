@@ -33,8 +33,8 @@ interface TimeField {
 
 const DAYTIME: TimeField[] = [
   { key: 'wakeTime', label: 'Wake' },
-  { key: 'exerciseStart', label: 'Home workout starts' },
-  { key: 'exerciseEnd', label: 'Home workout ends' },
+  { key: 'exerciseStart', label: 'Run starts' },
+  { key: 'exerciseEnd', label: 'Run ends', hint: 'Bath, breakfast and getting ready run from here.' },
   { key: 'officeStart', label: 'Leave for office' },
   { key: 'officeEnd', label: 'Leave the office', hint: 'The trip home runs from here to block 1.' },
   { key: 'studyBlock1Start', label: 'Block 1 starts · AI track' },
@@ -43,7 +43,7 @@ const DAYTIME: TimeField[] = [
 const LECTURE: TimeField[] = [
   { key: 'studyBlock2Start', label: 'Block 2 starts · Java DSA' },
   { key: 'studyBlock2End', label: 'Block 2 ends', hint: 'Its last 45 minutes are the DSA sheet; the walk starts here.' },
-  { key: 'walkEnd', label: 'Walk ends · block 3 starts' },
+  { key: 'walkEnd', label: 'Walk ends · revise and plan' },
 ];
 
 const WEEKEND: TimeField[] = [
@@ -106,8 +106,8 @@ export function TimetableSettings() {
             hint="Saturday and Sunday afternoons. Off gives that time back as free time."
           />
         </div>
-        {timeInput({ key: 'studyBlock1End', label: 'Block 1 ends · run starts' })}
-        {timeInput({ key: 'dinnerStart', label: 'Dinner starts' })}
+        {timeInput({ key: 'studyBlock1End', label: 'Block 1 ends · a 15-minute break' })}
+        {timeInput({ key: 'dinnerStart', label: 'Dinner starts', hint: 'System design runs from the end of the break to here.' })}
       </div>
 
       <div className="mt-4 grid gap-3 border-t border-line pt-3 sm:grid-cols-2">
@@ -127,8 +127,8 @@ export function TimetableSettings() {
           <Toggle
             checked={settings.studyBlock3Enabled}
             onChange={(v) => setToggle('studyBlock3Enabled', v)}
-            label="Block 3 after the walk"
-            hint="The AI track, a system design topic, then revise and plan. Off means sleep starts when the walk ends."
+            label="Revise and plan before bed"
+            hint="From the end of the walk to lights out: what you learned, the mistakes notebook, tomorrow in one line. Off means sleep starts when the walk ends."
           />
         </div>
         {timeInput({ key: 'studyBlock3End', label: 'Lights out' }, !settings.studyBlock3Enabled)}
@@ -157,7 +157,7 @@ export function TimetableSettings() {
         {shortSleep && (
           <div className="mt-2">
             <Banner tone="warn" icon={<Moon size={14} className="text-warn" />}>
-              Under seven hours. With two workouts a day, recovery needs the sleep; move lights out earlier.
+              Under seven hours. The morning run and the evening blocks both run on sleep; move lights out earlier.
             </Banner>
           </div>
         )}

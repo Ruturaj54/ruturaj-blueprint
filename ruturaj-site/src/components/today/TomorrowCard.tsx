@@ -10,7 +10,7 @@ import { openDayEditor } from '@/components/plan/planEvents';
 const PREVIEW = 4;
 
 /**
- * The 23:15 block: what tomorrow already holds (the planner builds it; the
+ * Revise and plan: what tomorrow already holds (the planner builds it; the
  * run and the walk are fixed) and one line in his own words. Tomorrow's
  * morning mail quotes that line back to him.
  */

@@ -4,14 +4,16 @@ import { todayISO, addDays, weekdayOf } from './dates';
 import type { ExerciseSlot } from './schedule';
 
 /**
- * Runs are in the morning. A weekday can move that day's run to the evening
- * (a missed morning), or be marked rest; weekends stay morning by design.
+ * Runs are in the morning (08:00 on a weekday, from 2 Dec 2026). A weekday
+ * whose morning was missed can move that day's run to the evening, after
+ * block 1, in place of the break and system design; any day can be a planned
+ * rest. Weekends stay morning.
  */
-/** A weekday run is at 19:30 after block 1; the weekend runs in the morning; either can be a planned rest. */
 export function exerciseSlotFor(state: AppState, date: string): ExerciseSlot {
-  if (state.exerciseOverrides[date] === 'rest') return 'rest';
+  const override = state.exerciseOverrides[date];
+  if (override === 'rest') return 'rest';
   const dow = weekdayOf(date);
-  return dow >= 1 && dow <= 5 ? 'evening' : 'morning';
+  return override === 'evening' && dow >= 1 && dow <= 5 ? 'evening' : 'morning';
 }
 
 export interface TodaySession {
@@ -82,8 +84,7 @@ export function logWorkout(
 }
 
 /** Moves one day's run to the evening, marks it rest, or (morning / null) puts it back. */
-/** Only a rest day is stored; the run's time comes from the day of the week. */
 export function setExerciseOverride(draft: AppState, date: string, slot: ExerciseSlot | null): void {
-  if (slot === 'rest') draft.exerciseOverrides[date] = 'rest';
+  if (slot === 'rest' || slot === 'evening') draft.exerciseOverrides[date] = slot;
   else delete draft.exerciseOverrides[date];
 }

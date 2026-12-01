@@ -64,7 +64,7 @@ const required = [
   'configureMission', 'programInfo', 'buildAmazonDay', 'amazonSummary', 'amazonLoggedOn',
   'AMAZON_ITEMS', 'amazonItem', 'revisionsDue', 'AMAZON_DAYS', 'AMAZON_DAYOF', 'lcUrl',
   'buildSchedule', 'daySlots', 'studyCapacity', 'dayTypeOf', 'formatHM', 'weekdaySleepHours',
-  'sessionFor', 'exerciseSlotFor', 'fitnessWeek', 'fitnessStreak', 'FAT_LOSS_NOTE',
+  'sessionFor', 'exerciseSlotFor', 'setExerciseOverride', 'fitnessWeek', 'fitnessStreak', 'FAT_LOSS_NOTE',
   'quoteForDay', 'EVENING_LINES', 'buildPlan', 'todayWork', 'amazonSlotItems', 'generalSlotItems',
   'dayScore', 'plannedHits', 'dayExtras', 'executionStreak', 'buildPraise', 'dsaTotals', 'dsaStreak',
   'taskById', 'FOUNDATION_SUBJECTS', 'coachFor', 'DAY_TYPE_LABEL', 'formatShort', 'formatLong',

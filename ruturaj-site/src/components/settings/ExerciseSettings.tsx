@@ -5,16 +5,14 @@ import { daySlots } from '@/engine/schedule';
 
 /**
  * Where exercise sits on a weekday, read from the same routine as My Day: the
- * home workout after waking, the run after block 1, the walk after block 2.
- * The walk target is his.
+ * run and exercise after waking, the walk after block 2. The walk target is his.
  */
 export function ExerciseSettings() {
   const { settings } = useAppState();
   const update = useUpdateState();
-  const slots = daySlots(settings, 'weekday', 'evening');
+  const slots = daySlots(settings, 'weekday', 'morning');
   const rows = [
-    { slot: slots.find((s) => s.kind === 'workout'), name: 'Home workout', how: 'Home workout start and end under Timetable' },
-    { slot: slots.find((s) => s.kind === 'move'), name: 'Run', how: 'from the end of block 1 to dinner' },
+    { slot: slots.find((s) => s.kind === 'move'), name: 'Run + exercise', how: 'run start and end under Timetable' },
     { slot: slots.find((s) => s.kind === 'walk'), name: 'Walk', how: 'in the society, while you call home' },
   ];
 
@@ -54,8 +52,9 @@ export function ExerciseSettings() {
       </div>
 
       <p className="mt-3 text-[12.5px] leading-relaxed text-muted">
-        Weekday runs are at the end of block 1; weekend runs are in the morning. Any single day can be marked as
-        rest on My Day or on Fitness, and that day&rsquo;s timetable follows.
+        Every run is in the morning. Missed one on a weekday? Move that day&rsquo;s run to the evening on My Day or
+        on Fitness: it takes the break and system design after block 1. Any day can also be a rest day, and that
+        day&rsquo;s timetable follows.
       </p>
     </Card>
   );

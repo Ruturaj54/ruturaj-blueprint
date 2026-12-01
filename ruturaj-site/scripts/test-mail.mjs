@@ -106,9 +106,11 @@ console.log('\n=== 3. runScheduled: once per day, retried on failure, morning an
   const sendCount = async () => { sends += 1; return { ok: true, messageId: `m${sends}` }; };
   const r3 = await runScheduled({ type: 'morning', now: F.ist(F.FRI, F.AM), store: flaky, readState: async () => F.weekday(), send: sendCount });
   truthy(`the send happened once although the result write failed: ${r3}`, sends === 1 && r3.startsWith('sent:'));
-  const r4 = await runScheduled({ type: 'morning', now: F.ist(F.FRI, '09:00'), store: flaky, readState: async () => F.weekday(), send: sendCount });
+  // Ticks relative to the default send time: the next quarter hour, then 45 minutes on.
+  const tickAfter = (n) => { const [h, m] = F.AM.split(':').map(Number); const t = h * 60 + m + n; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
+  const r4 = await runScheduled({ type: 'morning', now: F.ist(F.FRI, tickAfter(15)), store: flaky, readState: async () => F.weekday(), send: sendCount });
   truthy(`the next tick honours the pending claim: ${r4}`, sends === 1 && r4.includes('already sent'));
-  const r5 = await runScheduled({ type: 'morning', now: F.ist(F.FRI, '09:30'), store: flaky, readState: async () => F.weekday(), send: sendCount });
+  const r5 = await runScheduled({ type: 'morning', now: F.ist(F.FRI, tickAfter(45)), store: flaky, readState: async () => F.weekday(), send: sendCount });
   truthy(`an abandoned claim older than 20 minutes is retried: ${r5}`, sends === 2 && r5.startsWith('sent:'));
   const late = await runScheduled({ type: 'morning', now: F.ist(F.FRI, '13:00'), store: memoryStore(), readState: async () => F.weekday(), send: sendOk() });
   truthy(`past the window is reported as such: ${late}`, late.includes('past the window'));
@@ -152,7 +154,7 @@ console.log('\n=== 5. Exactly two scheduled mails (plus the notification ticker)
 }
 
 console.log('\n=== 6. Rendering ===');
-check('default send times are 08:45 and 17:15', [DEFAULT_SETTINGS.morningEmailTime, DEFAULT_SETTINGS.eveningEmailTime], ['08:45', '17:15']);
+check('default send times are 07:30 and 17:15', [DEFAULT_SETTINGS.morningEmailTime, DEFAULT_SETTINGS.eveningEmailTime], ['07:30', '17:15']);
 const morningFri = buildDigest(F.weekday(), F.ist(F.FRI, F.AM));
 const renders = {
   'before-start': [buildDigest(F.beforeStart(), F.ist(F.THU, F.AM)), buildDigest(F.beforeStart(), F.ist(F.THU, F.PM))],
@@ -170,9 +172,9 @@ truthy('before start: the Day 1 prep set is previewed under its block', renders[
 truthy('before start: CTA is Start Day 1', before.html.includes('Start Day 1'));
 check('two prep days have different subjects', buildMorning(renders.thursday[0]).subject === buildMorning(renders.weekday[0]).subject, false);
 truthy('Friday has two cold re-solves in the subject', buildMorning(renders.weekday[0]).subject.includes('2 cold re-solves'));
-truthy('the morning mail names the run and its time', before.html.includes(renders['before-start'][0].exercise.name) && before.html.includes('19:30'));
+truthy('the morning mail names the run and its time', before.html.includes(renders['before-start'][0].exercise.name) && before.html.includes('08:00'));
 truthy('every key row of the day is in the morning mail', renders['before-start'][0].rows.every((r) => before.html.includes(r.start)));
-check('the key rows: workout, prep, run, dinner, lecture, sheet, walk, night set, design', renders.thursday[0].rows.map((r) => r.id), ['am-workout', 'block1', 'pm-run', 'dinner', 'block2', 'sheet', 'walk', 'night-ai', 'night-design']);
+check('the key rows: run, prep, design, dinner, lecture, sheet, walk', renders.thursday[0].rows.map((r) => r.id), ['am-run', 'block1', 'eve-design', 'dinner', 'block2', 'sheet', 'walk']);
 truthy('the morning mail has the prep set with reasons', buildMorning(renders.weekday[0]).html.includes(renders.weekday[0].prepItems[0].reason.replace(/&/g, '&amp;')));
 truthy('tonight’s Apna College lecture is in the morning mail', renders.weekday[0].lecture.length === 1 && buildMorning(renders.weekday[0]).html.includes(renders.weekday[0].lecture[0].title));
 truthy('tonight’s protein dinner is in both mails', buildMorning(renders.weekday[0]).html.includes(renders.weekday[0].dinner.name) && buildEvening(renders.weekday[1]).html.includes(renders.weekday[1].dinner.name));

@@ -1,14 +1,14 @@
 // Fixture states for the mail scripts. Invented test data, never Ruturaj's.
 // Every state is valid for parseState: program.startedOn set, amazon.items
-// with doneOn/outcome/revisitOn, settings.settingsVersion 4, dataEpoch 8.
+// with doneOn/outcome/revisitOn, settings.settingsVersion 5, dataEpoch 8.
 
 import { addDays, todayISO } from '../netlify/functions/_shared/engine.mjs';
 
 /** A Date for an IST wall-clock time on a date. */
 export const ist = (iso, hhmm) => new Date(`${iso}T${hhmm}:00+05:30`);
 
-/** The default send times (Settings): morning 07:45, evening 17:15. */
-export const AM = '08:45';
+/** The default send times (Settings): morning 07:30, evening 17:15. */
+export const AM = '07:30';
 export const PM = '17:15';
 
 /** Day 1 of the fixtures: Tuesday 27 Oct 2026. */
@@ -30,7 +30,7 @@ export function amazonState({ startedOn = DAY1, program = {}, amazon = {}, items
     runs,
     activity,
     exerciseOverrides,
-    settings: { settingsVersion: 4, ...settings },
+    settings: { settingsVersion: 5, ...settings },
   };
 }
 

@@ -10,7 +10,7 @@ import { AMAZON_LP } from '@/data/amazon';
 /**
  * The work beyond the two course tracks, each in its own blocks: the DSA
  * sheet (after Java DSA every weekday, and Sunday's timed set), system
- * design (after midnight on a weekday, Saturday afternoon) and, from his
+ * design (after block 1 on a weekday, Saturday afternoon) and, from his
  * story start date, two STAR stories in the Sunday 21:00 block. Each fills
  * its blocks in order; an item ticked today stays in today's list rather
  * than pulling the next one in.

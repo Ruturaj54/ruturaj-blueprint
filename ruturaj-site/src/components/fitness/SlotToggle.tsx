@@ -5,8 +5,9 @@ import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
 
 const WEEKDAY: ReadonlyArray<{ id: ExerciseSlot; label: string; Icon: LucideIcon }> = [
-  { id: 'evening', label: 'Run today', Icon: Sunset },
-  { id: 'rest', label: 'Rest today', Icon: BedDouble },
+  { id: 'morning', label: 'Morning', Icon: Sunrise },
+  { id: 'evening', label: 'Evening', Icon: Sunset },
+  { id: 'rest', label: 'Rest', Icon: BedDouble },
 ];
 
 const WEEKEND: ReadonlyArray<{ id: ExerciseSlot; label: string; Icon: LucideIcon }> = [
@@ -14,10 +15,15 @@ const WEEKEND: ReadonlyArray<{ id: ExerciseSlot; label: string; Icon: LucideIcon
   { id: 'rest', label: 'Rest today', Icon: BedDouble },
 ];
 
+const HINT: Record<ExerciseSlot, string> = {
+  morning: 'Missed the morning? Evening moves today’s run to after block 1, in place of system design. Rest gives the hour to stretching.',
+  evening: 'Today only: the run is after block 1, in place of the break and system design. Design picks up tomorrow.',
+  rest: 'Today only: that hour becomes stretching and a slow walk. The night walk still stands.',
+};
+
 /**
- * Today's run or a planned rest. A weekday run is after block 1, before
- * dinner; the weekend run is in the morning. The home workout and the night
- * walk stay either way.
+ * Today's run: in the morning by default, moved to the evening on a weekday
+ * whose morning was missed, or a planned rest. The night walk stays either way.
  */
 export function SlotToggle({ value, weekend, onChange }: { value: ExerciseSlot; weekend: boolean; onChange: (next: ExerciseSlot) => void }) {
   const reduce = useReducedMotion();
@@ -48,9 +54,7 @@ export function SlotToggle({ value, weekend, onChange }: { value: ExerciseSlot; 
         })}
       </div>
       <p className="mt-2 text-[12px] text-faint">
-        {value === 'rest'
-          ? 'Today only: that hour becomes stretching and a slow walk. The night walk still stands.'
-          : 'Today only. Rest gives the run’s hour to stretching; the home workout and the night walk stay.'}
+        {weekend && value !== 'rest' ? 'Today only. Rest gives the run’s hour to stretching; the night walk stays.' : HINT[value]}
       </p>
     </div>
   );

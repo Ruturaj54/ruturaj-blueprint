@@ -1,4 +1,4 @@
-import { todayISO, istMinutes } from '@/engine/dates';
+import { todayISO, istMinutes, weekdayOf } from '@/engine/dates';
 import {
   defaultState,
   DEFAULT_SETTINGS,
@@ -30,17 +30,34 @@ function keepRecords(fresh: AppState, from: AppState): void {
 
 const hhmm = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
+const minutesOf = (t: string, fallback: number): number => {
+  const [h, m] = t.split(':').map(Number);
+  return Number.isFinite(h) && Number.isFinite(m) ? (h as number) * 60 + (m as number) : fallback;
+};
+
+/**
+ * True when a restart at `from` on `date` falls at or before block 1 on a
+ * weekday: he is still at the office, and the usual evening already starts
+ * after it, so the day keeps its usual timetable (1 Dec 2026 showed block 1
+ * at 16:45 because the app was opened at work).
+ */
+export function officeHoursRestart(date: string, from: string, settings: Pick<Settings, 'studyBlock1Start'>): boolean {
+  const dow = weekdayOf(date);
+  return dow >= 1 && dow <= 5 && minutesOf(from, 0) <= minutesOf(settings.studyBlock1Start, 17 * 60 + 30);
+}
+
 /**
  * The rest of the restart day as study, when the restart happens in the
  * afternoon. Before noon the normal day still has its blocks ahead; too close
- * to dinner there is no room for a block, so neither gets a kickoff.
+ * to dinner there is no room for a block, and on a weekday before block 1 the
+ * usual evening is still ahead, so none of them gets a kickoff.
  */
 export function kickoffFor(now: Date, today: string, settings: Settings): Program['kickoff'] {
   if (todayISO(now) !== today) return undefined;
-  const [dh, dm] = settings.dinnerStart.split(':').map(Number);
-  const dinner = (dh ?? 20) * 60 + (dm ?? 0);
+  const dinner = minutesOf(settings.dinnerStart, 20 * 60 + 30);
   const from = Math.floor(istMinutes(now) / 15) * 15;
   if (from < 12 * 60 || from > dinner - 45) return undefined;
+  if (officeHoursRestart(today, hhmm(from), settings)) return undefined;
   return { date: today, from: hhmm(from) };
 }
 

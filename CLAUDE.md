@@ -8,16 +8,17 @@ extendable; internal ids stay `amazon`) and then the **general roadmap**, whose 
 the date prep was marked complete and whose length runs to the switch target
 `TARGET_DATE` (28 Feb 2027). During prep the after-dinner lecture block holds the next
 Apna College module (`src/engine/lecture.ts`). A mission day runs 04:00→04:00 IST
-(`DAY_START_HOUR`), so the study block that ends at 02:00 belongs to the day before.
-Timetable: `src/data/routine.ts` driven by `Settings` (settings v4, his day from 30 Nov
-2026): wake 09:00 and a 30-minute home workout, office until 17:00, block 1 17:30–19:30
-(AI track), run 19:30–20:30, protein dinner to 21:15, block 2 21:15–23:15 (Java DSA,
-then the DSA sheet in its last 45 minutes), walk and a call home to 00:00, block 3
-00:00–02:00 (an hour of the AI track, or of DSA once Apna is done, a system design
-topic, then revise and plan),
-sleep to 09:00. Saturday afternoon is two hours of system design; Sunday has a timed
-DSA-sheet hour. Weekday runs are at 19:30, weekend runs in the morning; any day can be
-a planned rest (`exerciseOverrides[date] = 'rest'`, the only override stored).
+(`DAY_START_HOUR`), so anything after midnight belongs to the day before.
+Timetable: `src/data/routine.ts` driven by `Settings` (settings v5, his day from 2 Dec
+2026): wake 07:45, run and exercise 08:00–09:00, bath and breakfast, leave at 10:00
+(at the office by 10:15) and out at 17:00, block 1 17:30–19:30 (AI track), a 15-minute
+break, system design 19:45–20:30, protein dinner to 21:00, block 2 21:00–23:00 (Java
+DSA, then the DSA sheet in its last 45 minutes), walk and a call home to 23:45, revise
+and plan, lights out at 00:00 (7 h 45 of sleep). The midnight block is gone: more sleep
+cost the AI track its second hour. Saturday afternoon is two hours of system design;
+Sunday has a timed DSA-sheet hour. Every run is in the morning; a weekday whose morning
+was missed can move its run to after block 1, in place of the break and design
+(`exerciseOverrides[date] = 'evening'`), and any day can be a planned rest (`'rest'`).
 
 **Day 1 is 1 Dec 2026 (epoch 8)**, the clean December start he asked for: day logs
 before it were cleared, course ticks, the sheets, the tracker and real-life records kept.
@@ -26,7 +27,9 @@ before it were cleared, course ticks, the sheets, the tracker and real-life reco
 (`program.amazonPausedOn`): the courses are the daily programme and prep resumes in
 one tap with every log intact. Since 30 Nov 2026 it is out of the navigation (the
 tracker opens from Settings); its LeetCode problems are the **DSA sheet**. An
-afternoon restart turns the rest of that day into study blocks (`program.kickoff`).
+afternoon restart turns the rest of that day into study blocks (`program.kickoff`),
+except on a weekday at or before block 1: he is at the office and the usual evening is
+still ahead (`officeHoursRestart`; a stored one is ignored, as on 1 Dec 2026).
 
 **The day is editable, the usual day is not touched.** `state.dayEdits[date]`
 (`src/engine/day-edit.ts`) holds one day's changes: a block's new start (the block
@@ -58,9 +61,9 @@ never humiliating: consequences and the people moving ahead, no insults, no attr
 `netlify/functions/push.mjs` and the scheduled `send-push.mjs` deliver): web push to the
 Home Screen app (iOS 16.4+). Each study block as it starts, an idle nudge 15 minutes after
 the first block if nothing is open, the run, and the day close. `send-push` ticks every
-15 minutes 05:00–20:45 UTC; each event goes out once (push log in Blobs, claimed before
-sending, never late). The service worker handles push and clicks only: no fetch
-handler, no cache. VAPID keys come from the environment or are generated once into Blobs.
+15 minutes 02:00–20:45 UTC (07:30–02:15 IST); each event goes out once (push log in
+Blobs, claimed before sending, never late). The service worker handles push and clicks
+only: no fetch handler, no cache. VAPID keys come from the environment or are generated once into Blobs.
 
 **The switch** (`src/engine/switch-plan.ts`; Roadmap, Switch tab; a card on My Day; one
 line in the morning mail) is planned around two years in his current role
@@ -78,7 +81,7 @@ name out of new code and copy: say "your current role".
   Ticks go through `logAmazonItem` (outcome and spaced re-solve), never a second store.
   No sheet items while prep is the active programme.
 - **System design** (`src/data/system-design.ts`): the design blocks (45 minutes after
-  midnight on a weeknight, two hours on Saturday) take topics in study order, every P0
+  block 1 on a weekday, two hours on Saturday) take topics in study order, every P0
   before the first P1; ticks are `state.foundation['sd-*']`.
 - **Stories**: from `storiesFrom` the Sunday 21:00 block holds two STAR stories instead
   of the lecture; ticks are `state.amazon.items`.
@@ -129,8 +132,8 @@ No database server. No SSR. No Next.js. Push to `main` = live.
    `src/engine/server-entry.ts` into `netlify/functions/_shared/engine.mjs`
    (generated, committed, regenerated on every build). Functions import from it;
    never re-implement engine logic in `.mjs`.
-10. **Exactly two routine emails a day**: morning (default 08:45 IST, waiting when
-    he wakes at 09:00) and evening (default 17:15 IST, on his way home). Both are short, and
+10. **Exactly two routine emails a day**: morning (default 07:30 IST, waiting when
+    he wakes at 07:45) and evening (default 17:15 IST, on his way home). Both are short, and
     every subject opens with one emoji and is built from the day's real content.
     Both run inside a 15-minute cron window and are guarded
     by the send log in Netlify Blobs (`_shared/maillog.mjs`), so a retry can never
@@ -160,8 +163,8 @@ No database server. No SSR. No Next.js. Push to `main` = live.
   Hero — each lesson with a link and a proof), then practice (PPA, LSP) — and the **DSA
   track**, Apna College Alpha (Java), built from the curriculum PDF he supplied
   (`src/data/foundation/alpha.ts`). A track's budget is the real minutes of the
-  blocks it owns (`trackRoles`): on a weekday the AI track has about three hours
-  (block 1 and the first hour of block 3), Java DSA the 21:15 block every night.
+  blocks it owns (`trackRoles`): on a weekday the AI track has block 1 (two hours;
+  three to four on weekend days), Java DSA the 21:00 block every night.
   The AI sprint was removed on 30 Nov 2026. A track fills its blocks with
   `takeToFill` and never spills into the other track's; what does not fit
   continues tomorrow, and the forecast counts minutes, not whole modules. Every

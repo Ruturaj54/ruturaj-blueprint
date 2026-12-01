@@ -1,8 +1,8 @@
-// Scheduled: every 15 minutes from 05:00 to 20:45 UTC (10:30–02:15 IST), the
-// span in which any of his blocks can start. Each tick asks the engine which
-// notifications fall in this quarter hour (block starts, the idle nudge, the
-// run, the day close) and sends the ones the log has not seen today. A missed
-// tick is skipped, never sent late.
+// Scheduled: every 15 minutes from 02:00 to 20:45 UTC (07:30–02:15 IST), the
+// span in which the morning run or any of his blocks can start. Each tick
+// asks the engine which notifications fall in this quarter hour (block
+// starts, the idle nudge, the run, the day close) and sends the ones the log
+// has not seen today. A missed tick is skipped, never sent late.
 
 import { getStore } from '@netlify/blobs';
 import { readState, STORE } from './_shared/digest.mjs';
@@ -41,4 +41,4 @@ export default async function handler() {
   }
 }
 
-export const config = { schedule: '0,15,30,45 5-20 * * *' };
+export const config = { schedule: '0,15,30,45 2-20 * * *' };

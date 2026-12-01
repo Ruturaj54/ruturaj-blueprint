@@ -22,8 +22,8 @@ function forecastLine(f: ReturnType<typeof designForecast>): string {
 
 /**
  * System design for the switch: the syllabus in study order, ticked when he
- * can explain a topic without notes. The design blocks (after midnight on a
- * weeknight, Saturday afternoon) take topics from the top of this list, so
+ * can explain a topic without notes. The design blocks (after block 1 on a
+ * weekday, Saturday afternoon) take topics from the top of this list, so
  * the order here is the order of the weeks.
  */
 export function DesignList() {

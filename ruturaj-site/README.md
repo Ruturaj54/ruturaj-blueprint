@@ -41,12 +41,12 @@ Nothing is hard-coded to a calendar. A mission day runs 04:00 → 04:00 IST, so 
    the switch target, 28 Feb 2027 (`TARGET_DATE`).
 
 The timetable (`src/data/routine.ts`, driven by Settings) is his real day, as he
-described it on 30 Nov 2026: wake 09:00 and a home workout, the office until 17:00,
-the AI track 17:30–19:30, a run 19:30–20:30, protein dinner to 21:15, Java DSA and then
-the DSA sheet 21:15–23:15, a walk while he calls home to midnight, then the AI track
-for an hour (DSA once Apna is done), a system design topic, and revise-and-plan until
-lights out at 02:00.
-Weekday runs are in the evening, weekend runs in the morning. Weekends have their own
+set it on 1 Dec 2026: wake 07:45, the run and exercise 08:00–09:00, bath and breakfast,
+at the office by 10:15 and out at 17:00, the AI track 17:30–19:30, a 15-minute break,
+a system design topic 19:45–20:30, protein dinner to 21:00, Java DSA and then the DSA
+sheet 21:00–23:00, a walk while he calls home, revise-and-plan, and lights out at
+midnight. Every run is in the morning; a weekday whose morning was missed can move its
+run to after block 1, in place of the break and design. Weekends have their own
 shapes (a long run, three hours of AI, two hours of system design on Saturday, a timed
 DSA-sheet hour on Sunday, startup and freelance, the walk); Sunday has the weekly
 review at 20:15.
@@ -65,7 +65,7 @@ build; never edit it by hand).
 
 | Mail | Default IST time | Cron (UTC) | Ticks cover (IST) |
 |---|---|---|---|
-| Morning (`send-morning-email.mjs`) | 08:45 | `0,15,30,45 0-3 * * *` | 05:30–09:15 |
+| Morning (`send-morning-email.mjs`) | 07:30 | `0,15,30,45 0-3 * * *` | 05:30–09:15 |
 | Evening (`send-evening-email.mjs`) | 17:15 | `0,15,30,45 10-13 * * *` | 15:30–19:15 |
 
 Each function ticks every 15 minutes inside its window. On every tick,

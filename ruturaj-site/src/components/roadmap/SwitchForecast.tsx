@@ -43,10 +43,10 @@ export function SwitchForecast({ today }: { today: string }) {
     <Card>
       <p className="text-[14px] font-medium text-fg">Ready by {formatShort(mark)}?</p>
       <div className="mt-2">
-        <Row label="Course 1 · Apna AI/ML" sub="About 3 h a day: 17:30 and after midnight" eta={f.course1} mark={mark} />
-        <Row label="Java DSA · Alpha" sub="21:15 every night, after midnight too once Apna is done" eta={f.alpha} mark={mark} />
+        <Row label="Course 1 · Apna AI/ML" sub="2 h every weekday from 17:30, 3–4 h on weekend days" eta={f.course1} mark={mark} />
+        <Row label="Java DSA · Alpha" sub="21:00 every weeknight, an hour each weekend day" eta={f.alpha} mark={mark} />
         <Row label="DSA sheet · core problems" sub="45 min a night, an hour on Sunday" eta={f.sheetCore} mark={mark} />
-        <Row label="System design · P0 topics" sub="45 min a night, two hours on Saturday" eta={f.designP0} mark={mark} />
+        <Row label="System design · P0 topics" sub="45 min every weekday, two hours on Saturday" eta={f.designP0} mark={mark} />
       </div>
       <p className="mt-2 text-[11.5px] leading-snug text-faint">
         Forecasts at today&rsquo;s pace from what is ticked. Once Alpha is done its block goes to the DSA sheet, so the

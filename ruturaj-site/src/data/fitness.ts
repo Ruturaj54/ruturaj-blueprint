@@ -1,11 +1,11 @@
 import type { WorkoutKind } from '@/lib/schema';
 
 /**
- * A simple, progressive routine that fits his day (30 Nov 2026): a home
- * workout after waking, the weekday run at 19:30 after block 1 with ten minutes
- * of warm-up first, the belly and side core set every day, strength three
- * times a week, a longer run on Saturday morning and a recovery walk on Sunday. The 5 km evening walk is
- * separate and logged in today's numbers. The honest note on belly fat is
+ * A simple, progressive routine that fits his day (1 Dec 2026): the run at
+ * 08:00 on a weekday with ten minutes of warm-up first, the belly and side
+ * core set every day, strength three times a week, a longer run on Saturday
+ * morning and a recovery walk on Sunday. The 5 km evening walk is separate
+ * and logged in today's numbers. The honest note on belly fat is
  * FAT_LOSS_NOTE, shown in the UI.
  */
 
