@@ -1,6 +1,6 @@
 // Fixture states for the mail scripts. Invented test data, never Ruturaj's.
 // Every state is valid for parseState: program.startedOn set, amazon.items
-// with doneOn/outcome/revisitOn, settings.settingsVersion 3, dataEpoch 7.
+// with doneOn/outcome/revisitOn, settings.settingsVersion 4, dataEpoch 8.
 
 import { addDays, todayISO } from '../netlify/functions/_shared/engine.mjs';
 
@@ -21,7 +21,7 @@ export const SUN = '2026-11-01'; // Day 6
 export function amazonState({ startedOn = DAY1, program = {}, amazon = {}, items = {}, days = {}, runs = [], activity = {}, settings = {}, exerciseOverrides = {}, foundation = {} } = {}) {
   return {
     version: 3,
-    dataEpoch: 7,
+    dataEpoch: 8,
     updatedAt: '2026-10-27T01:00:00.000Z',
     program: { startedOn, phase: 'amazon', amazonWindowDays: 28, amazonExtendedDays: 0, ...program },
     amazon: { stage: 'awaiting_invite', oaDate: '2026-10-19', items, extras: {}, solidTopics: [], ...amazon },

@@ -131,7 +131,7 @@ check('istClock 22:30Z is 04:00', E.istClock(new Date('2026-10-29T22:30:00Z')), 
 check('todayISO after the roll-over', E.todayISO(new Date('2026-10-29T22:30:00Z')), '2026-10-30');
 check('daysBetween across a month', E.daysBetween('2026-10-29', '2026-11-02'), 4);
 
-console.log('\n=== Epoch 7: the 29 Nov restart ===');
+console.log('\n=== The restart epochs: Day 1 is the day the new epoch is first read ===');
 {
   const RESTART = '2026-11-29'; // a Sunday
   const at = (hhmm) => new Date(`${RESTART}T${hhmm}:00+05:30`);
@@ -151,9 +151,11 @@ console.log('\n=== Epoch 7: the 29 Nov restart ===');
   });
   truthy('an epoch-6 blob is stale', E.isStaleEpoch(old));
   const r = E.freshForNewEpoch(old, RESTART, at('15:20'));
-  check('fresh state is on epoch 7', [r.dataEpoch, E.DATA_EPOCH], [7, 7]);
+  check('fresh state is on the current epoch, 8', [r.dataEpoch, E.DATA_EPOCH], [8, 8]);
   check('course ticks are kept: they are finished lectures', Object.keys(r.foundation), ['ap-03', 'ap-04', 'ap-05']);
   check('day logs and DSA attempts are forgotten', [Object.keys(r.days).length, r.dsa.length], [0, 0]);
+  const sameDay = E.freshForNewEpoch({ ...old, days: { ...old.days, [RESTART]: { planned: ['ap-06'], completed: ['ap-06'] } } }, RESTART, at('06:30'));
+  check('the restart day keeps its own log: a morning tick still counts', sameDay.days[RESTART], { planned: ['ap-06'], completed: ['ap-06'] });
   check('real-life records survive: runs and daily numbers', [r.runs.length, Object.keys(r.activity).length], [1, 1]);
   check('the prep tracker survives', Object.keys(r.amazon.items), ['two-sum']);
   check('Day 1 is today; the roadmap starts today; prep is paused', [r.program.startedOn, r.program.generalStartedOn, r.program.phase, r.program.amazonPausedOn], [RESTART, RESTART, 'general', RESTART]);

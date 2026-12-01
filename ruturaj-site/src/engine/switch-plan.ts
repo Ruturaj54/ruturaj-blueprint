@@ -1,6 +1,6 @@
 import type { AppState } from '@/lib/schema';
 import { DESIGN_TOPICS } from '@/data/system-design';
-import { addDays, daysBetween, formatShort, TARGET_DATE } from './dates';
+import { addDays, daysBetween, dayForDate, formatShort, TARGET_DATE } from './dates';
 import { courseProgress } from './courses';
 import { roleMinutesOn, sheetMinutesOn, STORY_MINUTES } from './extras';
 import { streamOpen } from './streams';
@@ -167,7 +167,8 @@ const ALPHA_TIER = 0;
  * system design topics from a usual week of their blocks.
  */
 export function switchForecast(state: AppState, today: string): SwitchForecast {
-  const courses = courseProgress(state);
+  // From the given day, not the wall clock, so the card and the checks agree on any date.
+  const courses = courseProgress(state, dayForDate(today));
   const eta = (tier: number): TrackEta => {
     const c = courses.find((x) => x.tier === tier);
     return c?.status === 'done' ? { done: true, date: today } : { done: false, date: c?.etaDate ?? null };

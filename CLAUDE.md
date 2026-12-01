@@ -19,6 +19,9 @@ sleep to 09:00. Saturday afternoon is two hours of system design; Sunday has a t
 DSA-sheet hour. Weekday runs are at 19:30, weekend runs in the morning; any day can be
 a planned rest (`exerciseOverrides[date] = 'rest'`, the only override stored).
 
+**Day 1 is 1 Dec 2026 (epoch 8)**, the clean December start he asked for: day logs
+before it were cleared, course ticks, the sheets, the tracker and real-life records kept.
+
 **Since 29 Nov 2026 (epoch 7) surprise prep is paused, not finished**
 (`program.amazonPausedOn`): the courses are the daily programme and prep resumes in
 one tap with every log intact. Since 30 Nov 2026 it is out of the navigation (the

@@ -40,7 +40,7 @@ var PREFERENCE_KEYS = ["emailEnabled", "dsaTargetPerDay", "deepWorkMinutes", "na
 
 // src/lib/schema.ts
 var STATE_VERSION = 3;
-var DATA_EPOCH = 7;
+var DATA_EPOCH = 8;
 var PREP_WINDOW_DAYS = 28;
 var DEFAULT_PROGRAM = {
   phase: "amazon",
@@ -461,6 +461,8 @@ function freshForNewEpoch(from, today = todayISO(), now = /* @__PURE__ */ new Da
     if (from.foundationOverride) fresh.foundationOverride = true;
   }
   keepRecords(fresh, from);
+  const todayLog = from.days[today];
+  if (todayLog) fresh.days[today] = structuredClone(todayLog);
   const { amazonCompletedOn: _done, kickoff: _kick, ...program } = from.program;
   fresh.program = {
     ...program,
@@ -10976,7 +10978,7 @@ function storiesBefore(state, date) {
 var COURSE1_TIER = 1;
 var ALPHA_TIER = 0;
 function switchForecast(state, today) {
-  const courses = courseProgress(state);
+  const courses = courseProgress(state, dayForDate(today));
   const eta = (tier) => {
     const c = courses.find((x) => x.tier === tier);
     return c?.status === "done" ? { done: true, date: today } : { done: false, date: c?.etaDate ?? null };

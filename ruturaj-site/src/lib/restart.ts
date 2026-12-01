@@ -45,7 +45,7 @@ export function kickoffFor(now: Date, today: string, settings: Settings): Progra
 }
 
 /**
- * Epoch 7, the restart of 29 Nov 2026: today is Day 1.
+ * A restart epoch (29 Nov 2026, then 1 Dec 2026): today is Day 1.
  *
  * Forgotten, so the record starts clean: day logs, DSA attempts, deep-work
  * sessions, habits, praise, weekly reviews, rest-day overrides. Kept: course
@@ -71,6 +71,9 @@ export function freshForNewEpoch(from: AppState, today: string = todayISO(), now
     if (from.foundationOverride) fresh.foundationOverride = true;
   }
   keepRecords(fresh, from);
+  // The restart day itself is already Day 1: what he ticked before the new version loaded still counts.
+  const todayLog = from.days[today];
+  if (todayLog) fresh.days[today] = structuredClone(todayLog);
   const { amazonCompletedOn: _done, kickoff: _kick, ...program } = from.program;
   fresh.program = {
     ...program,

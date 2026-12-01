@@ -50,8 +50,13 @@ export const STATE_VERSION = 3;
  * Epoch 7 (29 Nov 2026): the restart after an inconsistent week. Day 1 is
  * the day the app is next opened; surprise prep pauses so the courses come
  * first. See freshForNewEpoch in restart.ts.
+ *
+ * Epoch 8 (1 Dec 2026): December starts clean, as he asked. Day 1 is the day
+ * the app (or the next mail) first reads it; course ticks, the sheets, the
+ * prep tracker and every real-life record stay; the restart day's own log
+ * stays too, so anything ticked that morning still counts.
  */
-export const DATA_EPOCH = 7;
+export const DATA_EPOCH = 8;
 
 /* ---------- program: Day 1, phases ---------------------------------------- */
 

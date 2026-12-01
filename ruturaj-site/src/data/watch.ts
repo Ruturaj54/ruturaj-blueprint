@@ -8,7 +8,7 @@
  */
 
 export type WatchLang = 'Hindi' | 'Hinglish' | 'English';
-export type WatchArea = 'hld' | 'lld' | 'dsa' | 'ai' | 'llm';
+export type WatchArea = 'hld' | 'lld' | 'dsa' | 'ai' | 'llm' | 'ship';
 
 export interface WatchPick {
   id: string;
@@ -29,6 +29,7 @@ export const WATCH_AREA_LABEL: Record<WatchArea, string> = {
   dsa: 'DSA, a second explanation',
   ai: 'AI, after Course 1',
   llm: 'Building with LLMs',
+  ship: 'Shipping AI: serving and MLOps',
 };
 
 export const ytSearch = (q: string): string => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
@@ -47,6 +48,13 @@ export const WATCH: readonly WatchPick[] = [
   { id: 'w-campusx', area: 'ai', name: 'CampusX', by: 'Nitish Singh', lang: 'Hindi', url: ytSearch('CampusX 100 days of deep learning'), use: 'Deep learning in Hindi, for a second pass on anything Karpathy moves through fast.' },
   { id: 'w-anthropic', area: 'llm', name: 'Anthropic courses', by: 'anthropics/courses on GitHub', lang: 'English', url: 'https://github.com/anthropics/courses', use: 'API basics, prompting, evaluations and tool use, as notebooks you run.', main: true },
   { id: 'w-academy', area: 'llm', name: 'Anthropic Academy', lang: 'English', url: 'https://anthropic.skilljar.com', use: 'Free short courses on building with Claude and the Model Context Protocol.' },
+  // From the AI-engineer roadmap he shared on 1 Dec 2026 (its links, its order).
+  { id: 'w-fastai', area: 'ai', name: 'Practical Deep Learning for Coders', by: 'fast.ai', lang: 'English', url: 'https://course.fast.ai/', use: 'Top-down: working models first, theory after. A second pass on the deep-learning parts of Course 1.' },
+  { id: 'w-hf', area: 'ai', name: 'Hugging Face NLP course', by: 'huggingface.co', lang: 'English', url: 'https://huggingface.co/learn/nlp-course/chapter1/1', use: 'Pipelines, tokenizers, fine-tuning and datasets. Chapters 1 to 4 right after the Transformers modules.' },
+  { id: 'w-dlai', area: 'llm', name: 'DeepLearning.AI short courses', lang: 'English', url: 'https://www.deeplearning.ai/short-courses/', use: 'One- to two-hour courses on prompting, RAG and agents; take the one that matches the week’s module.' },
+  { id: 'w-langgraph', area: 'llm', name: 'Introduction to LangGraph', by: 'LangChain Academy', lang: 'English', url: 'https://academy.langchain.com/courses/intro-to-langgraph', use: 'Stateful agents, memory and human-in-the-loop, hands-on. After the Agentic AI modules.' },
+  { id: 'w-fastapi', area: 'ship', name: 'FastAPI tutorial', by: 'fastapi.tiangolo.com', lang: 'English', url: 'https://fastapi.tiangolo.com/tutorial/', use: 'Put a model behind an API, the standard way. Then build one for your own project.', main: true },
+  { id: 'w-wandb', area: 'ship', name: 'MLOps course', by: 'Weights & Biases', lang: 'English', url: 'https://www.wandb.courses/courses/mlops-course', use: 'Experiment tracking, model evaluation, CI/CD for models and monitoring.' },
 ];
 
 export const watchFor = (area: WatchArea): WatchPick[] => WATCH.filter((w) => w.area === area);
