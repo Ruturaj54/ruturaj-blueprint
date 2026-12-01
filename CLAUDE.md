@@ -152,15 +152,22 @@ No database server. No SSR. No Next.js. Push to `main` = live.
 - The general roadmap runs two tracks a day (`src/engine/streams.ts`), each
   opened by spaced revision of recent modules: the **AI track first** — Course 1
   Apna College Prime AI/ML (his goal: done in 30 days, `COURSE1_GOAL_DAYS`),
-  Course 2 Five Minute Engineering, then practice (PPA, LSP) — and the **DSA
+  Course 2 Five Minute Engineering, Course 3 · AI Engineering (tier 4,
+  `src/data/foundation/engineering.ts`: the steps of the AI-engineer roadmap he
+  shared on 1 Dec 2026 that the first two courses do not teach — shipping with
+  FastAPI and Docker, LangGraph agents and guardrails, prompting Claude, MLOps and
+  monitoring with a deployed capstone, Hugging Face and LoRA, Karpathy's Zero to
+  Hero — each lesson with a link and a proof), then practice (PPA, LSP) — and the **DSA
   track**, Apna College Alpha (Java), built from the curriculum PDF he supplied
   (`src/data/foundation/alpha.ts`). A track's budget is the real minutes of the
   blocks it owns (`trackRoles`): on a weekday the AI track has about three hours
   (block 1 and the first hour of block 3), Java DSA the 21:15 block every night.
   The AI sprint was removed on 30 Nov 2026. A track fills its blocks with
   `takeToFill` and never spills into the other track's; what does not fit
-  continues tomorrow, and the forecast counts minutes, not whole modules. Do not
-  invent expansions of PPA, LB, DSA or LSP.
+  continues tomorrow, and the forecast counts minutes, not whole modules. Every
+  lesson shows where its time goes (`src/engine/time-split.ts`: watch, practice,
+  notes by proof type — our own estimate, never presented as a video's length).
+  Do not invent expansions of PPA, LB, DSA or LSP.
 - Fitness tracks and informs. Never claim spot fat reduction; the honest note is
   `FAT_LOSS_NOTE` in `src/data/fitness.ts`. Food guidance (`src/data/nutrition.ts`)
   is labelled general guidance; never a dose or a diagnosis.

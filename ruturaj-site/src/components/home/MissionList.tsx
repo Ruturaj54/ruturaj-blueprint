@@ -10,6 +10,7 @@ import { missedIds, setMissed } from '@/engine/missed';
 import type { DailyPlan, Mission } from '@/engine/planner';
 import { coachFor, TIER_SHORT } from '@/data/foundation';
 import { MissionCard, CarriedChip } from './MissionCard';
+import { splitText } from './LessonMeta';
 
 /**
  * Today's work in the order the day runs: revise first, then the AI track,
@@ -184,6 +185,8 @@ function MissionRow({
           </>
         }
         coach={coachFor(m.subject.id)}
+        split={splitText(m.milestone.estMinutes, m.milestone.proof)}
+        {...(m.milestone.link ? { link: m.milestone.link } : {})}
         checked={isDone(m.milestone.id)}
         onToggle={(v) => toggle(m.milestone.id, v)}
         missed={crossed.has(m.milestone.id)}

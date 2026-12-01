@@ -4,6 +4,7 @@ import { ChevronDown, Info, CornerDownRight } from 'lucide-react';
 import { Card, Chip } from '@/components/ui/primitives';
 import { TaskCheckbox } from '@/components/ui/controls';
 import { MissButton, MissedNote } from '@/components/ui/MissButton';
+import { LessonLink } from './LessonMeta';
 import { cn } from '@/lib/cn';
 import { spring } from '@/lib/motion';
 import { formatShort } from '@/engine/dates';
@@ -24,6 +25,8 @@ export function MissionCard({
   onToggle,
   missed = false,
   onMiss,
+  split,
+  link,
 }: {
   index: number;
   id: string;
@@ -39,6 +42,10 @@ export function MissionCard({
   /** Marked not done today; with onMiss the card shows the cross. */
   missed?: boolean;
   onMiss?: (next: boolean) => void;
+  /** Where the lesson's time goes, e.g. "Watch ~55m · Practice ~20m · Notes ~15m". */
+  split?: string;
+  /** The lesson's resource, opened outside the tick button. */
+  link?: { label: string; url: string };
 }) {
   const [open, setOpen] = useState(false);
   const reduce = useReducedMotion();
@@ -68,6 +75,12 @@ export function MissionCard({
         />
         {onMiss && !checked && <MissButton missed={missed} onChange={onMiss} label={title} />}
       </div>
+      {(split || link) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 ps-[52px]">
+          {split && <span className="tnum text-[12px] text-muted">{split}</span>}
+          {link && <LessonLink label={link.label} url={link.url} />}
+        </div>
+      )}
 
       {hasDetail && (
         <>

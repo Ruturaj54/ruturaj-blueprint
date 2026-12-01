@@ -49,6 +49,7 @@ export { FOUNDATION_SUBJECTS, coachFor } from '@/data/foundation';
 export { DAY_TYPE_LABEL } from '@/data/routine';
 export { realityCheck } from '@/engine/accountability';
 export { nudgesDue } from '@/engine/nudges';
+export { timeSplit } from '@/engine/time-split';
 export { setMissed, missedIds, dayMisses } from '@/engine/missed';
 export { extrasFor, tickExtra, roleMinutesOn, sheetMinutesOn, STORY_MINUTES } from '@/engine/extras';
 export { DESIGN_TOPICS, designTopic } from '@/data/system-design';

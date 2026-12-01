@@ -1,5 +1,6 @@
 import type { Coach } from '@/engine/types';
 import { ALPHA_COACH } from './coach-alpha';
+import { ENGINEERING_COACH } from './coach-engineering';
 
 /**
  * "Ruturaj, do this — it will help you." One coaching card per subject.
@@ -13,6 +14,7 @@ import { ALPHA_COACH } from './coach-alpha';
  */
 export const COACH: Record<string, Coach> = {
   ...ALPHA_COACH,
+  ...ENGINEERING_COACH,
 
   /* ---- Course 1 — Apna College Prime AI/ML ---- */
   'ap-python': {

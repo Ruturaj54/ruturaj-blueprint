@@ -67,7 +67,7 @@ export function FocusTaskCard({
           rel="noreferrer"
           className="mt-3 inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-white/12 px-3.5 text-[13px] font-medium text-white ring-1 ring-white/20"
         >
-          Open on LeetCode
+          {item.lc ? 'Open on LeetCode' : 'Open the lesson'}
           <ExternalLink size={13} />
         </a>
       )}

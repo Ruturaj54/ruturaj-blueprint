@@ -78,7 +78,7 @@ const required = [
   'extrasFor', 'tickExtra', 'roleMinutesOn', 'sheetMinutesOn', 'STORY_MINUTES', 'DESIGN_TOPICS', 'designTopic',
   'switchPlan', 'switchPhases', 'switchLine', 'setSwitchStep', 'switchForecast', 'designForecast', 'storiesBefore', 'APPLY_DAYS',
   'SHEET', 'sheetCandidates', 'sheetProgress', 'sheetCoreDate', 'sheetTopic', 'sheetPart', 'trackRoles',
-  'realityCheck', 'setMissed', 'missedIds', 'dayMisses', 'nudgesDue',
+  'realityCheck', 'setMissed', 'missedIds', 'dayMisses', 'nudgesDue', 'timeSplit',
 ];
 const missing = required.filter((name) => !(name in mod));
 if (missing.length) {

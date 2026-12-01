@@ -51,6 +51,7 @@ export function focusQueue(state: AppState, date: string): FocusItem[] {
     const m = missions.get(item.id);
     const sheet = extras.get(item.id)?.kind === 'sheet' ? amazonItem(extras.get(item.id)?.key ?? '') : undefined;
     const slug = p?.item.slug ?? sheet?.slug;
+    const lesson = m?.kind === 'foundation' ? m.milestone.link?.url : undefined;
     const lc = Boolean((p && p.item.type === 'lc') || sheet?.type === 'lc');
     const reason = p
       ? p.reason
@@ -70,7 +71,7 @@ export function focusQueue(state: AppState, date: string): FocusItem[] {
       kind: item.kind,
       context: item.context,
       reason,
-      ...(lc && slug ? { url: lcUrl(slug) } : {}),
+      ...(lc && slug ? { url: lcUrl(slug) } : lesson ? { url: lesson } : {}),
       lc,
       done: completed.has(item.id),
       missed: crossed.has(item.id) && !completed.has(item.id),

@@ -170,5 +170,21 @@ console.log('\n=== Phone notifications: what goes out when ===');
   check('before Day 1: nothing', E.nudgesDue(E.parseState({}), at(MON, '17:30')).length, 0);
 }
 
+console.log('\n=== Course 3 · AI Engineering: the roadmap steps, after Apna and 5ME ===');
+{
+  const c3 = E.FOUNDATION_SUBJECTS.filter((x) => x.tier === 4);
+  const mand = c3.flatMap((x) => x.milestones.filter((m) => m.mandatory));
+  check('Course 3 subjects, in order', c3.map((x) => x.id), ['ae-ship', 'ae-agents', 'ae-prompt', 'ae-mlops', 'ae-hf', 'ae-karpathy', 'ae-extra']);
+  truthy('every lesson but the capstone build has a link to where to learn it', mand.filter((m) => !m.link).every((m) => m.id.startsWith('ae-capstone')));
+  truthy('every link is https', c3.flatMap((x) => x.milestones).every((m) => !m.link || m.link.url.startsWith('https://')));
+  const courseDone = structuredClone(r);
+  for (const sub of E.FOUNDATION_SUBJECTS) if (sub.tier === 1 || sub.tier === 2) for (const m of sub.milestones) courseDone.foundation[m.id] = true;
+  check('with Apna and 5ME done, the AI track opens Course 3, not practice', E.todayWork(courseDone, MON).items.find((i) => i.kind === 'ai')?.id, 'ae-fastapi-1');
+  check('the plan lists the courses Apna, 5ME, Course 3, practice, then Java DSA', E.courseProgress(r, 2).map((c) => c.tier), [1, 2, 4, 3, 0]);
+  const all = E.FOUNDATION_SUBJECTS.flatMap((x) => x.milestones);
+  truthy('watch + practice + notes always adds up to the lesson’s time', all.every((m) => { const t = E.timeSplit(m.estMinutes, m.proof); return t.watch + t.practice + t.notes === m.estMinutes || t.practice === 0; }));
+  check('a 90-minute Apna lesson: watch 55, practice 20, notes 15', E.timeSplit(90, 'watch'), { watch: 55, notes: 15, practice: 20 });
+}
+
 console.log(fail ? `\n${fail} SWITCH CHECK(S) FAILED` : '\nALL SWITCH CHECKS PASSED');
 process.exit(fail ? 1 : 0);

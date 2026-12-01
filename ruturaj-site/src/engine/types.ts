@@ -105,14 +105,17 @@ export interface FoundationMilestone {
    * This is what makes the daily plan honest about how much fits in a day.
    */
   estMinutes: number;
+  /** Where to learn it, when the course is not a player he already has open. */
+  link?: { label: string; url: string };
 }
 
 /**
  * Tier 0 is the DSA track (Apna Alpha, Java), which runs every day in
- * parallel. Tiers 1–3 are the AI track, walked in his stated order: Apna
- * College Prime AI/ML, then Five Minute Engineering, then his own practice.
+ * parallel. Tiers 1, 2, 4 and 3 are the AI track, walked in that order: Apna
+ * College Prime AI/ML, Five Minute Engineering, Course 3 (the AI-engineer
+ * roadmap's remaining steps), then his own practice.
  */
-export type FoundationTier = 0 | 1 | 2 | 3;
+export type FoundationTier = 0 | 1 | 2 | 3 | 4;
 
 /**
  * "Ruturaj, do this — it will help you." The recommendation and the evidence

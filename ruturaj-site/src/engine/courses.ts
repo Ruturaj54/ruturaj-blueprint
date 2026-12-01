@@ -1,5 +1,5 @@
 import type { AppState } from '@/lib/schema';
-import { FOUNDATION_SUBJECTS, TIER_LABEL, TIER_SHORT, streamOf, type Stream } from '@/data/foundation';
+import { FOUNDATION_SUBJECTS, TIER_LABEL, TIER_SHORT, COURSE_ORDER, streamOf, type Stream } from '@/data/foundation';
 import type { FoundationTier } from './types';
 import { currentDay, dateForDay, missionTotalDays, daysBetween } from './dates';
 import { missionPhases } from './mission';
@@ -75,7 +75,7 @@ export function courseProgress(state: AppState, day: number = currentDay()): Cou
   const eta = forecast(state, day);
   const seen: Record<Stream, number> = { ai: 0, dsa: 0 };
 
-  return ([1, 2, 3, 0] as const).map((tier) => {
+  return COURSE_ORDER.map((tier) => {
     const stream = streamOf(tier);
     const milestones = FOUNDATION_SUBJECTS.filter((s) => s.tier === tier).flatMap((s) => s.milestones.filter((m) => m.mandatory));
     const count = milestones.length;

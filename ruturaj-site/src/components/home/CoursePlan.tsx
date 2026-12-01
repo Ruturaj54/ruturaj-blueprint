@@ -28,7 +28,13 @@ function CourseRow({ c, active }: { c: CourseProgress; active: boolean }) {
       <ProgressBar value={c.pct} tone={c.status === 'done' ? 'success' : dsa ? 'dsa' : c.status === 'active' ? 'accent' : 'info'} className="mt-2" />
       <p className="tnum mt-1.5 text-[12px] text-muted">
         {c.done} of {c.total} · {formatHM(c.minutesLeft)} left
-        {active && c.status !== 'done' && c.etaDate && <span className="text-faint"> · forecast Day {c.etaDay}, {formatShort(c.etaDate)}</span>}
+        {active && c.status !== 'done' && c.etaDay !== null && (
+          <span className="text-faint">
+            {' '}
+            · forecast {formatShort(c.etaDate ?? dateForDay(c.etaDay))}
+            {c.etaDate ? `, Day ${c.etaDay}` : ', after the 28 Feb target'}
+          </span>
+        )}
       </p>
     </div>
   );

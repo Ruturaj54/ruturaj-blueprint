@@ -1,6 +1,6 @@
 import { SectionTitle } from '@/components/ui/primitives';
 import { useAppState } from '@/hooks/useAppState';
-import { TIER_LABEL, MANDATORY_HOURS, streamOf } from '@/data/foundation';
+import { TIER_LABEL, MANDATORY_HOURS, COURSE_ORDER, streamOf } from '@/data/foundation';
 import { allSubjectProgress } from '@/engine/foundation';
 import { SubjectCard } from './SubjectCard';
 
@@ -14,7 +14,7 @@ export function SubjectTiers() {
       <SectionTitle action={<span className="tnum text-[11px] text-faint">about {MANDATORY_HOURS}h mandatory</span>}>
         Foundation subjects
       </SectionTitle>
-      {([1, 2, 3, 0] as const).map((tier) => {
+      {COURSE_ORDER.map((tier) => {
         const inTier = progress.filter((p) => p.subject.tier === tier);
         if (inTier.length === 0) return null;
         const minutes = inTier.reduce(

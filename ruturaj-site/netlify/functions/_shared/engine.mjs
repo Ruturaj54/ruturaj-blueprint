@@ -6927,6 +6927,113 @@ var ALPHA_SUBJECTS = [
   }
 ];
 
+// src/data/foundation/engineering.ts
+var link = (label, url) => ({ label, url });
+var FASTAPI = link("FastAPI tutorial", "https://fastapi.tiangolo.com/tutorial/");
+var LANGGRAPH = link("LangChain Academy \xB7 LangGraph", "https://academy.langchain.com/courses/intro-to-langgraph");
+var WANDB = link("W&B MLOps course", "https://www.wandb.courses/courses/mlops-course");
+var HF = link("Hugging Face NLP course", "https://huggingface.co/learn/nlp-course/chapter1/1");
+var KARPATHY = link("Zero to Hero \xB7 karpathy.ai", "https://karpathy.ai/zero-to-hero.html");
+var ENGINEERING_SUBJECTS = [
+  {
+    id: "ae-ship",
+    tier: 4,
+    name: "Ship a model \u2014 FastAPI and Docker",
+    source: "Roadmap step 6",
+    track: "ai",
+    blurb: "A model that only runs on your laptop is not a product. Put one behind an API and in a container.",
+    milestones: [
+      { id: "ae-fastapi-1", title: "FastAPI tutorial \u2014 first steps, path and query parameters, request bodies with Pydantic, async", proof: "implement", mandatory: true, estMinutes: 180, link: FASTAPI },
+      { id: "ae-fastapi-2", title: "Serve a Course 1 model behind FastAPI \u2014 a /predict endpoint, validation, clear errors", proof: "project", mandatory: true, estMinutes: 150, link: FASTAPI },
+      { id: "ae-docker", title: "Docker \u2014 a Dockerfile for your API, build, run, then compose", proof: "implement", mandatory: true, estMinutes: 180, link: link("Docker: Get started", "https://docs.docker.com/get-started/") }
+    ]
+  },
+  {
+    id: "ae-agents",
+    tier: 4,
+    name: "Agents with LangGraph, safely",
+    source: "Roadmap step 5",
+    track: "ai",
+    blurb: "Stateful agents with memory and a human in the loop, and the attacks every agent has to survive.",
+    milestones: [
+      { id: "ae-lg-1", title: "Introduction to LangGraph, first half \u2014 state, graphs, conditional edges, memory", proof: "implement", mandatory: true, estMinutes: 270, link: LANGGRAPH },
+      { id: "ae-lg-2", title: "Introduction to LangGraph, second half \u2014 human-in-the-loop, multi-agent, long-term memory", proof: "project", mandatory: true, estMinutes: 270, link: LANGGRAPH },
+      { id: "ae-guard", title: "Guardrails and prompt injection \u2014 the OWASP Top 10 for LLM apps, then defend your agent", proof: "implement", mandatory: true, estMinutes: 120, link: link("OWASP Top 10 for LLM apps", "https://owasp.org/www-project-top-10-for-large-language-model-applications/") }
+    ]
+  },
+  {
+    id: "ae-prompt",
+    tier: 4,
+    name: "Prompting Claude, hands-on",
+    source: "Roadmap step 4",
+    track: "ai",
+    blurb: "Anthropic\u2019s own interactive course: clear prompts, structured output, chaining and testing.",
+    milestones: [
+      { id: "ae-anthropic", title: "Anthropic\u2019s interactive prompt engineering tutorial \u2014 every chapter with its exercises", proof: "exercise", mandatory: true, estMinutes: 210, link: link("Anthropic tutorial on GitHub", "https://github.com/anthropics/prompt-eng-interactive-tutorial") }
+    ]
+  },
+  {
+    id: "ae-mlops",
+    tier: 4,
+    name: "MLOps, monitoring and a deployed capstone",
+    source: "Roadmap step 6",
+    track: "ai",
+    blurb: "Track experiments, evaluate before you ship, watch it in production, and put one real app online.",
+    milestones: [
+      { id: "ae-wandb-1", title: "Weights & Biases MLOps course, first half \u2014 experiment tracking, model registry", proof: "notes", mandatory: true, estMinutes: 240, link: WANDB },
+      { id: "ae-wandb-2", title: "Weights & Biases MLOps course, second half \u2014 evaluation, CI/CD for models, monitoring", proof: "implement", mandatory: true, estMinutes: 240, link: WANDB },
+      { id: "ae-observe", title: "LLM observability \u2014 trace a RAG app: latency, token cost and failures per request", proof: "implement", mandatory: true, estMinutes: 150, link: link("Langfuse docs", "https://langfuse.com/docs") },
+      { id: "ae-capstone-1", title: "Capstone, part 1 \u2014 a RAG app over your own documents, behind FastAPI, in Docker", proof: "project", mandatory: true, estMinutes: 240 },
+      { id: "ae-capstone-2", title: "Capstone, part 2 \u2014 tracing, a small evaluation set, deployed on a free tier, README with numbers", proof: "project", mandatory: true, estMinutes: 240 }
+    ]
+  },
+  {
+    id: "ae-hf",
+    tier: 4,
+    name: "Hugging Face and fine-tuning",
+    source: "Roadmap step 3",
+    track: "ai",
+    blurb: "The library every transformer job uses, and fine-tuning that fits a free GPU.",
+    milestones: [
+      { id: "ae-hf-1", title: "Hugging Face course chapters 1\u20132 \u2014 pipelines, models and tokenizers", proof: "notes", mandatory: true, estMinutes: 240, link: HF },
+      { id: "ae-hf-2", title: "Hugging Face course chapters 3\u20134 \u2014 fine-tune a pretrained model, share it on the Hub", proof: "implement", mandatory: true, estMinutes: 240, link: HF },
+      { id: "ae-lora", title: "LoRA and QLoRA with PEFT \u2014 fine-tune a small model on your own data", proof: "project", mandatory: true, estMinutes: 180, link: link("Hugging Face PEFT docs", "https://huggingface.co/docs/peft/index") }
+    ]
+  },
+  {
+    id: "ae-karpathy",
+    tier: 4,
+    name: "Neural Networks: Zero to Hero",
+    source: "Roadmap step 3 \xB7 Andrej Karpathy",
+    track: "ai",
+    blurb: "Backprop, a language model and a GPT, built from scratch in Python. The understanding most practitioners skip.",
+    milestones: [
+      { id: "ae-kp-1", title: "Lecture 1 \u2014 micrograd: backpropagation from scratch", proof: "implement", mandatory: true, estMinutes: 180, link: KARPATHY },
+      { id: "ae-kp-2", title: "Lecture 2 \u2014 makemore, part 1: a bigram language model", proof: "implement", mandatory: true, estMinutes: 180, link: KARPATHY },
+      { id: "ae-kp-3", title: "Lecture 3 \u2014 makemore, part 2: an MLP", proof: "implement", mandatory: true, estMinutes: 180, link: KARPATHY },
+      { id: "ae-kp-4", title: "Lecture 4 \u2014 makemore, part 3: activations, gradients, BatchNorm", proof: "implement", mandatory: true, estMinutes: 180, link: KARPATHY },
+      { id: "ae-kp-5", title: "Lecture 5 \u2014 makemore, part 4: backprop by hand", proof: "implement", mandatory: true, estMinutes: 180, link: KARPATHY },
+      { id: "ae-kp-6", title: "Lecture 6 \u2014 makemore, part 5: a WaveNet", proof: "implement", mandatory: true, estMinutes: 150, link: KARPATHY },
+      { id: "ae-kp-7", title: "Lecture 7 \u2014 build GPT from scratch, in code", proof: "project", mandatory: true, estMinutes: 240, link: KARPATHY },
+      { id: "ae-kp-8", title: "Lecture 8 \u2014 build the GPT tokenizer", proof: "implement", mandatory: true, estMinutes: 210, link: KARPATHY },
+      { id: "ae-kp-9", title: "Lecture 9 \u2014 reproduce GPT-2 (124M)", proof: "project", mandatory: false, estMinutes: 360, link: KARPATHY }
+    ]
+  },
+  {
+    id: "ae-extra",
+    tier: 4,
+    name: "Second passes (optional)",
+    source: "Roadmap steps 1\u20133",
+    track: "ai",
+    blurb: "Free courses the roadmap names for ground Course 1 already covers. Open one only when a topic did not land.",
+    milestones: [
+      { id: "ae-kaggle", title: "Kaggle Learn \u2014 Python, Pandas, Intro to ML, Intermediate ML (the roadmap quotes 20\u201325 h)", proof: "exercise", mandatory: false, estMinutes: 1350, link: link("Kaggle Learn", "https://www.kaggle.com/learn") },
+      { id: "ae-fastai", title: "fast.ai Practical Deep Learning, lessons 1\u20138 (the roadmap quotes 30\u201340 h)", proof: "implement", mandatory: false, estMinutes: 2100, link: link("fast.ai course", "https://course.fast.ai/") },
+      { id: "ae-git", title: "Pro Git, chapters 1\u20133 and 5 \u2014 branching, rebasing, team workflows (the roadmap quotes 4\u20136 h)", proof: "notes", mandatory: false, estMinutes: 300, link: link("Pro Git book", "https://git-scm.com/book/en/v2") }
+    ]
+  }
+];
+
 // src/data/foundation/coach-alpha.ts
 var ALPHA_COACH = {
   "al-basics": {
@@ -6997,9 +7104,50 @@ var ALPHA_COACH = {
   }
 };
 
+// src/data/foundation/coach-engineering.ts
+var ENGINEERING_COACH = {
+  "ae-ship": {
+    doThis: "Type the tutorial, do not read it: one repo, one commit per section. Then wrap a model from Course 1 in a /predict endpoint and give it a Dockerfile.",
+    why: "The roadmap you shared calls deployment the line between AI engineers and data scientists; FastAPI and Docker are the tools it names for it.",
+    harder: "Add a health check, request logging and a 100-request load test; write the p95 latency in the README.",
+    proof: "Repo with the API, the Dockerfile and a README showing a curl call and its response"
+  },
+  "ae-agents": {
+    doThis: "Build each module\u2019s graph yourself before you look at the solution, and keep growing one agent through the whole course.",
+    why: "The roadmap names LangGraph as the framework to learn deeply for stateful, multi-step agents; prompt injection is a known attack on any agent that reads untrusted text (general advice).",
+    harder: "Attack your own agent with five injections from the OWASP list and log which ones got through and how you stopped them.",
+    proof: "One agent repo: graph diagram, memory, a human-approval step and an injection test log"
+  },
+  "ae-prompt": {
+    doThis: "Do every exercise in the notebooks, not just the reading. It needs an Anthropic API key, which is paid per use.",
+    why: "Clear prompts, structured output and testing prompts are a baseline for any LLM role (general advice); this is Anthropic\u2019s own hands-on course.",
+    harder: "Write ten test cases for one prompt and measure how many outputs pass, before and after you improve it.",
+    proof: "Completed notebooks \xB7 one prompt with a ten-case test sheet and both pass rates"
+  },
+  "ae-mlops": {
+    doThis: "Log every run of your capstone to Weights & Biases from the first day, and build the capstone in a public repo.",
+    why: "The roadmap\u2019s last step: tracking, evaluation and monitoring are what keeps an AI system working after it ships.",
+    harder: "Add a GitHub Actions workflow that runs your evaluation set on every push and fails below a score you set.",
+    proof: "A live capstone URL \xB7 the W&B project \xB7 traces \xB7 a README with latency, cost per request and the eval score"
+  },
+  "ae-hf": {
+    doThis: "Run every notebook on a free GPU (Colab or Kaggle) and push your fine-tuned model to the Hugging Face Hub with a model card.",
+    why: "Hugging Face is where open models, datasets and fine-tuning live; LoRA makes fine-tuning fit a free GPU (general advice).",
+    harder: "Fine-tune the same small task twice, full and with LoRA, and compare time, memory and score in a table.",
+    proof: "A model on the Hub with a model card \xB7 a LoRA notebook with the comparison table"
+  },
+  "ae-karpathy": {
+    doThis: "Watch with an empty file open and type every line; pause until your loss matches his. One lecture per sitting, a page of notes after.",
+    why: "The roadmap says this series gives an understanding of transformers that most practitioners never build; it is the closest free path to how models are made.",
+    harder: "Before he writes a backward pass, derive it on paper, then check yours against his.",
+    proof: "Your own micrograd and GPT repos, trained, each with a loss plot"
+  }
+};
+
 // src/data/foundation/coach.ts
 var COACH = {
   ...ALPHA_COACH,
+  ...ENGINEERING_COACH,
   /* ---- Course 1 — Apna College Prime AI/ML ---- */
   "ap-python": {
     doThis: "Run these parts at 1.5x and type every example into one notebook per part. Push it to a public apna-ai-ml repo the same night.",
@@ -7127,23 +7275,27 @@ var FOUNDATION_SUBJECTS = [
   ...ALPHA_SUBJECTS,
   ...APNA_SUBJECTS,
   ...FIVEME_SUBJECTS,
+  ...ENGINEERING_SUBJECTS,
   ...CORE_SUBJECTS
 ];
 var TIER_LABEL = {
   0: "DSA track \xB7 Apna Alpha (Java)",
   1: "Course 1 \xB7 Apna College Prime AI/ML",
   2: "Course 2 \xB7 Five Minute Engineering",
-  3: "Practice \xB7 PPA \xB7 LB \xB7 DSA \xB7 LSP"
+  3: "Practice \xB7 PPA \xB7 LB \xB7 DSA \xB7 LSP",
+  4: "Course 3 \xB7 AI Engineering (your roadmap)"
 };
 var TIER_SHORT = {
   0: "DSA \xB7 Alpha",
   1: "Course 1 \xB7 Apna",
   2: "Course 2 \xB7 5ME",
-  3: "Practice"
+  3: "Practice",
+  4: "Course 3 \xB7 AI Eng"
 };
-var SEQUENTIAL_TIERS = /* @__PURE__ */ new Set([0, 1, 2]);
+var SEQUENTIAL_TIERS = /* @__PURE__ */ new Set([0, 1, 2, 4]);
 var DSA_TIERS = [0];
-var AI_TIERS = [1, 2, 3];
+var AI_TIERS = [1, 2, 4, 3];
+var COURSE_ORDER = [...AI_TIERS, ...DSA_TIERS];
 var streamOf = (tier) => tier === 0 ? "dsa" : "ai";
 var MANDATORY_MILESTONE_COUNT = FOUNDATION_SUBJECTS.reduce(
   (sum, s) => sum + s.milestones.filter((m) => m.mandatory).length,
@@ -8180,7 +8332,7 @@ function courseProgress(state, day = currentDay()) {
   const total = missionTotalDays();
   const eta = forecast(state, day);
   const seen = { ai: 0, dsa: 0 };
-  return [1, 2, 3, 0].map((tier) => {
+  return COURSE_ORDER.map((tier) => {
     const stream = streamOf(tier);
     const milestones = FOUNDATION_SUBJECTS.filter((s) => s.tier === tier).flatMap((s) => s.milestones.filter((m) => m.mandatory));
     const count2 = milestones.length;
@@ -10487,6 +10639,7 @@ function focusQueue(state, date) {
     const m = missions.get(item.id);
     const sheet = extras.get(item.id)?.kind === "sheet" ? amazonItem(extras.get(item.id)?.key ?? "") : void 0;
     const slug = p?.item.slug ?? sheet?.slug;
+    const lesson = m?.kind === "foundation" ? m.milestone.link?.url : void 0;
     const lc = Boolean(p && p.item.type === "lc" || sheet?.type === "lc");
     const reason = p ? p.reason : extras.has(item.id) ? extras.get(item.id)?.reason ?? item.context : m ? m.kind === "foundation" ? `${m.subject.name} \xB7 ${m.carriedFrom ? "carried over" : "next in course order"}` : m.scored.reasons[0]?.label ?? "Ranked by the priority engine" : item.kind === "recall" ? "Revise first: write what you remember, then check" : item.context;
     out.push({
@@ -10496,7 +10649,7 @@ function focusQueue(state, date) {
       kind: item.kind,
       context: item.context,
       reason,
-      ...lc && slug ? { url: lcUrl(slug) } : {},
+      ...lc && slug ? { url: lcUrl(slug) } : lesson ? { url: lesson } : {},
       lc,
       done: completed.has(item.id),
       missed: crossed.has(item.id) && !completed.has(item.id),
@@ -10890,6 +11043,23 @@ function addMinutes(hhmm2, n) {
   return `${String(Math.floor(t2 / 60)).padStart(2, "0")}:${String(t2 % 60).padStart(2, "0")}`;
 }
 
+// src/engine/time-split.ts
+var SHARES = {
+  watch: [0.6, 0.15],
+  notes: [0.55, 0.2],
+  implement: [0.4, 0.15],
+  exercise: [0.35, 0.15],
+  checkpoint: [0.25, 0.15],
+  project: [0.15, 0.1]
+};
+var round5 = (n) => Math.max(5, Math.round(n / 5) * 5);
+function timeSplit(minutes, proof) {
+  const [w, n] = SHARES[proof] ?? [0.4, 0.15];
+  const watch = round5(minutes * w);
+  const notes = round5(minutes * n);
+  return { watch, notes, practice: Math.max(0, minutes - watch - notes) };
+}
+
 // src/engine/switch-plan.ts
 var APPLY_DAYS = 21;
 var PHASE_COPY = {
@@ -11143,6 +11313,7 @@ export {
   switchPlan,
   taskById,
   tickExtra,
+  timeSplit,
   todayISO,
   todayWork,
   trackRoles,
