@@ -12,13 +12,15 @@ Apna College module (`src/engine/lecture.ts`). A mission day runs 04:00→04:00 
 Timetable: `src/data/routine.ts` driven by `Settings` (settings v5, his day from 2 Dec
 2026): wake 07:45, run and exercise 08:00–09:00, bath and breakfast, leave at 10:00
 (at the office by 10:15) and out at 17:00, block 1 17:30–19:30 (AI track), a 15-minute
-break, system design 19:45–20:30, protein dinner to 21:00, block 2 21:00–23:00 (Java
-DSA, then the DSA sheet in its last 45 minutes), walk and a call home to 23:45, revise
-and plan, lights out at 00:00 (7 h 45 of sleep). The midnight block is gone: more sleep
-cost the AI track its second hour. Saturday afternoon is two hours of system design;
+break, 19:45–20:30 a second Apna session while Course 1 is open (`eve-ai`, he asked for
+it on 1 Dec 2026) and system design once it is done (`eve-design`), protein dinner to
+21:00, block 2 21:00–23:00 (Java DSA, then the DSA sheet in its last 45 minutes), walk
+and a call home to 23:45, revise and plan, lights out at 00:00 (7 h 45 of sleep). The
+midnight block is gone for the sleep. Saturday afternoon is two hours of system design;
 Sunday has a timed DSA-sheet hour. Every run is in the morning; a weekday whose morning
-was missed can move its run to after block 1, in place of the break and design
-(`exerciseOverrides[date] = 'evening'`), and any day can be a planned rest (`'rest'`).
+was missed can move its run to after block 1, in place of the break and the 19:45
+session (`exerciseOverrides[date] = 'evening'`), and any day can be a planned rest
+(`'rest'`). Routine `when` takes one condition or a list that must all hold.
 
 **Day 1 is 1 Dec 2026 (epoch 8)**, the clean December start he asked for: day logs
 before it were cleared, course ticks, the sheets, the tracker and real-life records kept.
@@ -80,9 +82,11 @@ name out of new code and copy: say "your current role".
   each day. It fills the `sheet` blocks, plus the Java DSA blocks once Alpha is done.
   Ticks go through `logAmazonItem` (outcome and spaced re-solve), never a second store.
   No sheet items while prep is the active programme.
-- **System design** (`src/data/system-design.ts`): the design blocks (45 minutes after
-  block 1 on a weekday, two hours on Saturday) take topics in study order, every P0
-  before the first P1; ticks are `state.foundation['sd-*']`.
+- **System design** (`src/data/system-design.ts`): the design blocks (two hours on
+  Saturday, and 45 minutes after block 1 on a weekday once Apna is done) take topics in
+  study order, every P0 before the first P1; ticks are `state.foundation['sd-*']`. The
+  forecast (`designForecast`) plays the weekday session forward from the day after
+  Course 1's forecast close.
 - **Stories**: from `storiesFrom` the Sunday 21:00 block holds two STAR stories instead
   of the lecture; ticks are `state.amazon.items`.
 All three show on My Day and in Focus, and count in the day score.
@@ -163,8 +167,9 @@ No database server. No SSR. No Next.js. Push to `main` = live.
   Hero — each lesson with a link and a proof), then practice (PPA, LSP) — and the **DSA
   track**, Apna College Alpha (Java), built from the curriculum PDF he supplied
   (`src/data/foundation/alpha.ts`). A track's budget is the real minutes of the
-  blocks it owns (`trackRoles`): on a weekday the AI track has block 1 (two hours;
-  three to four on weekend days), Java DSA the 21:00 block every night.
+  blocks it owns (`trackRoles`): on a weekday the AI track has block 1 and, while Apna
+  is open, the 19:45 session (2 h 45; three to four on weekend days), Java DSA the
+  21:00 block every night.
   The AI sprint was removed on 30 Nov 2026. A track fills its blocks with
   `takeToFill` and never spills into the other track's; what does not fit
   continues tomorrow, and the forecast counts minutes, not whole modules. Every

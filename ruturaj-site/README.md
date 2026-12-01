@@ -43,10 +43,11 @@ Nothing is hard-coded to a calendar. A mission day runs 04:00 → 04:00 IST, so 
 The timetable (`src/data/routine.ts`, driven by Settings) is his real day, as he
 set it on 1 Dec 2026: wake 07:45, the run and exercise 08:00–09:00, bath and breakfast,
 at the office by 10:15 and out at 17:00, the AI track 17:30–19:30, a 15-minute break,
-a system design topic 19:45–20:30, protein dinner to 21:00, Java DSA and then the DSA
-sheet 21:00–23:00, a walk while he calls home, revise-and-plan, and lights out at
-midnight. Every run is in the morning; a weekday whose morning was missed can move its
-run to after block 1, in place of the break and design. Weekends have their own
+a second Apna session 19:45–20:30 (a system design topic once Apna is done), protein
+dinner to 21:00, Java DSA and then the DSA sheet 21:00–23:00, a walk while he calls
+home, revise-and-plan, and lights out at midnight. Every run is in the morning; a
+weekday whose morning was missed can move its run to after block 1, in place of the
+break and the 19:45 session. Weekends have their own
 shapes (a long run, three hours of AI, two hours of system design on Saturday, a timed
 DSA-sheet hour on Sunday, startup and freelance, the walk); Sunday has the weekly
 review at 20:15.

@@ -1,7 +1,7 @@
 import type { AppState } from '@/lib/schema';
 import { DESIGN_TOPICS } from '@/data/system-design';
 import { addDays, daysBetween, dayForDate, formatShort, TARGET_DATE } from './dates';
-import { courseProgress } from './courses';
+import { courseProgress, withCourseClosed, type CourseProgress } from './courses';
 import { roleMinutesOn, sheetMinutesOn, STORY_MINUTES } from './extras';
 import { streamOpen } from './streams';
 import { sheetCoreDate } from './dsa-sheet';
@@ -176,7 +176,7 @@ export function switchForecast(state: AppState, today: string): SwitchForecast {
   const dsaOpen = streamOpen(state, 'dsa');
   const week = Array.from({ length: 7 }, (_, i) => sheetMinutesOn(state, addDays(today, i), dsaOpen));
   const sheetDate = sheetCoreDate(state, today, week);
-  const design = designForecast(state, today);
+  const design = designForecast(state, today, courses);
   return {
     course1: eta(COURSE1_TIER),
     alpha: eta(ALPHA_TIER),
@@ -190,26 +190,45 @@ export interface DesignForecast {
   total: number;
   p0Done: number;
   p0Total: number;
-  /** Design minutes in a usual week. */
+  /** Design minutes in a usual week from today. */
   weekly: number;
+  /** While Apna runs: the day the weekday design session comes back, and the week from then. */
+  fullFrom: string | null;
+  weeklyFull: number;
   /** When the last open P0 topic is reached in study order, and when the list ends. */
   p0Date: string | null;
   allDate: string | null;
 }
 
-export function designForecast(state: AppState, today: string): DesignForecast {
-  const week = Array.from({ length: 7 }, (_, i) => roleMinutesOn(state, addDays(today, i), 'design'));
-  const weekly = week.reduce((a, b) => a + b, 0);
+const FORECAST_DAYS = 7 * 52;
+
+/**
+ * Design topics against the design blocks of each coming day. While Apna
+ * (Course 1) runs, the weekday 19:45 session is the AI track's; from the day
+ * after its forecast close it is system design again, and the forecast
+ * plays that forward.
+ */
+export function designForecast(state: AppState, today: string, courses: CourseProgress[] = courseProgress(state, dayForDate(today))): DesignForecast {
+  const c1 = courses.find((c) => c.tier === COURSE1_TIER);
+  const apnaEnds = c1 && c1.status !== 'done' ? c1.etaDate : null;
+  const closed = apnaEnds ? withCourseClosed(state, COURSE1_TIER) : state;
+  const minutes = Array.from({ length: FORECAST_DAYS }, (_, i) => {
+    const date = addDays(today, i);
+    return roleMinutesOn(apnaEnds && date > apnaEnds ? closed : state, date, 'design');
+  });
+  const weekOf = (from: number) => minutes.slice(from, from + 7).reduce((a, b) => a + b, 0);
+  const weekly = weekOf(0);
+  const fullFrom = apnaEnds ? addDays(apnaEnds, 1) : null;
+  const weeklyFull = fullFrom ? Array.from({ length: 7 }, (_, i) => roleMinutesOn(closed, addDays(fullFrom, i), 'design')).reduce((a, b) => a + b, 0) : weekly;
   const isOpen = (id: string) => !state.foundation[id];
   const open = DESIGN_TOPICS.filter((t) => isOpen(t.id));
   const lastP0 = open.map((t) => t.tier).lastIndexOf('P0');
   const minutesTo = (n: number) => open.slice(0, n).reduce((a, t) => a + t.minutes, 0);
-  const dateAfter = (minutes: number): string | null => {
-    if (minutes <= 0) return today;
-    if (weekly <= 0) return null;
-    let left = minutes;
-    for (let i = 0; i < 7 * 52; i += 1) {
-      left -= week[i % 7] ?? 0;
+  const dateAfter = (need: number): string | null => {
+    if (need <= 0) return today;
+    let left = need;
+    for (let i = 0; i < FORECAST_DAYS; i += 1) {
+      left -= minutes[i] ?? 0;
       if (left <= 0) return addDays(today, i);
     }
     return null;
@@ -221,6 +240,8 @@ export function designForecast(state: AppState, today: string): DesignForecast {
     p0Done: p0.filter((t) => !isOpen(t.id)).length,
     p0Total: p0.length,
     weekly,
+    fullFrom: weeklyFull !== weekly ? fullFrom : null,
+    weeklyFull,
     p0Date: dateAfter(minutesTo(lastP0 + 1)),
     allDate: dateAfter(minutesTo(open.length)),
   };

@@ -30,8 +30,9 @@ export function Sheets() {
           <ListChecks size={13} /> Your sheets
         </p>
         <p className="mt-1.5 text-[13.5px] leading-snug text-fg">
-          The DSA sheet gets 45 minutes after Java DSA every weeknight and a timed hour on Sunday. System design gets 45
-          minutes after block 1 every weekday and two hours on Saturday. My Day lists each day&rsquo;s share; tick it there or here.
+          The DSA sheet gets 45 minutes after Java DSA every weeknight and a timed hour on Sunday. System design gets two
+          hours on Saturday, and 45 minutes after block 1 every weekday once Apna is done. My Day lists each day&rsquo;s
+          share; tick it there or here.
         </p>
       </Card>
       <Segmented value={tab} options={TABS} onChange={setTab} layoutId="sheets-tabs" />

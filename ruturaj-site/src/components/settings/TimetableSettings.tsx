@@ -107,7 +107,7 @@ export function TimetableSettings() {
           />
         </div>
         {timeInput({ key: 'studyBlock1End', label: 'Block 1 ends · a 15-minute break' })}
-        {timeInput({ key: 'dinnerStart', label: 'Dinner starts', hint: 'System design runs from the end of the break to here.' })}
+        {timeInput({ key: 'dinnerStart', label: 'Dinner starts', hint: 'From the end of the break to here: Apna until it is done, then system design.' })}
       </div>
 
       <div className="mt-4 grid gap-3 border-t border-line pt-3 sm:grid-cols-2">

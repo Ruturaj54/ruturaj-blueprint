@@ -6378,9 +6378,10 @@ var WEEKDAY = [
   { id: "office", start: "officeStart", end: "officeEnd", label: "Office", kind: "work", study: "office", note: "At your desk by 10:15. The job comes first; the r\xE9sum\xE9 lines come from here. Pack fruit or chana so the 4 pm craving already has an answer." },
   { id: "settle", start: "officeEnd", end: "studyBlock1Start", label: "Head home \xB7 reset", kind: "free", note: "Out at 17:00, the trip home, change, wash your face, something small to eat. The block starts at 17:30 sharp." },
   { id: "block1", start: "studyBlock1Start", end: "studyBlock1End", label: "Surprise prep", general: "AI track \u2014 revise, then the next module", kind: "study", study: "deep", note: PREP_NOTE },
-  { id: "eve-break", start: "studyBlock1End", end: "studyBlock1End+15", label: "Break \xB7 water \xB7 on your feet", kind: "free", when: "noevening", note: "Fifteen minutes away from the screen and off the phone. Refill the bottle, walk around the house, then sit down for design." },
-  { id: "eve-design", start: "studyBlock1End+15", end: "dinnerStart", label: "System design \u2014 one topic", general: "System design \u2014 one topic", kind: "study", study: "design", when: "noevening", note: "One topic: watch or read it, then explain it out loud in your own words with a small diagram. Tick it only when you can do that without notes." },
-  { id: "pm-run", start: "studyBlock1End", end: "dinnerStart", label: "Evening run \xB7 warm-up, run, core", kind: "move", when: "evening", note: "The morning run, moved here for today: same session from the Fitness tab, km logged when you are back. System design picks up tomorrow." },
+  { id: "eve-break", start: "studyBlock1End", end: "studyBlock1End+15", label: "Break \xB7 water \xB7 on your feet", kind: "free", when: "noevening", note: "Fifteen minutes away from the screen and off the phone. Refill the bottle, walk around the house, then sit down for the 19:45 session." },
+  { id: "eve-ai", start: "studyBlock1End+15", end: "dinnerStart", label: "Surprise prep \u2014 second set", general: "AI track \u2014 Apna, second session", kind: "study", study: "course", when: ["apna", "noevening"], note: "The next Apna module, code typed in, a few lines of notes after. This slot turns into system design the day Apna is done." },
+  { id: "eve-design", start: "studyBlock1End+15", end: "dinnerStart", label: "System design \u2014 one topic", general: "System design \u2014 one topic", kind: "study", study: "design", when: ["noapna", "noevening"], note: "One topic: watch or read it, then explain it out loud in your own words with a small diagram. Tick it only when you can do that without notes." },
+  { id: "pm-run", start: "studyBlock1End", end: "dinnerStart", label: "Evening run \xB7 warm-up, run, core", kind: "move", when: "evening", note: "The morning run, moved here for today: same session from the Fitness tab, km logged when you are back. The 19:45 session picks up tomorrow." },
   { id: "dinner", start: "dinnerStart", end: "studyBlock2Start", label: "Protein dinner", kind: "meal", note: "Tonight\u2019s plate is on My Day. Protein first, vegetables next, roti or rice last. The kitchen closes after this." },
   { id: "block2", start: "studyBlock2Start", end: "studyBlock2End-45", label: "Lecture block", general: "Java DSA \u2014 Alpha lecture and its questions", kind: "study", study: "lecture", note: "One Alpha part, notes open, code along. Pause the video and type it yourself; watching is not learning." },
   { id: "sheet", start: "studyBlock2End-45", end: "studyBlock2End", label: "Surprise prep \u2014 one more set", general: "DSA sheet \u2014 on your own", kind: "study", study: "sheet", note: "Timer on and no hints for the first 25 minutes. Then log how it went: on your own, with a hint, or from the solution. Misses come back as cold re-solves." },
@@ -6587,278 +6588,6 @@ function resetDay(draft, date) {
     if (log && target === TOMORROW && !log.planned.includes(id)) log.planned.push(id);
   }
   delete draft.dayEdits[date];
-}
-
-// src/engine/schedule.ts
-function resolveTime(ref, settings) {
-  if (HHMM3.test(ref)) return ref;
-  const match = /^([A-Za-z0-9]+)([+-]\d+)?$/.exec(ref);
-  if (!match) return "00:00";
-  const key = match[1];
-  const isTime = (v) => typeof v === "string" && HHMM3.test(v);
-  const raw = settings[key];
-  const fallback = key === "kickoffFrom" || key === "storiesActive" ? void 0 : DEFAULT_SETTINGS[key];
-  const base = isTime(raw) ? raw : isTime(fallback) ? fallback : "00:00";
-  return toHHMM(toMinutes(base) + Number(match[2] ?? 0));
-}
-function dayTypeOf(iso2) {
-  const dow = weekdayOf(iso2);
-  return dow === 6 ? "saturday" : dow === 0 ? "sunday" : "weekday";
-}
-function kickoffOn(state, iso2) {
-  const k = state.program.kickoff;
-  return k?.date === iso2 && !officeHoursRestart(iso2, k.from, state.settings) ? k : void 0;
-}
-function dayTypeFor(state, iso2) {
-  return kickoffOn(state, iso2) ? "kickoff" : dayTypeOf(iso2);
-}
-function scheduleSettingsFor(state, iso2) {
-  const k = kickoffOn(state, iso2);
-  return {
-    ...state.settings,
-    storiesActive: iso2 >= state.settings.storiesFrom,
-    ...k ? { kickoffFrom: k.from } : {}
-  };
-}
-function conditionHolds(when, exercise, settings) {
-  switch (when) {
-    case "kick-long":
-    case "kick-short": {
-      const from = toMinutes(settings.kickoffFrom ?? settings.studyBlock1Start);
-      const long = from + 180 <= toMinutes(settings.dinnerStart);
-      return when === "kick-long" ? long : !long;
-    }
-    case void 0:
-      return true;
-    // The run is in the morning unless the day moved it to the evening or rests.
-    case "run":
-      return exercise === "morning";
-    case "rest":
-      return exercise === "rest";
-    case "evening":
-      return exercise === "evening";
-    case "noevening":
-      return exercise !== "evening";
-    case "stories":
-      return settings.storiesActive === true;
-    case "nostories":
-      return settings.storiesActive !== true;
-    case "block3":
-      return settings.studyBlock3Enabled;
-    case "noblock3":
-      return !settings.studyBlock3Enabled;
-    case "freelance":
-      return settings.freelanceEnabled;
-    case "nofreelance":
-      return !settings.freelanceEnabled;
-  }
-}
-function daySlots(settings, dayType, exercise = "morning", mode = "prep") {
-  const slots = ROUTINES[dayType].filter((e) => conditionHolds(e.when, exercise, settings)).map((e) => {
-    const start = resolveTime(e.start, settings);
-    const end = resolveTime(e.end, settings);
-    const capacity = e.study === "office" ? Math.round(settings.officeStudyHours * 60) : e.study && e.study !== "review" ? blockMinutes(start, end) : 0;
-    const label = mode === "general" && e.general ? e.general : e.label;
-    return { id: e.id, label, kind: e.kind, study: e.study, start, end, capacity, items: [], used: 0, note: e.note };
-  });
-  return slots.filter((x) => x.kind === "sleep" || blockMinutes(x.start, x.end) > 0);
-}
-function studyCapacity(settings, dayType, exercise = "morning") {
-  return daySlots(settings, dayType, exercise).filter((s) => s.capacity > 0 && s.study !== "office").reduce((n, s) => n + s.capacity, 0);
-}
-function roleCapacity(settings, dayType, role, exercise = "morning") {
-  return daySlots(settings, dayType, exercise).filter((s) => s.study === role).reduce((n, s) => n + s.capacity, 0);
-}
-var PLACEMENT = {
-  amazon: ["deep", "sheet", "dsa", "course", "light", "lecture"],
-  revision: ["deep", "sheet", "dsa", "course", "light", "lecture"],
-  lecture: ["lecture"],
-  course: ["lecture", "course", "office", "deep", "light"],
-  build: ["deep", "course", "light", "lecture"],
-  dsa: ["dsa", "deep", "course", "lecture"],
-  ai: ["deep", "course", "light", "lecture"],
-  recall: ["deep", "course", "light", "lecture"],
-  alpha: ["lecture", "dsa", "light", "deep"],
-  design: ["design"],
-  story: ["stories"],
-  // The sheet's own block first; once Alpha is done it also takes the Java DSA blocks.
-  sheet: ["sheet", "lecture", "dsa", "light"]
-};
-function trackRoles(track, dayType) {
-  const aiGetsLecture = dayType === "saturday" || dayType === "sunday";
-  if (track === "ai") return aiGetsLecture ? ["deep", "course", "lecture"] : ["deep", "course"];
-  return aiGetsLecture ? ["dsa", "light"] : ["lecture", "dsa", "light"];
-}
-var uniq = (roles) => roles.filter((r, i) => roles.indexOf(r) === i);
-function placementFor(kind, dayType) {
-  if (kind === "ai" || kind === "recall") return uniq([...trackRoles("ai", dayType), "light"]);
-  if (kind === "alpha") return uniq([...trackRoles("dsa", dayType), "lecture", "deep"]);
-  return PLACEMENT[kind];
-}
-var MIN_PIECE_MINUTES = 20;
-function buildSchedule(settings, items, dayType, exercise = "morning", mode = "prep", edit) {
-  const slots = applyDayEdit(daySlots(settings, dayType, exercise, mode), edit);
-  const placeable = placePinned(slots, items, edit);
-  const overflow = [];
-  const ordered = [...placeable.filter((i) => i.kind === "lecture"), ...placeable.filter((i) => i.kind !== "lecture")];
-  for (const item of ordered) {
-    const order = placementFor(item.kind, dayType).flatMap((role) => slots.filter((x) => x.study === role && x.capacity > 0));
-    let remaining = item.minutes;
-    const pieces = [];
-    for (const slot of order) {
-      if (remaining <= 0) break;
-      let take = Math.min(slot.capacity - slot.used, remaining);
-      if (take <= 0 || take < MIN_PIECE_MINUTES && take < remaining) continue;
-      if (remaining - take > 0 && remaining - take < MIN_PIECE_MINUTES) take = remaining;
-      pieces.push({ slot, minutes: take });
-      slot.used += take;
-      remaining -= take;
-    }
-    const split = pieces.length > 1 || remaining > 0;
-    for (const { slot, minutes } of pieces) slot.items.push({ ...item, minutes, totalMinutes: item.minutes, partial: split });
-    if (remaining > 0) overflow.push({ ...item, minutes: remaining, totalMinutes: item.minutes, partial: true });
-  }
-  return {
-    dayType,
-    slots,
-    totalPlanned: slots.reduce((n, x) => n + x.used, 0),
-    totalCapacity: slots.reduce((n, x) => n + x.capacity, 0),
-    overflow
-  };
-}
-function weekdaySleepHours(settings) {
-  const end = settings.studyBlock3Enabled ? settings.studyBlock3End : settings.walkEnd;
-  return Math.round(blockMinutes(end, settings.wakeTime) / 60 * 10) / 10;
-}
-
-// src/data/fitness.ts
-var WARM_UP = {
-  id: "warm",
-  label: "Home warm-up",
-  minutes: 10,
-  detail: "March on the spot 1 min \xB7 arm circles 10 each way \xB7 leg swings 10 each leg \xB7 hip circles 10 \xB7 bodyweight squats 12 \xB7 reverse lunges 6 each leg \xB7 high knees 30 s \xB7 butt kicks 30 s."
-};
-var STRENGTH = {
-  id: "strength",
-  label: "Strength set",
-  minutes: 10,
-  detail: "Squats 2\xD715 \xB7 push-ups 2\xD710 (knees or incline if needed) \xB7 glute bridge 2\xD715 \xB7 reverse lunges 2\xD78 each leg."
-};
-var BELLY_CORE = {
-  id: "core",
-  label: "Belly + side core",
-  minutes: 10,
-  detail: "Plank 3\xD740 s \xB7 side plank 2\xD725 s each side \xB7 bicycle crunch 2\xD715 each side \xB7 lying leg raises 2\xD712 \xB7 Russian twist 2\xD720 \xB7 mountain climbers 2\xD730 s. Rest 20 s between moves; add 5 s to every hold each week."
-};
-var SESSIONS = [
-  {
-    id: "run-core",
-    name: "Run + strength + core",
-    kind: "run",
-    minutes: 53,
-    parts: [
-      WARM_UP,
-      { id: "run", label: "Easy run", minutes: 20, detail: "Conversational pace. New to running? Run 3 min, walk 1 min, five times." },
-      { id: "cool", label: "Walk back", minutes: 3, detail: "The last three minutes at a walk." },
-      STRENGTH,
-      BELLY_CORE
-    ],
-    note: "Add two minutes of running each week while it feels easy. Never more than a 10% jump in a week."
-  },
-  {
-    id: "run-easy",
-    name: "Easy run + core",
-    kind: "run",
-    minutes: 50,
-    parts: [
-      WARM_UP,
-      { id: "run", label: "Easy run or run-walk", minutes: 25, detail: "Lighter than yesterday. Legs heavy? Walk briskly instead; it still counts." },
-      { id: "stretch", label: "Stretch", minutes: 5, detail: "Calves, hamstrings, quads, hip flexors, 30 s each." },
-      BELLY_CORE
-    ],
-    note: "The easy day is what lets the hard days happen. Do not turn it into a race."
-  },
-  {
-    id: "long-run",
-    name: "Long easy run + core",
-    kind: "run",
-    minutes: 67,
-    parts: [
-      WARM_UP,
-      { id: "run", label: "Long run", minutes: 40, detail: "Slower than a weekday run. Could you talk in full sentences? That is the pace." },
-      { id: "cool", label: "Cool-down", minutes: 7, detail: "Walk 3 min, then the four stretches, 40 s each." },
-      BELLY_CORE
-    ],
-    note: "Fuel first: a banana or two dates before you leave. Water after, not during, for runs under an hour."
-  },
-  {
-    id: "recovery",
-    name: "Recovery walk + core",
-    kind: "walk",
-    minutes: 45,
-    parts: [
-      { id: "walk", label: "Brisk walk", minutes: 25, detail: "Outside, daylight, no agenda." },
-      { id: "stretch", label: "Full stretch", minutes: 10, detail: "Every stretch from the week, held a little longer." },
-      BELLY_CORE
-    ],
-    note: "Legs rest today; the core set does not. Let Monday\u2019s run feel fresh."
-  }
-];
-var WEEKLY_SESSION = {
-  0: "recovery",
-  1: "run-core",
-  2: "run-easy",
-  3: "run-core",
-  4: "run-easy",
-  5: "run-core",
-  6: "long-run"
-};
-var FAT_LOSS_NOTE = "Core work strengthens the muscles under the belly; it does not burn the fat on top of it. Fat comes off everywhere at once when you stay in a modest calorie deficit for weeks: the runs, the home workouts, the 5 km walk, enough sleep, protein at dinner and a kitchen that closes after it do more than any abdominal exercise.";
-function sessionById(id) {
-  return SESSIONS.find((s) => s.id === id);
-}
-
-// src/engine/fitness.ts
-function exerciseSlotFor(state, date) {
-  const override = state.exerciseOverrides[date];
-  if (override === "rest") return "rest";
-  const dow = weekdayOf(date);
-  return override === "evening" && dow >= 1 && dow <= 5 ? "evening" : "morning";
-}
-function sessionFor(state, date = todayISO()) {
-  const slot = exerciseSlotFor(state, date);
-  const id = WEEKLY_SESSION[weekdayOf(date)] ?? "run-easy";
-  const session = sessionById(id) ?? SESSIONS[0];
-  const logged = state.runs.find((r) => r.date === date && r.kind !== "rest") ?? null;
-  return { date, session, slot, logged, done: Boolean(logged) };
-}
-function fitnessWeek(state, today = todayISO()) {
-  const days = Array.from({ length: 7 }, (_, i) => addDays(today, -6 + i)).map((date) => ({
-    date,
-    logged: state.runs.find((r) => r.date === date && r.kind !== "rest") ?? null,
-    planned: sessionById(WEEKLY_SESSION[weekdayOf(date)] ?? "run-easy") ?? SESSIONS[0]
-  }));
-  const logs = days.map((d) => d.logged).filter((l) => Boolean(l));
-  return {
-    days,
-    sessions: logs.length,
-    minutes: logs.reduce((n, l) => n + l.minutes, 0),
-    km: Math.round(logs.reduce((n, l) => n + (l.km ?? 0), 0) * 10) / 10
-  };
-}
-function fitnessStreak(state, today = todayISO()) {
-  const dates = new Set(state.runs.filter((r) => r.kind !== "rest").map((r) => r.date));
-  let streak = 0;
-  let cursor = dates.has(today) ? today : addDays(today, -1);
-  while (dates.has(cursor)) {
-    streak += 1;
-    cursor = addDays(cursor, -1);
-  }
-  return streak;
-}
-function setExerciseOverride(draft, date, slot) {
-  if (slot === "rest" || slot === "evening") draft.exerciseOverrides[date] = slot;
-  else delete draft.exerciseOverrides[date];
 }
 
 // src/data/foundation/apna.ts
@@ -7733,6 +7462,290 @@ var MANDATORY_HOURS = Math.round(
   ) / 60
 );
 
+// src/engine/day-settings.ts
+function dayTypeOf(iso2) {
+  const dow = weekdayOf(iso2);
+  return dow === 6 ? "saturday" : dow === 0 ? "sunday" : "weekday";
+}
+function kickoffOn(state, iso2) {
+  const k = state.program.kickoff;
+  return k?.date === iso2 && !officeHoursRestart(iso2, k.from, state.settings) ? k : void 0;
+}
+function dayTypeFor(state, iso2) {
+  return kickoffOn(state, iso2) ? "kickoff" : dayTypeOf(iso2);
+}
+function apnaOpen(state) {
+  return FOUNDATION_SUBJECTS.some((s) => s.tier === 1 && s.milestones.some((m) => m.mandatory && !state.foundation[m.id]));
+}
+function scheduleSettingsFor(state, iso2) {
+  const k = kickoffOn(state, iso2);
+  return {
+    ...state.settings,
+    storiesActive: iso2 >= state.settings.storiesFrom,
+    apnaOpen: apnaOpen(state),
+    ...k ? { kickoffFrom: k.from } : {}
+  };
+}
+
+// src/engine/schedule.ts
+function resolveTime(ref, settings) {
+  if (HHMM3.test(ref)) return ref;
+  const match = /^([A-Za-z0-9]+)([+-]\d+)?$/.exec(ref);
+  if (!match) return "00:00";
+  const key = match[1];
+  const isTime = (v) => typeof v === "string" && HHMM3.test(v);
+  const raw = settings[key];
+  const fallback = key === "kickoffFrom" || key === "storiesActive" || key === "apnaOpen" ? void 0 : DEFAULT_SETTINGS[key];
+  const base = isTime(raw) ? raw : isTime(fallback) ? fallback : "00:00";
+  return toHHMM(toMinutes(base) + Number(match[2] ?? 0));
+}
+function conditionHolds(when, exercise, settings) {
+  if (when !== void 0 && typeof when !== "string") return when.every((c) => conditionHolds(c, exercise, settings));
+  switch (when) {
+    case "kick-long":
+    case "kick-short": {
+      const from = toMinutes(settings.kickoffFrom ?? settings.studyBlock1Start);
+      const long = from + 180 <= toMinutes(settings.dinnerStart);
+      return when === "kick-long" ? long : !long;
+    }
+    case void 0:
+      return true;
+    // The run is in the morning unless the day moved it to the evening or rests.
+    case "run":
+      return exercise === "morning";
+    case "rest":
+      return exercise === "rest";
+    case "evening":
+      return exercise === "evening";
+    case "noevening":
+      return exercise !== "evening";
+    // The weekday 19:45 session is Apna's while Course 1 is open, system design after.
+    case "apna":
+      return settings.apnaOpen !== false;
+    case "noapna":
+      return settings.apnaOpen === false;
+    case "stories":
+      return settings.storiesActive === true;
+    case "nostories":
+      return settings.storiesActive !== true;
+    case "block3":
+      return settings.studyBlock3Enabled;
+    case "noblock3":
+      return !settings.studyBlock3Enabled;
+    case "freelance":
+      return settings.freelanceEnabled;
+    case "nofreelance":
+      return !settings.freelanceEnabled;
+  }
+}
+function daySlots(settings, dayType, exercise = "morning", mode = "prep") {
+  const slots = ROUTINES[dayType].filter((e) => conditionHolds(e.when, exercise, settings)).map((e) => {
+    const start = resolveTime(e.start, settings);
+    const end = resolveTime(e.end, settings);
+    const capacity = e.study === "office" ? Math.round(settings.officeStudyHours * 60) : e.study && e.study !== "review" ? blockMinutes(start, end) : 0;
+    const label = mode === "general" && e.general ? e.general : e.label;
+    return { id: e.id, label, kind: e.kind, study: e.study, start, end, capacity, items: [], used: 0, note: e.note };
+  });
+  return slots.filter((x) => x.kind === "sleep" || blockMinutes(x.start, x.end) > 0);
+}
+function studyCapacity(settings, dayType, exercise = "morning") {
+  return daySlots(settings, dayType, exercise).filter((s) => s.capacity > 0 && s.study !== "office").reduce((n, s) => n + s.capacity, 0);
+}
+function roleCapacity(settings, dayType, role, exercise = "morning") {
+  return daySlots(settings, dayType, exercise).filter((s) => s.study === role).reduce((n, s) => n + s.capacity, 0);
+}
+var PLACEMENT = {
+  amazon: ["deep", "sheet", "dsa", "course", "light", "lecture"],
+  revision: ["deep", "sheet", "dsa", "course", "light", "lecture"],
+  lecture: ["lecture"],
+  course: ["lecture", "course", "office", "deep", "light"],
+  build: ["deep", "course", "light", "lecture"],
+  dsa: ["dsa", "deep", "course", "lecture"],
+  ai: ["deep", "course", "light", "lecture"],
+  recall: ["deep", "course", "light", "lecture"],
+  alpha: ["lecture", "dsa", "light", "deep"],
+  design: ["design"],
+  story: ["stories"],
+  // The sheet's own block first; once Alpha is done it also takes the Java DSA blocks.
+  sheet: ["sheet", "lecture", "dsa", "light"]
+};
+function trackRoles(track, dayType) {
+  const aiGetsLecture = dayType === "saturday" || dayType === "sunday";
+  if (track === "ai") return aiGetsLecture ? ["deep", "course", "lecture"] : ["deep", "course"];
+  return aiGetsLecture ? ["dsa", "light"] : ["lecture", "dsa", "light"];
+}
+var uniq = (roles) => roles.filter((r, i) => roles.indexOf(r) === i);
+function placementFor(kind, dayType) {
+  if (kind === "ai" || kind === "recall") return uniq([...trackRoles("ai", dayType), "light"]);
+  if (kind === "alpha") return uniq([...trackRoles("dsa", dayType), "lecture", "deep"]);
+  return PLACEMENT[kind];
+}
+var MIN_PIECE_MINUTES = 20;
+function buildSchedule(settings, items, dayType, exercise = "morning", mode = "prep", edit) {
+  const slots = applyDayEdit(daySlots(settings, dayType, exercise, mode), edit);
+  const placeable = placePinned(slots, items, edit);
+  const overflow = [];
+  const ordered = [...placeable.filter((i) => i.kind === "lecture"), ...placeable.filter((i) => i.kind !== "lecture")];
+  for (const item of ordered) {
+    const order = placementFor(item.kind, dayType).flatMap((role) => slots.filter((x) => x.study === role && x.capacity > 0));
+    let remaining = item.minutes;
+    const pieces = [];
+    for (const slot of order) {
+      if (remaining <= 0) break;
+      let take = Math.min(slot.capacity - slot.used, remaining);
+      if (take <= 0 || take < MIN_PIECE_MINUTES && take < remaining) continue;
+      if (remaining - take > 0 && remaining - take < MIN_PIECE_MINUTES) take = remaining;
+      pieces.push({ slot, minutes: take });
+      slot.used += take;
+      remaining -= take;
+    }
+    const split = pieces.length > 1 || remaining > 0;
+    for (const { slot, minutes } of pieces) slot.items.push({ ...item, minutes, totalMinutes: item.minutes, partial: split });
+    if (remaining > 0) overflow.push({ ...item, minutes: remaining, totalMinutes: item.minutes, partial: true });
+  }
+  return {
+    dayType,
+    slots,
+    totalPlanned: slots.reduce((n, x) => n + x.used, 0),
+    totalCapacity: slots.reduce((n, x) => n + x.capacity, 0),
+    overflow
+  };
+}
+function weekdaySleepHours(settings) {
+  const end = settings.studyBlock3Enabled ? settings.studyBlock3End : settings.walkEnd;
+  return Math.round(blockMinutes(end, settings.wakeTime) / 60 * 10) / 10;
+}
+
+// src/data/fitness.ts
+var WARM_UP = {
+  id: "warm",
+  label: "Home warm-up",
+  minutes: 10,
+  detail: "March on the spot 1 min \xB7 arm circles 10 each way \xB7 leg swings 10 each leg \xB7 hip circles 10 \xB7 bodyweight squats 12 \xB7 reverse lunges 6 each leg \xB7 high knees 30 s \xB7 butt kicks 30 s."
+};
+var STRENGTH = {
+  id: "strength",
+  label: "Strength set",
+  minutes: 10,
+  detail: "Squats 2\xD715 \xB7 push-ups 2\xD710 (knees or incline if needed) \xB7 glute bridge 2\xD715 \xB7 reverse lunges 2\xD78 each leg."
+};
+var BELLY_CORE = {
+  id: "core",
+  label: "Belly + side core",
+  minutes: 10,
+  detail: "Plank 3\xD740 s \xB7 side plank 2\xD725 s each side \xB7 bicycle crunch 2\xD715 each side \xB7 lying leg raises 2\xD712 \xB7 Russian twist 2\xD720 \xB7 mountain climbers 2\xD730 s. Rest 20 s between moves; add 5 s to every hold each week."
+};
+var SESSIONS = [
+  {
+    id: "run-core",
+    name: "Run + strength + core",
+    kind: "run",
+    minutes: 53,
+    parts: [
+      WARM_UP,
+      { id: "run", label: "Easy run", minutes: 20, detail: "Conversational pace. New to running? Run 3 min, walk 1 min, five times." },
+      { id: "cool", label: "Walk back", minutes: 3, detail: "The last three minutes at a walk." },
+      STRENGTH,
+      BELLY_CORE
+    ],
+    note: "Add two minutes of running each week while it feels easy. Never more than a 10% jump in a week."
+  },
+  {
+    id: "run-easy",
+    name: "Easy run + core",
+    kind: "run",
+    minutes: 50,
+    parts: [
+      WARM_UP,
+      { id: "run", label: "Easy run or run-walk", minutes: 25, detail: "Lighter than yesterday. Legs heavy? Walk briskly instead; it still counts." },
+      { id: "stretch", label: "Stretch", minutes: 5, detail: "Calves, hamstrings, quads, hip flexors, 30 s each." },
+      BELLY_CORE
+    ],
+    note: "The easy day is what lets the hard days happen. Do not turn it into a race."
+  },
+  {
+    id: "long-run",
+    name: "Long easy run + core",
+    kind: "run",
+    minutes: 67,
+    parts: [
+      WARM_UP,
+      { id: "run", label: "Long run", minutes: 40, detail: "Slower than a weekday run. Could you talk in full sentences? That is the pace." },
+      { id: "cool", label: "Cool-down", minutes: 7, detail: "Walk 3 min, then the four stretches, 40 s each." },
+      BELLY_CORE
+    ],
+    note: "Fuel first: a banana or two dates before you leave. Water after, not during, for runs under an hour."
+  },
+  {
+    id: "recovery",
+    name: "Recovery walk + core",
+    kind: "walk",
+    minutes: 45,
+    parts: [
+      { id: "walk", label: "Brisk walk", minutes: 25, detail: "Outside, daylight, no agenda." },
+      { id: "stretch", label: "Full stretch", minutes: 10, detail: "Every stretch from the week, held a little longer." },
+      BELLY_CORE
+    ],
+    note: "Legs rest today; the core set does not. Let Monday\u2019s run feel fresh."
+  }
+];
+var WEEKLY_SESSION = {
+  0: "recovery",
+  1: "run-core",
+  2: "run-easy",
+  3: "run-core",
+  4: "run-easy",
+  5: "run-core",
+  6: "long-run"
+};
+var FAT_LOSS_NOTE = "Core work strengthens the muscles under the belly; it does not burn the fat on top of it. Fat comes off everywhere at once when you stay in a modest calorie deficit for weeks: the runs, the home workouts, the 5 km walk, enough sleep, protein at dinner and a kitchen that closes after it do more than any abdominal exercise.";
+function sessionById(id) {
+  return SESSIONS.find((s) => s.id === id);
+}
+
+// src/engine/fitness.ts
+function exerciseSlotFor(state, date) {
+  const override = state.exerciseOverrides[date];
+  if (override === "rest") return "rest";
+  const dow = weekdayOf(date);
+  return override === "evening" && dow >= 1 && dow <= 5 ? "evening" : "morning";
+}
+function sessionFor(state, date = todayISO()) {
+  const slot = exerciseSlotFor(state, date);
+  const id = WEEKLY_SESSION[weekdayOf(date)] ?? "run-easy";
+  const session = sessionById(id) ?? SESSIONS[0];
+  const logged = state.runs.find((r) => r.date === date && r.kind !== "rest") ?? null;
+  return { date, session, slot, logged, done: Boolean(logged) };
+}
+function fitnessWeek(state, today = todayISO()) {
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today, -6 + i)).map((date) => ({
+    date,
+    logged: state.runs.find((r) => r.date === date && r.kind !== "rest") ?? null,
+    planned: sessionById(WEEKLY_SESSION[weekdayOf(date)] ?? "run-easy") ?? SESSIONS[0]
+  }));
+  const logs = days.map((d) => d.logged).filter((l) => Boolean(l));
+  return {
+    days,
+    sessions: logs.length,
+    minutes: logs.reduce((n, l) => n + l.minutes, 0),
+    km: Math.round(logs.reduce((n, l) => n + (l.km ?? 0), 0) * 10) / 10
+  };
+}
+function fitnessStreak(state, today = todayISO()) {
+  const dates = new Set(state.runs.filter((r) => r.kind !== "rest").map((r) => r.date));
+  let streak = 0;
+  let cursor = dates.has(today) ? today : addDays(today, -1);
+  while (dates.has(cursor)) {
+    streak += 1;
+    cursor = addDays(cursor, -1);
+  }
+  return streak;
+}
+function setExerciseOverride(draft, date, slot) {
+  if (slot === "rest" || slot === "evening") draft.exerciseOverrides[date] = slot;
+  else delete draft.exerciseOverrides[date];
+}
+
 // src/engine/lecture.ts
 var INTERVIEW_FOCUS_DAYS = 10;
 function lectureActive(state, date) {
@@ -8309,6 +8322,10 @@ function budgetsFor(cap, aiOpen, dsaOpen) {
 
 // src/engine/courses.ts
 var COURSE1_GOAL_DAYS = 30;
+function withCourseClosed(state, tier) {
+  const ticks = Object.fromEntries(FOUNDATION_SUBJECTS.filter((s) => s.tier === tier).flatMap((s) => s.milestones.map((m) => [m.id, true])));
+  return { ...state, foundation: { ...state.foundation, ...ticks } };
+}
 function forecast(state, fromDay) {
   const open = (id) => !state.foundation[id];
   const queues = { ai: streamQueue("ai", open), dsa: streamQueue("dsa", open) };
@@ -8316,11 +8333,12 @@ function forecast(state, fromDay) {
   for (const q of Object.values(queues)) for (const x of q) lastOf.set(x.subject.tier, x.milestone.id);
   const eta = /* @__PURE__ */ new Map();
   const remaining = /* @__PURE__ */ new Map();
+  const apnaDone = withCourseClosed(state, 1);
   const horizon = fromDay + 400;
   const RECALL = 25;
   for (let day = fromDay; day < horizon && (queues.ai.length || queues.dsa.length); day += 1) {
     const date = dateForDay(day);
-    const cap = streamCapacity(state, date);
+    const cap = streamCapacity(eta.has(1) ? apnaDone : state, date);
     const budget = budgetsFor({ ai: Math.max(0, cap.ai - RECALL), dsa: cap.dsa }, queues.ai.length > 0, queues.dsa.length > 0);
     for (const stream of ["ai", "dsa"]) {
       let left = budget[stream];
@@ -11168,7 +11186,7 @@ function switchForecast(state, today) {
   const dsaOpen = streamOpen(state, "dsa");
   const week = Array.from({ length: 7 }, (_, i) => sheetMinutesOn(state, addDays(today, i), dsaOpen));
   const sheetDate = sheetCoreDate(state, today, week);
-  const design = designForecast(state, today);
+  const design = designForecast(state, today, courses);
   return {
     course1: eta(COURSE1_TIER),
     alpha: eta(ALPHA_TIER),
@@ -11176,19 +11194,28 @@ function switchForecast(state, today) {
     designP0: { done: design.p0Done === design.p0Total, date: design.p0Date }
   };
 }
-function designForecast(state, today) {
-  const week = Array.from({ length: 7 }, (_, i) => roleMinutesOn(state, addDays(today, i), "design"));
-  const weekly = week.reduce((a, b) => a + b, 0);
+var FORECAST_DAYS = 7 * 52;
+function designForecast(state, today, courses = courseProgress(state, dayForDate(today))) {
+  const c1 = courses.find((c) => c.tier === COURSE1_TIER);
+  const apnaEnds = c1 && c1.status !== "done" ? c1.etaDate : null;
+  const closed = apnaEnds ? withCourseClosed(state, COURSE1_TIER) : state;
+  const minutes = Array.from({ length: FORECAST_DAYS }, (_, i) => {
+    const date = addDays(today, i);
+    return roleMinutesOn(apnaEnds && date > apnaEnds ? closed : state, date, "design");
+  });
+  const weekOf = (from) => minutes.slice(from, from + 7).reduce((a, b) => a + b, 0);
+  const weekly = weekOf(0);
+  const fullFrom = apnaEnds ? addDays(apnaEnds, 1) : null;
+  const weeklyFull = fullFrom ? Array.from({ length: 7 }, (_, i) => roleMinutesOn(closed, addDays(fullFrom, i), "design")).reduce((a, b) => a + b, 0) : weekly;
   const isOpen = (id) => !state.foundation[id];
   const open = DESIGN_TOPICS.filter((t2) => isOpen(t2.id));
   const lastP0 = open.map((t2) => t2.tier).lastIndexOf("P0");
   const minutesTo = (n) => open.slice(0, n).reduce((a, t2) => a + t2.minutes, 0);
-  const dateAfter = (minutes) => {
-    if (minutes <= 0) return today;
-    if (weekly <= 0) return null;
-    let left = minutes;
-    for (let i = 0; i < 7 * 52; i += 1) {
-      left -= week[i % 7] ?? 0;
+  const dateAfter = (need) => {
+    if (need <= 0) return today;
+    let left = need;
+    for (let i = 0; i < FORECAST_DAYS; i += 1) {
+      left -= minutes[i] ?? 0;
       if (left <= 0) return addDays(today, i);
     }
     return null;
@@ -11200,6 +11227,8 @@ function designForecast(state, today) {
     p0Done: p0.filter((t2) => !isOpen(t2.id)).length,
     p0Total: p0.length,
     weekly,
+    fullFrom: weeklyFull !== weekly ? fullFrom : null,
+    weeklyFull,
     p0Date: dateAfter(minutesTo(lastP0 + 1)),
     allDate: dateAfter(minutesTo(open.length))
   };

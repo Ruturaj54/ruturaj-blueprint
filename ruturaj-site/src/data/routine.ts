@@ -3,14 +3,16 @@
  *
  * Ruturaj's weekday as he set it on 1 Dec 2026: up at 07:45, the run and
  * exercise 08:00 to 09:00, bath and breakfast, at the office by 10:15 and out
- * at 17:00. Then 17:30 to 19:30 the AI track, a 15-minute break, system
- * design until dinner at 20:30, 21:00 to 23:00 Java DSA and the DSA sheet,
+ * at 17:00. Then 17:30 to 19:30 the AI track, a 15-minute break, a second
+ * Apna session until dinner at 20:30 (system design once Apna is done, as he
+ * asked on 1 Dec 2026), 21:00 to 23:00 Java DSA and the DSA sheet,
  * the walk while he calls home, revise-and-plan, and lights out at midnight:
  * seven hours forty-five of sleep.
  *
  * Weekday times reference Settings, so changing a block moves the whole day.
  * A ref is "HH:MM", a Settings key, or a key with a minute offset ("walkEnd+30").
- * `when` hides an entry unless the condition holds for that day.
+ * `when` hides an entry unless the condition (or every condition in a list)
+ * holds for that day.
  */
 
 export type DayType = 'weekday' | 'saturday' | 'sunday' | 'kickoff';
@@ -26,7 +28,7 @@ export type EntryKind = 'wake' | 'workout' | 'move' | 'meal' | 'work' | 'study' 
  */
 export type StudyRole = 'office' | 'course' | 'deep' | 'dsa' | 'light' | 'lecture' | 'review' | 'design' | 'stories' | 'sheet';
 
-export type Condition = 'run' | 'rest' | 'evening' | 'noevening' | 'block3' | 'noblock3' | 'freelance' | 'nofreelance' | 'kick-long' | 'kick-short' | 'stories' | 'nostories';
+export type Condition = 'run' | 'rest' | 'evening' | 'noevening' | 'apna' | 'noapna' | 'block3' | 'noblock3' | 'freelance' | 'nofreelance' | 'kick-long' | 'kick-short' | 'stories' | 'nostories';
 
 export interface RoutineEntry {
   id: string;
@@ -36,7 +38,8 @@ export interface RoutineEntry {
   kind: EntryKind;
   study?: StudyRole;
   note: string;
-  when?: Condition;
+  /** Shown only when this holds; with a list, when every one holds. */
+  when?: Condition | readonly Condition[];
   /** The label once surprise prep is complete and the general roadmap runs the day. */
   general?: string;
 }
@@ -53,9 +56,10 @@ const WEEKDAY: RoutineEntry[] = [
   { id: 'office', start: 'officeStart', end: 'officeEnd', label: 'Office', kind: 'work', study: 'office', note: 'At your desk by 10:15. The job comes first; the résumé lines come from here. Pack fruit or chana so the 4 pm craving already has an answer.' },
   { id: 'settle', start: 'officeEnd', end: 'studyBlock1Start', label: 'Head home · reset', kind: 'free', note: 'Out at 17:00, the trip home, change, wash your face, something small to eat. The block starts at 17:30 sharp.' },
   { id: 'block1', start: 'studyBlock1Start', end: 'studyBlock1End', label: 'Surprise prep', general: 'AI track — revise, then the next module', kind: 'study', study: 'deep', note: PREP_NOTE },
-  { id: 'eve-break', start: 'studyBlock1End', end: 'studyBlock1End+15', label: 'Break · water · on your feet', kind: 'free', when: 'noevening', note: 'Fifteen minutes away from the screen and off the phone. Refill the bottle, walk around the house, then sit down for design.' },
-  { id: 'eve-design', start: 'studyBlock1End+15', end: 'dinnerStart', label: 'System design — one topic', general: 'System design — one topic', kind: 'study', study: 'design', when: 'noevening', note: 'One topic: watch or read it, then explain it out loud in your own words with a small diagram. Tick it only when you can do that without notes.' },
-  { id: 'pm-run', start: 'studyBlock1End', end: 'dinnerStart', label: 'Evening run · warm-up, run, core', kind: 'move', when: 'evening', note: 'The morning run, moved here for today: same session from the Fitness tab, km logged when you are back. System design picks up tomorrow.' },
+  { id: 'eve-break', start: 'studyBlock1End', end: 'studyBlock1End+15', label: 'Break · water · on your feet', kind: 'free', when: 'noevening', note: 'Fifteen minutes away from the screen and off the phone. Refill the bottle, walk around the house, then sit down for the 19:45 session.' },
+  { id: 'eve-ai', start: 'studyBlock1End+15', end: 'dinnerStart', label: 'Surprise prep — second set', general: 'AI track — Apna, second session', kind: 'study', study: 'course', when: ['apna', 'noevening'], note: 'The next Apna module, code typed in, a few lines of notes after. This slot turns into system design the day Apna is done.' },
+  { id: 'eve-design', start: 'studyBlock1End+15', end: 'dinnerStart', label: 'System design — one topic', general: 'System design — one topic', kind: 'study', study: 'design', when: ['noapna', 'noevening'], note: 'One topic: watch or read it, then explain it out loud in your own words with a small diagram. Tick it only when you can do that without notes.' },
+  { id: 'pm-run', start: 'studyBlock1End', end: 'dinnerStart', label: 'Evening run · warm-up, run, core', kind: 'move', when: 'evening', note: 'The morning run, moved here for today: same session from the Fitness tab, km logged when you are back. The 19:45 session picks up tomorrow.' },
   { id: 'dinner', start: 'dinnerStart', end: 'studyBlock2Start', label: 'Protein dinner', kind: 'meal', note: 'Tonight’s plate is on My Day. Protein first, vegetables next, roti or rice last. The kitchen closes after this.' },
   { id: 'block2', start: 'studyBlock2Start', end: 'studyBlock2End-45', label: 'Lecture block', general: 'Java DSA — Alpha lecture and its questions', kind: 'study', study: 'lecture', note: 'One Alpha part, notes open, code along. Pause the video and type it yourself; watching is not learning.' },
   { id: 'sheet', start: 'studyBlock2End-45', end: 'studyBlock2End', label: 'Surprise prep — one more set', general: 'DSA sheet — on your own', kind: 'study', study: 'sheet', note: 'Timer on and no hints for the first 25 minutes. Then log how it went: on your own, with a hint, or from the solution. Misses come back as cold re-solves.' },

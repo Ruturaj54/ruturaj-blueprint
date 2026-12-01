@@ -53,7 +53,7 @@ export function ExerciseSettings() {
 
       <p className="mt-3 text-[12.5px] leading-relaxed text-muted">
         Every run is in the morning. Missed one on a weekday? Move that day&rsquo;s run to the evening on My Day or
-        on Fitness: it takes the break and system design after block 1. Any day can also be a rest day, and that
+        on Fitness: it takes the break and the 19:45 session after block 1. Any day can also be a rest day, and that
         day&rsquo;s timetable follows.
       </p>
     </Card>

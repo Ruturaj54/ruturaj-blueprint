@@ -174,7 +174,7 @@ check('two prep days have different subjects', buildMorning(renders.thursday[0])
 truthy('Friday has two cold re-solves in the subject', buildMorning(renders.weekday[0]).subject.includes('2 cold re-solves'));
 truthy('the morning mail names the run and its time', before.html.includes(renders['before-start'][0].exercise.name) && before.html.includes('08:00'));
 truthy('every key row of the day is in the morning mail', renders['before-start'][0].rows.every((r) => before.html.includes(r.start)));
-check('the key rows: run, prep, design, dinner, lecture, sheet, walk', renders.thursday[0].rows.map((r) => r.id), ['am-run', 'block1', 'eve-design', 'dinner', 'block2', 'sheet', 'walk']);
+check('the key rows: run, prep, second set, dinner, lecture, sheet, walk', renders.thursday[0].rows.map((r) => r.id), ['am-run', 'block1', 'eve-ai', 'dinner', 'block2', 'sheet', 'walk']);
 truthy('the morning mail has the prep set with reasons', buildMorning(renders.weekday[0]).html.includes(renders.weekday[0].prepItems[0].reason.replace(/&/g, '&amp;')));
 truthy('tonight’s Apna College lecture is in the morning mail', renders.weekday[0].lecture.length === 1 && buildMorning(renders.weekday[0]).html.includes(renders.weekday[0].lecture[0].title));
 truthy('tonight’s protein dinner is in both mails', buildMorning(renders.weekday[0]).html.includes(renders.weekday[0].dinner.name) && buildEvening(renders.weekday[1]).html.includes(renders.weekday[1].dinner.name));

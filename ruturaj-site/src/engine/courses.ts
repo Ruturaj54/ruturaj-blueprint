@@ -32,6 +32,12 @@ export interface CourseProgress {
   etaDate: string | null;
 }
 
+/** The state with every module of one course ticked: how a later day looks once it closes. */
+export function withCourseClosed(state: AppState, tier: FoundationTier): AppState {
+  const ticks = Object.fromEntries(FOUNDATION_SUBJECTS.filter((s) => s.tier === tier).flatMap((s) => s.milestones.map((m) => [m.id, true])));
+  return { ...state, foundation: { ...state.foundation, ...ticks } };
+}
+
 /** Roadmap day on which each tier's last mandatory milestone is planned. */
 function forecast(state: AppState, fromDay: number): Map<FoundationTier, number> {
   const open = (id: string) => !state.foundation[id];
@@ -40,13 +46,15 @@ function forecast(state: AppState, fromDay: number): Map<FoundationTier, number>
   for (const q of Object.values(queues)) for (const x of q) lastOf.set(x.subject.tier, x.milestone.id);
   const eta = new Map<FoundationTier, number>();
   const remaining = new Map<string, number>();
+  // Once Apna closes, the 19:45 session is system design: play the rest forward with that day.
+  const apnaDone = withCourseClosed(state, 1);
   const horizon = fromDay + 400;
   // About what the daily revision takes out of the AI track's first block.
   const RECALL = 25;
 
   for (let day = fromDay; day < horizon && (queues.ai.length || queues.dsa.length); day += 1) {
     const date = dateForDay(day);
-    const cap = streamCapacity(state, date);
+    const cap = streamCapacity(eta.has(1) ? apnaDone : state, date);
     const budget = budgetsFor({ ai: Math.max(0, cap.ai - RECALL), dsa: cap.dsa }, queues.ai.length > 0, queues.dsa.length > 0);
     // Minutes, not whole modules: a module started tonight finishes tomorrow.
     for (const stream of ['ai', 'dsa'] as const) {

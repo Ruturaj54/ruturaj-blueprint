@@ -35,12 +35,12 @@ console.log('\n=== His day: the timetable he set on 1 Dec 2026 ===');
 const s = E.DEFAULT_SETTINGS;
 const wd = E.daySlots(s, 'weekday', 'morning');
 const at = (id) => wd.find((x) => x.id === id);
-check('the weekday: wake, run, ready, office, home, AI, break, design, dinner, Java DSA, sheet, walk, revise, sleep', wd.map((x) => x.id), ['wake', 'am-run', 'ready', 'office', 'settle', 'block1', 'eve-break', 'eve-design', 'dinner', 'block2', 'sheet', 'walk', 'block3', 'sleep']);
-check('times: wake, run, out of the door, office out, AI, break, design, dinner, DSA, sheet, walk, revise, lights out', [at('wake').start, at('am-run').start, at('am-run').end, at('office').start, at('office').end, at('block1').start, at('eve-break').start, at('eve-design').start, at('dinner').start, at('block2').start, at('sheet').start, at('walk').start, at('block3').start, at('block3').end], ['07:45', '08:00', '09:00', '10:00', '17:00', '17:30', '19:30', '19:45', '20:30', '21:00', '22:15', '23:00', '23:45', '00:00']);
-check('weekday study: AI 120, design 45, Java DSA 75, sheet 45', E.studyCapacity(s, 'weekday', 'morning'), 285);
-check('the AI track owns block 1 on a weekday', E.trackRoles('ai', 'weekday').reduce((n, r) => n + E.roleCapacity(s, 'weekday', r, 'morning'), 0), 120);
+check('the weekday: wake, run, ready, office, home, AI, break, Apna again, dinner, Java DSA, sheet, walk, revise, sleep', wd.map((x) => x.id), ['wake', 'am-run', 'ready', 'office', 'settle', 'block1', 'eve-break', 'eve-ai', 'dinner', 'block2', 'sheet', 'walk', 'block3', 'sleep']);
+check('times: wake, run, out of the door, office out, AI, break, Apna again, dinner, DSA, sheet, walk, revise, lights out', [at('wake').start, at('am-run').start, at('am-run').end, at('office').start, at('office').end, at('block1').start, at('eve-break').start, at('eve-ai').start, at('dinner').start, at('block2').start, at('sheet').start, at('walk').start, at('block3').start, at('block3').end], ['07:45', '08:00', '09:00', '10:00', '17:00', '17:30', '19:30', '19:45', '20:30', '21:00', '22:15', '23:00', '23:45', '00:00']);
+check('weekday study: AI 120 + 45, Java DSA 75, sheet 45', E.studyCapacity(s, 'weekday', 'morning'), 285);
+check('while Apna runs the AI track owns block 1 and the 19:45 session', E.trackRoles('ai', 'weekday').reduce((n, r) => n + E.roleCapacity(s, 'weekday', r, 'morning'), 0), 165);
 check('Java DSA owns the 75-minute lecture block', E.roleCapacity(s, 'weekday', 'lecture', 'morning'), 75);
-check('system design every weekday, 45 minutes after the break', E.roleCapacity(s, 'weekday', 'design', 'morning'), 45);
+check('the 19:45 session turns to system design once Apna is done', [E.roleCapacity(s, 'weekday', 'design', 'morning'), E.roleCapacity({ ...s, apnaOpen: false }, 'weekday', 'design', 'morning'), E.daySlots({ ...s, apnaOpen: false }, 'weekday', 'morning').find((x) => x.study === 'design')?.start], [0, 45, '19:45']);
 check('the weekend freelance switch leaves a weekday alone', E.studyCapacity({ ...s, freelanceEnabled: false }, 'weekday', 'morning'), 285);
 check('the revise-and-plan block holds no items', at('block3')?.capacity, 0);
 const satSlots = E.daySlots(s, 'saturday', 'morning').filter((x) => x.capacity > 0);
@@ -52,9 +52,9 @@ check('every day type has the evening walk', ['weekday', 'saturday', 'sunday'].m
 check('weekday sleep is 7 h 45, midnight to 07:45', E.weekdaySleepHours(s), 7.8);
 check('Sunday night is eight hours before Monday’s run', [E.daySlots(s, 'sunday', 'morning').find((x) => x.id === 'sun-sleep')?.start, E.daySlots(s, 'sunday', 'morning').find((x) => x.id === 'sun-sleep')?.end], ['23:45', '07:45']);
 const rest = E.daySlots(s, 'weekday', 'rest');
-check('a rest day swaps the morning run for a stretch; the evening stays', [rest.find((x) => x.id === 'am-rest')?.start, rest.some((x) => x.kind === 'move'), rest.some((x) => x.id === 'eve-design')], ['08:00', false, true]);
+check('a rest day swaps the morning run for a stretch; the evening stays', [rest.find((x) => x.id === 'am-rest')?.start, rest.some((x) => x.kind === 'move'), rest.some((x) => x.id === 'eve-ai')], ['08:00', false, true]);
 const eve = E.daySlots(s, 'weekday', 'evening');
-check('a missed morning: an easy start, then the run after block 1 in place of the break and design', eve.map((x) => x.id).slice(1, 9), ['am-easy', 'ready', 'office', 'settle', 'block1', 'pm-run', 'dinner', 'block2']);
+check('a missed morning: an easy start, then the run after block 1 in place of the break and the 19:45 session', eve.map((x) => x.id).slice(1, 9), ['am-easy', 'ready', 'office', 'settle', 'block1', 'pm-run', 'dinner', 'block2']);
 check('the evening run is 19:30 to 20:30', [eve.find((x) => x.id === 'pm-run')?.start, eve.find((x) => x.id === 'pm-run')?.end], ['19:30', '20:30']);
 check('revise and plan off: sleep starts when the walk ends', E.daySlots({ ...s, studyBlock3Enabled: false }, 'weekday', 'morning').slice(-2).map((x) => [x.id, x.start]), [['walk', '23:00'], ['sleep-early', '23:45']]);
 check('after prep the 17:30 block is the AI track', E.daySlots(s, 'weekday', 'morning', 'general').find((x) => x.id === 'block1')?.label, 'AI track — revise, then the next module');
@@ -66,9 +66,9 @@ truthy('the plan is not empty', plan.planned.length > 0);
 truthy('total minutes fit the budget', plan.totalMinutes <= plan.budget);
 truthy('at least one P0 item', plan.planned.some((p) => p.tier === 'P0'));
 truthy('every item has a reason', plan.planned.every((p) => p.reason.length > 0));
-check('prep capacity: block 1 and the sheet set, not the lecture or design', [plan.capacity, E.prepCapacity(fresh(), TODAY)], [165, 165]);
-check('the budget is 85% of that', plan.budget, Math.round(165 * 0.85));
-check('with the lecture off, prep gets block 2 too', E.buildAmazonDay(fresh({ settings: { parallelLecture: false } }), TODAY).capacity, 240);
+check('prep capacity: block 1, the 19:45 session and the sheet set, not the lecture or design', [plan.capacity, E.prepCapacity(fresh(), TODAY)], [210, 210]);
+check('the budget is 85% of that', plan.budget, Math.round(210 * 0.85));
+check('with the lecture off, prep gets block 2 too', E.buildAmazonDay(fresh({ settings: { parallelLecture: false } }), TODAY).capacity, 285);
 check('no DSA sheet while prep is the programme: its own set holds those problems', E.todayWork(fresh(), TODAY).extras.filter((e) => e.kind === 'sheet').length, 0);
 
 const tight = E.buildAmazonDay(fresh({ program: { amazonWindowDays: 7 } }), TODAY);
@@ -200,12 +200,12 @@ console.log('\n=== The restart epochs: Day 1 is the day the new epoch is first r
   check('the restart night: lights out at midnight, up at 07:45 for the run', [k.slots.at(-1).start, k.slots.at(-1).end], ['00:00', '07:45']);
 
   const mon = E.todayWork(r, '2026-11-30');
-  check('a weekday: revise, AI, Java DSA, the sheet, a design topic', [...new Set(mon.items.map((i) => i.kind))], ['recall', 'ai', 'alpha', 'sheet', 'design']);
+  check('a weekday while Apna runs: revise, AI, Java DSA, the sheet', [...new Set(mon.items.map((i) => i.kind))], ['recall', 'ai', 'alpha', 'sheet']);
   const monSched = E.buildSchedule(E.scheduleSettingsFor(r, '2026-11-30'), mon.items, 'weekday', 'morning', 'general');
   const monBlock = (id) => monSched.slots.find((x) => x.id === id).items.map((i) => i.kind);
   check('block 1 revises, then a module', monBlock('block1'), ['recall', 'ai']);
-  check('system design after the break; Java DSA at 21:00, the sheet after it', [monBlock('eve-design'), monBlock('block2'), monBlock('sheet')], [['design'], ['alpha', 'alpha'], ['sheet', 'sheet']]);
-  check('what does not fit continues tomorrow instead of crossing tracks', monSched.overflow.map((i) => i.kind).sort(), ['alpha']);
+  check('Apna again at 19:45; Java DSA at 21:00, the sheet after it', [monBlock('eve-ai'), monBlock('block2'), monBlock('sheet')], [['ai'], ['alpha', 'alpha'], ['sheet', 'sheet']]);
+  check('what does not fit continues tomorrow instead of crossing tracks', monSched.overflow.map((i) => i.kind).sort(), ['ai', 'alpha']);
   check('Sunday keeps Java DSA in the timed block', E.todayWork(r, '2026-12-06').items.filter((i) => i.kind === 'alpha').length > 0, true);
 
   // Ticking keeps the item in today's plan instead of pulling the next one in.
@@ -221,8 +221,8 @@ console.log('\n=== The restart epochs: Day 1 is the day the new epoch is first r
   console.log('\n=== The 30-day goal for Apna AI/ML ===');
   const goal = E.course1Goal(r, 1);
   check('the goal is Day 30, 28 Dec', [goal.goalDay, goal.goalDate], [30, '2026-12-28']);
-  // Since 1 Dec the weekday AI track is block 1 (two hours): the midnight hour became sleep.
-  truthy('two weekday hours and the weekend blocks land Course 1 within three weeks of the goal', goal.etaDay !== null && goal.etaDay <= 51);
+  // Since 1 Dec the weekday AI track is block 1 and the 19:45 session (2 h 45): the midnight hour became sleep.
+  truthy('Apna in both evening sessions lands Course 1 within a week of the goal', goal.etaDay !== null && goal.etaDay <= 37);
   const courses = E.courseProgress(r, 1);
   check('both tracks start active', courses.filter((c) => c.status === 'active').map((c) => c.tier), [1, 0]);
   truthy('5ME is forecast after Apna', courses.find((c) => c.tier === 2).etaDay > goal.etaDay);
@@ -266,7 +266,7 @@ console.log('\n=== The restart epochs: Day 1 is the day the new epoch is first r
 
   console.log('\n=== Focus mode: one task at a time, a timer that survives a reload ===');
   const fq = E.focusQueue(r, MON);
-  check('the queue runs in timetable order: revise, AI, design, Java DSA, the sheet', fq.map((i) => i.kind), ['recall', 'ai', 'design', 'alpha', 'alpha', 'sheet', 'sheet']);
+  check('the queue runs in timetable order: revise, AI, Apna again, Java DSA, the sheet', fq.map((i) => i.kind), ['recall', 'ai', 'ai', 'alpha', 'alpha', 'sheet', 'sheet']);
   check('every task has a reason and nothing is done yet', [fq.every((i) => i.reason.length > 0), fq.some((i) => i.done)], [true, false]);
   const f = structuredClone(r);
   const t0 = Date.parse('2026-11-30T12:00:00Z');

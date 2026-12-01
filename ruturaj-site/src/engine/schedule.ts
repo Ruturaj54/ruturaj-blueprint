@@ -1,13 +1,13 @@
-import type { AppState, Settings } from '@/lib/schema';
+import type { Settings } from '@/lib/schema';
 import { DEFAULT_SETTINGS } from '@/lib/schema';
 import { ROUTINES, type DayType, type EntryKind, type StudyRole, type Condition } from '@/data/routine';
 import type { DayEdit } from '@/lib/records';
-import { weekdayOf } from './dates';
 import { HHMM, toMinutes, toHHMM, blockMinutes, dayClock } from './clock';
 import { applyDayEdit, placePinned } from './day-edit';
-import { officeHoursRestart } from '@/lib/restart';
+import type { ScheduleSettings } from './day-settings';
 
 export { blockMinutes, dayClock, formatHM, formatRange } from './clock';
+export { dayTypeOf, kickoffOn, dayTypeFor, apnaOpen, scheduleSettingsFor, type ScheduleSettings } from './day-settings';
 
 /**
  * Turns the day's work into the whole day's timetable.
@@ -75,9 +75,6 @@ export interface DaySchedule {
   overflow: SlotItem[];
 }
 
-/** Settings plus the restart-day start and whether story prep has begun. */
-export type ScheduleSettings = Settings & { kickoffFrom?: string; storiesActive?: boolean };
-
 /** "HH:MM", a Settings key, or a key plus a minute offset ("walkEnd+30"). */
 export function resolveTime(ref: string, settings: ScheduleSettings): string {
   if (HHMM.test(ref)) return ref;
@@ -86,41 +83,13 @@ export function resolveTime(ref: string, settings: ScheduleSettings): string {
   const key = match[1] as keyof ScheduleSettings;
   const isTime = (v: unknown): v is string => typeof v === 'string' && HHMM.test(v);
   const raw = settings[key];
-  const fallback = key === 'kickoffFrom' || key === 'storiesActive' ? undefined : DEFAULT_SETTINGS[key];
+  const fallback = key === 'kickoffFrom' || key === 'storiesActive' || key === 'apnaOpen' ? undefined : DEFAULT_SETTINGS[key];
   const base = isTime(raw) ? raw : isTime(fallback) ? fallback : '00:00';
   return toHHMM(toMinutes(base) + Number(match[2] ?? 0));
 }
 
-export function dayTypeOf(iso: string): DayType {
-  const dow = weekdayOf(iso);
-  return dow === 6 ? 'saturday' : dow === 0 ? 'sunday' : 'weekday';
-}
-
-/**
- * The restart kickoff that applies on `iso`, if any. One stored for a weekday
- * before block 1 is ignored: the usual evening is still ahead.
- */
-export function kickoffOn(state: AppState, iso: string): { date: string; from: string } | undefined {
-  const k = state.program.kickoff;
-  return k?.date === iso && !officeHoursRestart(iso, k.from, state.settings) ? k : undefined;
-}
-
-/** The day type with the restart kickoff applied. */
-export function dayTypeFor(state: AppState, iso: string): DayType {
-  return kickoffOn(state, iso) ? 'kickoff' : dayTypeOf(iso);
-}
-
-/** The settings the timetable for `iso` is built from. */
-export function scheduleSettingsFor(state: AppState, iso: string): ScheduleSettings {
-  const k = kickoffOn(state, iso);
-  return {
-    ...state.settings,
-    storiesActive: iso >= state.settings.storiesFrom,
-    ...(k ? { kickoffFrom: k.from } : {}),
-  };
-}
-
-function conditionHolds(when: Condition | undefined, exercise: ExerciseSlot, settings: ScheduleSettings): boolean {
+function conditionHolds(when: Condition | readonly Condition[] | undefined, exercise: ExerciseSlot, settings: ScheduleSettings): boolean {
+  if (when !== undefined && typeof when !== 'string') return when.every((c) => conditionHolds(c, exercise, settings));
   switch (when) {
     case 'kick-long':
     case 'kick-short': {
@@ -134,6 +103,9 @@ function conditionHolds(when: Condition | undefined, exercise: ExerciseSlot, set
     case 'rest': return exercise === 'rest';
     case 'evening': return exercise === 'evening';
     case 'noevening': return exercise !== 'evening';
+    // The weekday 19:45 session is Apna's while Course 1 is open, system design after.
+    case 'apna': return settings.apnaOpen !== false;
+    case 'noapna': return settings.apnaOpen === false;
     case 'stories': return settings.storiesActive === true;
     case 'nostories': return settings.storiesActive !== true;
     case 'block3': return settings.studyBlock3Enabled;
@@ -199,9 +171,10 @@ const PLACEMENT: Record<ItemKind, StudyRole[]> = {
 };
 
 /**
- * The blocks each daily track owns: on a weekday AI has the 17:30 block, Java
- * DSA the after-dinner block; at the weekend AI also takes the lecture block.
- * The planner's budgets are these real minutes.
+ * The blocks each daily track owns: on a weekday AI has the 17:30 block and,
+ * while Apna runs, the 19:45 session; Java DSA the after-dinner block; at the
+ * weekend AI also takes the lecture block. The planner's budgets are these
+ * real minutes.
  */
 export function trackRoles(track: 'ai' | 'dsa', dayType: DayType): StudyRole[] {
   const aiGetsLecture = dayType === 'saturday' || dayType === 'sunday';
