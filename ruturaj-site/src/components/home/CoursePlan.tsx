@@ -84,9 +84,9 @@ export function CoursePlan({ onOpen }: { onOpen: () => void }) {
             </p>
           )}
           <p className="mt-3 border-t border-accent/20 pt-3 text-[12.5px] leading-snug text-muted">
-            Apna has 17:30 to 19:30 and 19:45 to 20:30 every weekday, about 2 h 45, and three to four hours on weekend
-            days. The day Apna is done, the 19:45 slot goes to system design. Java DSA runs every weeknight at 21:00,
-            then the DSA sheet. Lights out at midnight.
+            Apna has 5:30 to 7:30 PM and 7:45 to 8:30 PM every weekday, about 2 h 45, and three to four hours on
+            weekend days. The day Apna is done, the 7:45 PM slot goes to system design. Java DSA runs every weeknight
+            at 9:00 PM, then the DSA sheet. Lights out at midnight.
           </p>
         </Card>
       )}

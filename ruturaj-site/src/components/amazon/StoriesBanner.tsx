@@ -21,7 +21,7 @@ export function StoriesBanner() {
       <Banner tone="amazon" icon={<CalendarClock size={15} className="text-amazon" />}>
         <p className="font-medium text-fg">Stories start on {formatLong(from)}.</p>
         <p className="mt-1 text-muted">
-          Skills come first until then. From that day the Sunday 21:00 block takes two stories a week, about {ready} before
+          Skills come first until then. From that day the Sunday 9:00 PM block takes two stories a week, about {ready} before
           interviews begin on {formatShort(interviews)}. Tick one early only if it is written and said aloud already.
         </p>
       </Banner>
@@ -29,7 +29,7 @@ export function StoriesBanner() {
   }
   return (
     <Banner tone="amazon" icon={<Mic size={15} className="text-amazon" />}>
-      <p className="font-medium text-fg">Two stories every Sunday at 21:00.</p>
+      <p className="font-medium text-fg">Two stories every Sunday at 9:00 PM.</p>
       <p className="mt-1 text-muted">
         They come in the order below and My Day lists them that evening. Write each in STAR form, then say it aloud once
         without notes before you tick it.

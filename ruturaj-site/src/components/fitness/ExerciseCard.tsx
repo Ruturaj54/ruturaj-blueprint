@@ -6,7 +6,7 @@ import { cn } from '@/lib/cn';
 import { todayISO, isWeekend } from '@/engine/dates';
 import { sessionFor, setExerciseOverride, logWorkout } from '@/engine/fitness';
 import { setActivity } from '@/engine/activity';
-import type { ExerciseSlot } from '@/engine/schedule';
+import { formatClockRange, type ExerciseSlot } from '@/engine/schedule';
 import { exerciseWindow, SLOT_LABEL } from './exercise-window';
 import { SlotToggle } from './SlotToggle';
 import { WorkoutForm, type WorkoutInput } from './WorkoutForm';
@@ -30,7 +30,7 @@ export function ExerciseCard({ compact, onOpen }: { compact?: boolean; onOpen?: 
   const [logging, setLogging] = useState(false);
   const Icon = SLOT_ICON[slot];
   const activeSlot = slot === 'rest' ? null : slot;
-  const slotText = slotWindow ? `${SLOT_LABEL[slot]} · ${slotWindow.start}–${slotWindow.end}` : 'Rest today';
+  const slotText = slotWindow ? `${SLOT_LABEL[slot]} · ${formatClockRange(slotWindow.start, slotWindow.end)}` : 'Rest today';
 
   const chooseSlot = (next: ExerciseSlot) => {
     update((draft) => setExerciseOverride(draft, today, next));

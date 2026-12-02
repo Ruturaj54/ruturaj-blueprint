@@ -140,7 +140,10 @@ export function buildDigest(raw, now = new Date()) {
     dayType,
     dayTypeLabel: E.DAY_TYPE_LABEL[dayType],
     phase: work.phase,
-    started: info.started,
+    started: info.started && !info.upcoming,
+    // Day 1 is set for a later date: the scheduled send skips, nothing to report yet.
+    upcoming: info.upcoming,
+    startsOn: info.startedOn,
     day: info.day,
     amazon: info.amazon,
     general: info.general,

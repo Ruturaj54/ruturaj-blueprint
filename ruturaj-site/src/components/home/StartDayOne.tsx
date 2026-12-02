@@ -6,7 +6,7 @@ import { todayISO, formatLong } from '@/engine/dates';
 import { startProgram } from '@/engine/program';
 import { todayWork } from '@/engine/today-items';
 import { sessionFor, exerciseSlotFor } from '@/engine/fitness';
-import { daySlots, dayTypeOf, formatHM } from '@/engine/schedule';
+import { daySlots, dayTypeOf, formatHM, formatClockRange } from '@/engine/schedule';
 
 const PREVIEW_ITEMS = 5;
 
@@ -90,7 +90,7 @@ export function StartDayOne({ navigate }: { navigate: (id: string) => void }) {
             {blocks.map((b) => (
               <li key={b.id} className="flex items-baseline gap-2 text-[13px]">
                 <span className="tnum shrink-0 font-mono text-[11.5px] text-muted">
-                  {b.start}–{b.end}
+                  {formatClockRange(b.start, b.end)}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-fg">{b.label}</span>
                 <span className="tnum shrink-0 text-[11px] text-faint">{formatHM(b.capacity)}</span>

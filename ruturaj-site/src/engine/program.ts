@@ -18,7 +18,10 @@ export interface AmazonWindow {
 }
 
 export interface ProgramInfo {
+  /** Day 1 is set. The plan is built from it, even the evening before. */
   started: boolean;
+  /** Day 1 is set for a later date: the app previews it, nothing nudges or scores yet. */
+  upcoming: boolean;
   startedOn: string;
   /** Days since Day 1, 1-indexed. 0 before start. */
   day: number;
@@ -35,6 +38,7 @@ export function programInfo(state: AppState, today: string = todayISO()): Progra
   const p = state.program;
   const started = Boolean(p.startedOn);
   const startedOn = p.startedOn ?? today;
+  const upcoming = started && today < startedOn;
   const day = started ? Math.max(1, daysBetween(startedOn, today) + 1) : 0;
 
   const windowDays = p.amazonWindowDays + p.amazonExtendedDays;
@@ -47,6 +51,7 @@ export function programInfo(state: AppState, today: string = todayISO()): Progra
 
   return {
     started,
+    upcoming,
     startedOn,
     day,
     phase: p.phase,

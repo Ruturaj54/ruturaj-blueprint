@@ -31,7 +31,7 @@ export function SwitchSettings() {
           label="Stories start"
           hint={
             storiesFrom < twoYearMark
-              ? `From ${formatLong(storiesFrom)}, the Sunday 21:00 block takes two STAR stories a week.`
+              ? `From ${formatLong(storiesFrom)}, the Sunday 9:00 PM block takes two STAR stories a week.`
               : 'Pick a date before the two-year mark, so the stories are ready when applications open.'
           }
         >

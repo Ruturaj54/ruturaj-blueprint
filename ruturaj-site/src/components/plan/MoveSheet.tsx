@@ -5,7 +5,7 @@ import { Sheet } from '@/components/ui/Sheet';
 import { useAppState, useUpdateState } from '@/hooks/useAppState';
 import { spring, listContainer, listItem } from '@/lib/motion';
 import { cn } from '@/lib/cn';
-import { formatHM } from '@/engine/schedule';
+import { formatHM, formatClockRange } from '@/engine/schedule';
 import { scheduleFor } from '@/engine/day-plan';
 import { todayWork } from '@/engine/today-items';
 import { canTarget, moveItem, TOMORROW } from '@/engine/day-edit';
@@ -84,7 +84,7 @@ function Targets({ req, onDone }: { req: MoveRequest; onDone: () => void }) {
             <span className="min-w-0 flex-1">
               <span className="line-clamp-2 block text-[14px] font-medium leading-snug text-fg">{slot.label}</span>
               <span className="tnum block text-[12px] text-muted">
-                {slot.start}–{slot.end} · {room}
+                {formatClockRange(slot.start, slot.end)} · {room}
               </span>
             </span>
           </>,

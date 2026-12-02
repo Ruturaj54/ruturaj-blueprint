@@ -1,4 +1,4 @@
-import { Sunrise, Target, Route, ListChecks, FolderGit2, Activity, BarChart3, Settings, type LucideIcon } from 'lucide-react';
+import { Sunrise, Target, Route, ListChecks, FolderGit2, Activity, BarChart3, Settings, AlarmClock, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
   id: string;
@@ -10,13 +10,14 @@ export interface NavItem {
   primary?: boolean;
 }
 
-/** Eight destinations. Surprise Prep sits second only while it is the active priority. */
+/** Nine destinations. Surprise Prep sits second only while it is the active priority. */
 export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'home', label: 'My Day', icon: Sunrise, primary: true },
   { id: 'prep', label: 'Surprise Prep', short: 'Prep', icon: Target, primary: true },
   { id: 'roadmap', label: 'Courses', icon: Route, primary: true },
   { id: 'sheets', label: 'Sheets', icon: ListChecks },
   { id: 'fitness', label: 'Fitness', icon: Activity, primary: true },
+  { id: 'alarm', label: 'Alarm', icon: AlarmClock },
   { id: 'projects', label: 'Projects', icon: FolderGit2 },
   { id: 'progress', label: 'Progress', icon: BarChart3 },
   { id: 'settings', label: 'Settings', icon: Settings },
@@ -36,7 +37,7 @@ const byId = (id: string): NavItem => NAV_ITEMS.find((n) => n.id === id) as NavI
 export function navFor(phase: 'amazon' | 'general'): { all: NavItem[]; primary: NavItem[]; overflow: NavItem[] } {
   if (phase === 'amazon') return { all: [...NAV_ITEMS], primary: [...PRIMARY_NAV], overflow: [...OVERFLOW_NAV] };
   const primaryIds = ['home', 'roadmap', 'sheets', 'fitness'];
-  const all = ['home', 'roadmap', 'sheets', 'fitness', 'progress', 'projects', 'settings'].map(byId);
+  const all = ['home', 'roadmap', 'sheets', 'fitness', 'alarm', 'progress', 'projects', 'settings'].map(byId);
   return { all, primary: primaryIds.map(byId), overflow: all.filter((n) => !primaryIds.includes(n.id)) };
 }
 

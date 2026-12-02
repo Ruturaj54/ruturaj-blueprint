@@ -27,6 +27,7 @@ function keepRecords(fresh: AppState, from: AppState): void {
   fresh.work = from.work;
   fresh.applications = from.applications;
   fresh.switchSteps = from.switchSteps;
+  fresh.wake = from.wake;
 }
 
 const hhmm = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -62,8 +63,10 @@ export function kickoffFor(now: Date, today: string, settings: Settings): Progra
 }
 
 /**
- * A restart epoch (29 Nov 2026, then 1 Dec 2026): Day 1 is the epoch's date
- * (EPOCH_DAY1), or today when that is earlier.
+ * A restart epoch (29 Nov, 1 Dec, then 2 Dec 2026): Day 1 is the epoch's
+ * date (EPOCH_DAY1), whenever this copy first reads the new version: the day
+ * before shows "Day 1 is tomorrow", a later day keeps the logs from Day 1 on.
+ * The checks pass `day1` to replay an earlier restart.
  *
  * Forgotten, so the record starts clean: day logs, DSA attempts, deep-work
  * sessions, habits, praise, weekly reviews, rest-day overrides. Kept: course
@@ -72,7 +75,7 @@ export function kickoffFor(now: Date, today: string, settings: Settings): Progra
  * and every real-life record. Surprise prep is paused, not completed: the
  * courses are the daily programme and prep resumes in one tap.
  */
-export function freshForNewEpoch(from: AppState, today: string = todayISO(), now: Date = new Date()): AppState {
+export function freshForNewEpoch(from: AppState, today: string = todayISO(), now: Date = new Date(), day1: string = EPOCH_DAY1): AppState {
   const fresh = defaultState();
   // A blob that was never written (a first deploy) stays "Day 1 is waiting".
   if (from.updatedAt === new Date(0).toISOString()) return fresh;
@@ -89,8 +92,6 @@ export function freshForNewEpoch(from: AppState, today: string = todayISO(), now
     if (from.foundationOverride) fresh.foundationOverride = true;
   }
   keepRecords(fresh, from);
-  // Day 1 is the epoch's own date, even when this copy first opens the new version later.
-  const day1 = today > EPOCH_DAY1 ? EPOCH_DAY1 : today;
   // What he ticked from Day 1 on, before this copy loaded the new version, still counts.
   for (const [date, log] of Object.entries(from.days)) if (date >= day1 && date <= today) fresh.days[date] = structuredClone(log);
   const { amazonCompletedOn: _done, kickoff: _kick, ...program } = from.program;

@@ -1,7 +1,7 @@
 // Plain-text versions of both mails, same sections in the same order. Some
 // clients show only this, and it is what a notification preview reads.
 
-import { formatHM } from './engine.mjs';
+import { formatHM, formatClock } from './engine.mjs';
 import { SITE_URL } from './mail.mjs';
 import { morningHeadline, headerLine, eveningHeadline, leaveLine, nextMoveTitle } from './voice.mjs';
 
@@ -17,7 +17,7 @@ function dayRow(r, d) {
 export function morningText(d) {
   const q = d.quote;
   const rows = d.rows.flatMap((r) => [
-    line(`  ${r.start}  ${dayRow(r, d)}`),
+    line(`  ${formatClock(r.start).padStart(8)}  ${dayRow(r, d)}`),
     ...(r.study && !r.lecture
       ? r.items.length
         ? r.items.map((i, n) => line(`      ${n + 1}. ${i.title} (${[i.minutes, i.reason].filter(Boolean).join(' · ')})${i.url ? `\n         ${i.url}` : ''}`))

@@ -60,6 +60,15 @@ export interface DayEdit {
   skipped?: string[];
   /** Task id -> the block id it goes in that day, or 'tomorrow' to take it off that day. */
   moves?: Record<string, string>;
+  /** Minutes the evening moves later that day (a freelance call): block 1 and everything after it. */
+  shift?: number;
+}
+
+/** A morning he got up to the alarm: when he solved it, which alarm rang, how many sums. */
+export interface WakeLog {
+  at: string;
+  alarm: string;
+  puzzles: number;
 }
 
 /** A focus session in progress. Timestamps, not a ticking counter, so a reload or a locked phone loses nothing. */

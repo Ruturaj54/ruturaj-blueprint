@@ -6,7 +6,7 @@ import { HHMM, toMinutes, toHHMM, blockMinutes, dayClock } from './clock';
 import { applyDayEdit, placePinned } from './day-edit';
 import type { ScheduleSettings } from './day-settings';
 
-export { blockMinutes, dayClock, formatHM, formatRange } from './clock';
+export { blockMinutes, dayClock, formatHM, formatRange, formatClock, formatClockRange } from './clock';
 export { dayTypeOf, kickoffOn, dayTypeFor, apnaOpen, scheduleSettingsFor, type ScheduleSettings } from './day-settings';
 
 /**

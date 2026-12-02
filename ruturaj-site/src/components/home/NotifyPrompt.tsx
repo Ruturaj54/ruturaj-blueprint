@@ -14,7 +14,7 @@ export function NotifyPrompt() {
         <BellRing size={15} className="text-accent" /> Let the plan come to you
       </p>
       <p className="mt-1 text-[12.5px] leading-snug text-muted">
-        A notification as each block starts, a nudge if 17:30 passes with nothing open, the run, and the day close.
+        A notification as each block starts, a nudge if 5:30 PM passes with nothing open, the run, and the day close.
       </p>
       <div className="mt-2.5 flex gap-2">
         <Button variant="primary" size="sm" disabled={push.busy} onClick={() => void push.enable()}>

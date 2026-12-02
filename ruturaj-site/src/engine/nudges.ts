@@ -7,7 +7,7 @@ import { sessionFor } from './fitness';
 import { plannedHits } from './scoring';
 import { missedIds } from './missed';
 import { realityCheck } from './accountability';
-import { dayClock } from './clock';
+import { dayClock, formatClock } from './clock';
 
 /**
  * The phone notifications, from the same edited day as My Day: each study
@@ -31,7 +31,8 @@ const CLOSE_IDS = new Set(['block3', 'sat-plan', 'sun-prep', 'k-plan']);
 
 export function nudgesDue(state: AppState, now: Date = new Date()): Nudge[] {
   const date = todayISO(now);
-  if (!programInfo(state, date).started) return [];
+  const info = programInfo(state, date);
+  if (!info.started || info.upcoming) return [];
   const m = istMinutes(now);
   // The mission clock: 00:30 belongs to the evening before, as 24:30.
   const clock = m < DAY_START_HOUR * 60 ? m + 1440 : m;
@@ -55,14 +56,18 @@ export function nudgesDue(state: AppState, now: Date = new Date()): Nudge[] {
       if (open.length === 0) continue;
       const first = open[0]?.title ?? '';
       const more = open.length > 1 ? ` (+${open.length - 1} more)` : '';
-      out.push({ id: `start:${slot.id}`, title: `${slot.start} · ${slot.label}`, body: `First: ${first}${more}. Phone in the other room${sofar}.`, url: '/#/focus' });
+      // The first block of the day gets the line that gets him going; the rest stay plain.
+      const body = FIRST_BLOCK_IDS.has(slot.id)
+        ? `First: ${first}${more}. You're home and the hour is yours: phone in the other room, start now.`
+        : `First: ${first}${more}. Phone in the other room${sofar}.`;
+      out.push({ id: `start:${slot.id}`, title: `${formatClock(slot.start)} · ${slot.label}`, body, url: '/#/focus' });
     }
     if (FIRST_BLOCK_IDS.has(slot.id) && due(addMinutes(slot.start, WINDOW)) && hits === 0 && state.focus?.date !== date) {
       const rc = realityCheck(state, date, clock);
-      out.push({ id: 'nudge:idle', title: `${slot.start} has come and gone. Nothing is open.`, body: rc.line, url: '/#/focus' });
+      out.push({ id: 'nudge:idle', title: `${formatClock(slot.start)} has come and gone. Nothing is open.`, body: rc.line, url: '/#/focus' });
     }
     if (slot.kind === 'move' && due(slot.start) && !sessionFor(state, date).done) {
-      out.push({ id: 'run', title: `Run time · ${slot.start}`, body: `${sessionFor(state, date).session.name}. Shoes on, then log the km.`, url: '/#/fitness' });
+      out.push({ id: 'run', title: `Run time · ${formatClock(slot.start)}`, body: `${sessionFor(state, date).session.name}. Shoes on, then log the km.`, url: '/#/fitness' });
     }
     if (CLOSE_IDS.has(slot.id) && due(slot.start)) {
       const rc = realityCheck(state, date, clock);

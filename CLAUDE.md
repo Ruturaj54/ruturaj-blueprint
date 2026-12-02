@@ -22,11 +22,17 @@ was missed can move its run to after block 1, in place of the break and the 19:4
 session (`exerciseOverrides[date] = 'evening'`), and any day can be a planned rest
 (`'rest'`). Routine `when` takes one condition or a list that must all hold.
 
-**Day 1 is 1 Dec 2026 (epoch 8)**, the clean December start he asked for: day logs
-before it were cleared, course ticks, the sheets, the tracker and real-life records kept.
-A copy that first opens the new version later (the Home Screen app has its own storage,
-a browser left closed, a mail before any device synced) still starts on 1 Dec
-(`EPOCH_DAY1`) and keeps its logs from that day on.
+**Day 1 is Thursday 3 Dec 2026 (epoch 9)**, as he asked on 2 Dec when 1 and 2 Dec did
+not happen: day logs before it are cleared; course ticks, the sheets, the tracker and
+real-life records are kept. Every copy (the Home Screen app keeps its own storage, a
+browser left closed, a mail before any device synced) restarts with Day 1 on 3 Dec
+(`EPOCH_DAY1`, `freshForNewEpoch(…, day1)`): read on 2 Dec it is `programInfo().upcoming`
+(My Day previews Day 1 with "Day 1 is tomorrow"; nothing nudges, scores or mails), read
+later it keeps its logs from 3 Dec on.
+
+**Times are 12-hour wherever he reads them** (the app, both mails, notifications):
+`formatClock` / `formatClockRange` in `src/engine/clock.ts`. Data, settings and the
+engine stay "HH:MM"; copy with a fixed time says "5:30 PM", never "17:30".
 
 **Since 29 Nov 2026 (epoch 7) surprise prep is paused, not finished**
 (`program.amazonPausedOn`): the courses are the daily programme and prep resumes in
@@ -42,9 +48,28 @@ opened at 16:45 and another at 18:15).
 before it ends there; every day is a chain of touching blocks), skipped blocks (time
 kept, nothing placed), and moved tasks (into another block, placed whole before the
 planner fills the rest, or `'tomorrow'`: off that day's plan and score, carried first
-the next day). Always ask for a date's timetable through `scheduleFor` / `slotsFor`
+the next day), plus a shifted evening for a freelance call (`shift`: 30, 45 or 60
+minutes; block 1 and everything after it start that much later, the block before it
+stretches, lights out moves; Edit day, "Freelance call this evening?"). Always ask for a
+date's timetable through `scheduleFor` / `slotsFor`
 (`src/engine/day-plan.ts`) so the app, Focus and both mails see the same edited day.
 The planner's budgets ignore edits: an edit changes when, not how much.
+
+**The alarm** (`#/alarm`; rules in `src/engine/alarm.ts`, the phone side in
+`src/lib/alarm-device.ts`, bedside state in `src/lib/alarm-controller.ts`, screens in
+`src/components/alarm/`): up to five morning times (default 7:30, 7:35, 7:40, 7:45 AM).
+A web app cannot ring a locked phone and cannot pierce Silent or Focus with a
+notification, so it works as bedside mode: "Arm for tonight" (a tap) starts the ring
+(generated in code, `src/lib/alarm-sound.ts`: an upbeat C-major marimba riff, never a
+siren) muted and looping, keeps the screen on, and at the alarm unmutes it; it plays at
+the media volume, so Silent and Focus do not stop it while the app is open. The screen
+says this plainly and suggests one Clock-app alarm as a backup. It rings until he solves
+`alarmPuzzles` sums; "I've woken up" logs `state.wake[date]` and speaks `wakeLine` (the
+real day, our own closing lines, no quotes); unconfirmed for two minutes it rings again.
+Once solved, the rest of that morning stay quiet; unsolved, it rings until an hour after
+the last alarm. The block 1 bell (`useStudyBell`): if the app is open and was tapped once,
+a chime and `bellLine` at the start of block 1. The block 1 push carries one motivating
+line; its sound is the phone's own.
 
 **Focus mode** (`#/focus`, `src/engine/focus.ts`): today's tasks one at a time in
 timetable order, a timer stored as timestamps in `state.focus` (survives a locked

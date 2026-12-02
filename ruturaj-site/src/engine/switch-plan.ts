@@ -46,7 +46,7 @@ const PHASE_COPY: Record<SwitchPhaseId, { title: string; aim: string; steps: Swi
   },
   package: {
     title: 'Package them',
-    aim: 'Two STAR stories every Sunday at 21:00, the résumé and your profile. The courses keep running.',
+    aim: 'Two STAR stories every Sunday at 9:00 PM, the résumé and your profile. The courses keep running.',
     steps: [
       { id: 'sw-resume', text: 'A one-page résumé where every line is a result. Where a number is missing, write Metric needed and go and find it.' },
       { id: 'sw-profile', text: 'LinkedIn and Naukri updated, with open-to-work visible to recruiters only.' },

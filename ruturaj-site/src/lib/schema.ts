@@ -5,6 +5,7 @@ import type {
   ActivityLog,
   DayEdit,
   FocusSession,
+  WakeLog,
   WorkAchievement,
   Application,
   HealthState,
@@ -12,7 +13,7 @@ import type {
 } from './records';
 import { DEFAULT_SETTINGS, type Settings } from './settings';
 
-export { SETTINGS_VERSION, DEFAULT_SETTINGS, PREFERENCE_KEYS } from './settings';
+export { SETTINGS_VERSION, DEFAULT_SETTINGS, PREFERENCE_KEYS, MAX_ALARMS } from './settings';
 export type { Settings, Theme } from './settings';
 
 export type {
@@ -22,6 +23,7 @@ export type {
   ActivityLog,
   DayEdit,
   FocusSession,
+  WakeLog,
   WorkAchievement,
   ApplicationStage,
   Application,
@@ -56,11 +58,16 @@ export const STATE_VERSION = 3;
  * Home Screen app keeps its own storage, a browser left closed, the mails
  * before any device has synced); course ticks, the sheets, the prep tracker
  * and every real-life record stay, and so do the logs from Day 1 on.
+ *
+ * Epoch 9 (2 Dec 2026): he could not start on 1 or 2 Dec and asked for Day 1
+ * to be Thursday 3 Dec, the morning he begins. Every copy restarts with Day 1
+ * on 3 Dec: one that reads it on 2 Dec shows "Day 1 is tomorrow", a later one
+ * keeps its logs from 3 Dec on. Kept as in epoch 8.
  */
-export const DATA_EPOCH = 8;
+export const DATA_EPOCH = 9;
 
-/** Day 1 of the current epoch: a copy restarted on a later date still starts here. */
-export const EPOCH_DAY1 = '2026-12-01';
+/** Day 1 of the current epoch: every copy restarted for it starts here. */
+export const EPOCH_DAY1 = '2026-12-03';
 
 /* ---------- program: Day 1, phases ---------------------------------------- */
 
@@ -140,6 +147,8 @@ export interface AppState {
   dayEdits: Record<string, DayEdit>;
   /** The focus session running or paused, if any. */
   focus?: FocusSession;
+  /** Mornings he got up to the alarm, by date. */
+  wake: Record<string, WakeLog>;
   /** Switch-plan step id -> the date he ticked it (résumé, profile, referrals...). */
   switchSteps: Record<string, string>;
   work: WorkAchievement[];
@@ -185,6 +194,7 @@ export function defaultState(): AppState {
     exerciseOverrides: {},
     activity: {},
     dayEdits: {},
+    wake: {},
     switchSteps: {},
     work: [],
     applications: [],

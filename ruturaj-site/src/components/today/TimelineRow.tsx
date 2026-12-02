@@ -4,7 +4,7 @@ import { ChevronDown, PencilLine } from 'lucide-react';
 import { Chip, ProgressBar } from '@/components/ui/primitives';
 import { cn } from '@/lib/cn';
 import { spring, rowItem } from '@/lib/motion';
-import { formatHM, type Slot } from '@/engine/schedule';
+import { formatHM, formatClock, type Slot } from '@/engine/schedule';
 import { KIND_ICON as KIND } from '@/components/plan/kindIcons';
 import { SlotItemList } from './SlotItemList';
 
@@ -48,11 +48,13 @@ export function TimelineRow({
     // The outer layer enters with the stagger; the inner one keeps a past row dimmed.
     <motion.div variants={rowItem}>
       <div className={cn('relative flex gap-3', time === 'past' && 'opacity-55')}>
-        <div className="w-[44px] shrink-0 pt-3 text-right">
+        <div className="w-[54px] shrink-0 whitespace-nowrap pt-3 text-right">
           <p className={cn('tnum font-mono text-[12px] leading-none', now ? 'text-accent' : study ? 'text-fg' : 'text-muted')}>
-            {slot.start}
+            <Clock12 hhmm={slot.start} />
           </p>
-          <p className="tnum mt-1 font-mono text-[10px] leading-none text-faint">{slot.end}</p>
+          <p className="tnum mt-1 font-mono text-[10px] leading-none text-faint">
+            <Clock12 hhmm={slot.end} />
+          </p>
         </div>
 
         <div className="relative flex w-[14px] shrink-0 justify-center">
@@ -124,5 +126,16 @@ export function TimelineRow({
         </div>
       </div>
     </motion.div>
+  );
+}
+
+/** "5:30" with a small "PM": the 12-hour time in a column built for five characters. */
+function Clock12({ hhmm }: { hhmm: string }) {
+  const [time, half] = formatClock(hhmm).split(' ');
+  return (
+    <>
+      {time}
+      <span className="ml-[2px] text-[0.72em] tracking-tight">{half}</span>
+    </>
   );
 }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Card, inputCls } from '@/components/ui/primitives';
 import { Toggle, Field } from '@/components/ui/controls';
 import { useAppState, useUpdateState } from '@/hooks/useAppState';
+import { formatClock } from '@/engine/schedule';
 import { MailStatusPanel } from './MailStatusPanel';
 import { MailActions } from './MailActions';
 
@@ -60,7 +61,7 @@ export function EmailSettings() {
             >
               {withCurrent(MORNING_TIMES, settings.morningEmailTime).map((t) => (
                 <option key={t} value={t}>
-                  {t}
+                  {formatClock(t)}
                 </option>
               ))}
             </select>
@@ -73,7 +74,7 @@ export function EmailSettings() {
             >
               {withCurrent(EVENING_TIMES, settings.eveningEmailTime).map((t) => (
                 <option key={t} value={t}>
-                  {t}
+                  {formatClock(t)}
                 </option>
               ))}
             </select>

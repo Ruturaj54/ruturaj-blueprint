@@ -14,7 +14,7 @@ export interface Quote {
 
 export const QUOTES: readonly Quote[] = [
   { line: 'Day 2 is stasis. Followed by irrelevance. Followed by excruciating, painful decline. Followed by death. And that is why it is always Day 1.', by: 'Jeff Bezos', source: '2016 letter to Amazon shareholders' },
-  { line: 'Nobody is watching the 17:30 block. That is exactly why it counts.' },
+  { line: 'Nobody is watching the 5:30 PM block. That is exactly why it counts.' },
   { line: 'At dawn, when you have trouble getting out of bed, tell yourself: I have to go to work, as a human being.', by: 'Marcus Aurelius', source: 'Meditations, Book 5 (Hays translation)' },
   { line: 'A problem you solved with the solution open is a problem you have read. Close the tab and do it again.' },
   { line: 'The first principle is that you must not fool yourself, and you are the easiest person to fool.', by: 'Richard Feynman', source: 'Caltech commencement address, 1974' },
@@ -45,7 +45,7 @@ export const QUOTES: readonly Quote[] = [
   { line: 'Three minutes of warm-up, then the run decides itself.' },
   { line: 'You are not behind. You are at Day N, and Day N has a plan.' },
   { line: 'Write the brute force even when you see the trick. Interviewers want to see the road, not just the destination.' },
-  { line: 'Do the hard problem at 17:30, not at 23:30. Energy is a resource; spend it where it buys the most.' },
+  { line: 'Do the hard problem at 5:30 PM, not at 11:30 PM. Energy is a resource; spend it where it buys the most.' },
   { line: 'The best mock is the one that went badly on a Saturday instead of a Tuesday with an offer on the line.' },
 ];
 

@@ -3,7 +3,7 @@ import { Check, ExternalLink, SkipForward, Lightbulb, BookOpenCheck, Sparkles, X
 import type { AmazonOutcome } from '@/lib/schema';
 import { spring } from '@/lib/motion';
 import { cn } from '@/lib/cn';
-import { formatHM } from '@/engine/schedule';
+import { formatHM, formatClockRange } from '@/engine/schedule';
 import type { FocusItem } from '@/engine/focus';
 
 const KIND_LABEL: Partial<Record<FocusItem['kind'], string>> = {
@@ -54,7 +54,7 @@ export function FocusTaskCard({
         <span className="tnum rounded-full bg-white/10 px-2.5 py-[3px] text-[11px] text-white/80">{formatHM(item.minutes)}</span>
         {item.block && (
           <span className="tnum truncate rounded-full bg-white/10 px-2.5 py-[3px] text-[11px] text-white/70">
-            {item.block.start}–{item.block.end}
+            {formatClockRange(item.block.start, item.block.end)}
           </span>
         )}
       </div>

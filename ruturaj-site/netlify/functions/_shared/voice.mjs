@@ -5,7 +5,7 @@
 // never in the app: CLAUDE.md rule 2). Kept under about 65 characters so a
 // phone shows the whole line.
 
-import { weekdayOf } from './engine.mjs';
+import { weekdayOf, formatClock } from './engine.mjs';
 import { plural } from './digest-copy.mjs';
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -28,8 +28,8 @@ function setCount(d) {
 
 export function morningSubject(d) {
   const dow = DOW[weekdayOf(d.today)];
-  const at = d.prepAt ?? '17:30';
-  if (!d.started) return `${SUN} Day 1 starts today: run at ${d.runAt ?? '08:05'}, first problem at ${at}`;
+  const at = formatClock(d.prepAt ?? '17:30');
+  if (!d.started) return `${SUN} Day 1 starts today: run at ${formatClock(d.runAt ?? '08:00')}, first problem at ${at}`;
   if (d.phase === 'general') {
     const tail = d.items.some((i) => i.kind === 'alpha') ? ', then Java DSA' : ' + the next module';
     return `${SUN} Day ${d.general.day} · AI first: ${short(d.leadTitle, 34)}${tail}`;
@@ -62,16 +62,16 @@ export function eveningSubject(d) {
   const dow = weekdayOf(d.today);
   const left = d.open.filter((i) => !i.lecture).length;
   const at = d.nextMove.at;
-  const when = at === 'now' ? 'Now' : at;
+  const when = at === 'now' ? 'Now' : formatClock(at);
 
-  if (!d.started) return `${DUSK} Home? Press Start. Day 1 begins at ${d.prepAt ?? '17:30'}`;
+  if (!d.started) return `${DUSK} Home? Press Start. Day 1 begins at ${formatClock(d.prepAt ?? '17:30')}`;
   if (d.mode === 'interview-day') return `${TARGET} Interview day. Checklist, then rest`;
   if (d.mode === 'done' && !d.prepItems.length) return `${DUSK} Curriculum done. Lecture, walk, call home`;
   if (d.nextMove.allDone) return `${DONE} Today’s set is done. Walk ${d.walk.targetKm} km and call home`;
   const item = d.nextMove.item;
   if (!item) return `${DUSK} Nothing queued. Open the app and pull the next item`;
-  if (d.dayType === 'saturday') return `${DUSK} Saturday · ${plural(left, 'item')} left, dinner at ${d.dinnerAt ?? '20:30'}`;
-  if (d.dayType === 'sunday') return `${DUSK} Sunday · ${plural(left, 'item')} left, weekly review at ${d.reviewAt ?? '20:15'}`;
+  if (d.dayType === 'saturday') return `${DUSK} Saturday · ${plural(left, 'item')} left, dinner at ${formatClock(d.dinnerAt ?? '20:30')}`;
+  if (d.dayType === 'sunday') return `${DUSK} Sunday · ${plural(left, 'item')} left, weekly review at ${formatClock(d.reviewAt ?? '20:15')}`;
   if (dow === 5) return `${DUSK} Friday · ${plural(left, 'item')}, then the weekend is yours`;
   if (d.day % 2 === 1) return `${DUSK} ${when}: ${short(item.title, 32)} (${item.minutes} min) · ${plural(left, 'item')} tonight`;
   return `${DUSK} You’re home. ${when === 'Now' ? 'Start now' : when} with ${short(item.title, 34)}`;
@@ -85,10 +85,10 @@ export function morningHeadline(d) {
   if (d.mode === 'interview-day') return 'Interview day.';
   if (d.dayType === 'saturday') return 'Long run, then the week’s hardest set.';
   if (d.dayType === 'sunday') return 'Recovery walk, then clear the week.';
-  const first = d.exercise.rest ? 'Rest day.' : d.exercise.evening ? `Run at ${d.exercise.at ?? '19:30'} tonight.` : 'Run first.';
+  const first = d.exercise.rest ? 'Rest day.' : d.exercise.evening ? `Run at ${formatClock(d.exercise.at ?? '19:30')} tonight.` : 'Run first.';
   if (d.phase === 'general') return `${first} Then ${short(d.leadTitle, 36)}.`;
   if (!d.prepItems.length) return `${first} Then the lecture and the walk.`;
-  return `${first} Then ${setCount(d)} at ${d.prepAt ?? '17:30'}.`;
+  return `${first} Then ${setCount(d)} at ${formatClock(d.prepAt ?? '17:30')}.`;
 }
 
 /** "Thursday 26 Nov · Surprise prep 4 of 28". */
@@ -109,12 +109,12 @@ export function eveningHeadline(d) {
 /** One line under the evening title: when the next block starts. */
 export function leaveLine(d) {
   const m = d.nextMove;
-  if (!d.started) return `Then press Start: Day 1 begins at ${d.prepAt ?? '17:30'}.`;
+  if (!d.started) return `Then press Start: Day 1 begins at ${formatClock(d.prepAt ?? '17:30')}.`;
   if (m.allDone) return 'The set is done. Lecture, walk, sleep on time.';
   if (!m.item) return 'Nothing is queued; open the app and pull the next item.';
-  return m.at === 'now' ? `Next: ${m.item.title}, now.` : `Then ${m.at}: ${m.item.title}.`;
+  return m.at === 'now' ? `Next: ${m.item.title}, now.` : `Then ${formatClock(m.at)}: ${m.item.title}.`;
 }
 
 export function nextMoveTitle(d) {
-  return d.nextMove.at === 'now' ? 'Next move, now' : `Next move at ${d.nextMove.at}`;
+  return d.nextMove.at === 'now' ? 'Next move, now' : `Next move at ${formatClock(d.nextMove.at)}`;
 }

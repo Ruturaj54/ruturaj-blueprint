@@ -7,6 +7,7 @@ import { navFor } from '@/nav';
 import { useSyncStatus, useAppState, useUpdateState } from '@/hooks/useAppState';
 import { currentResolvedTheme } from '@/hooks/useTheme';
 import { programInfo } from '@/engine/program';
+import { formatShort } from '@/engine/dates';
 import { FocusFab, FocusSideButton } from '@/components/focus/FocusFab';
 import type { NavItem } from '@/nav';
 
@@ -60,6 +61,7 @@ function DayChip() {
   const state = useAppState();
   const info = programInfo(state);
   if (!info.started) return <span className="text-[11px] text-faint">Day 1 not started</span>;
+  if (info.upcoming) return <span className="text-[11px] text-faint">Day 1 · {formatShort(info.startedOn)}</span>;
   return (
     <span className="tnum inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface px-2.5 py-[3px] text-[11px] font-medium text-fg">
       Day {info.day}

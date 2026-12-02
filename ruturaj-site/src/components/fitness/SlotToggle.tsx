@@ -16,8 +16,8 @@ const WEEKEND: ReadonlyArray<{ id: ExerciseSlot; label: string; Icon: LucideIcon
 ];
 
 const HINT: Record<ExerciseSlot, string> = {
-  morning: 'Missed the morning? Evening moves today’s run to after block 1, in place of the 19:45 session. Rest gives the hour to stretching.',
-  evening: 'Today only: the run is after block 1, in place of the break and the 19:45 session, which picks up tomorrow.',
+  morning: 'Missed the morning? Evening moves today’s run to after block 1, in place of the 7:45 PM session. Rest gives the hour to stretching.',
+  evening: 'Today only: the run is after block 1, in place of the break and the 7:45 PM session, which picks up tomorrow.',
   rest: 'Today only: that hour becomes stretching and a slow walk. The night walk still stands.',
 };
 

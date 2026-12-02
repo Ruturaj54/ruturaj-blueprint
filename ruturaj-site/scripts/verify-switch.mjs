@@ -23,7 +23,7 @@ const old = E.parseState({
   foundation: { 'ap-03': true, 'ap-04': true, 'ap-05': true },
   settings: { settingsVersion: 3 },
 });
-const r = E.freshForNewEpoch(old, RESTART, new Date(`${RESTART}T15:20:00+05:30`));
+const r = E.freshForNewEpoch(old, RESTART, new Date(`${RESTART}T15:20:00+05:30`), RESTART);
 E.configureMission(r.program.generalStartedOn);
 
 console.log('\n=== The four phases around two years in the current role ===');
@@ -159,7 +159,7 @@ console.log('\n=== Phone notifications: what goes out when ===');
   const mon = E.todayWork(x, MON);
   x.days[MON] = { planned: mon.plannedIds, completed: [] };
   const first = E.nudgesDue(x, at(MON, '17:30')).find((n) => n.id === 'start:block1');
-  check('17:30: block 1 starts, named and with its first task', [first?.title, /^First: /.test(first?.body ?? '')], ['17:30 · AI track — revise, then the next module', true]);
+  check('17:30: block 1 starts, named and with its first task', [first?.title, /^First: /.test(first?.body ?? '')], ['5:30 PM · AI track — revise, then the next module', true]);
   check('17:45 with nothing open: the idle nudge', ids(x, at(MON, '17:45')), ['nudge:idle']);
   const working = structuredClone(x);
   working.days[MON].completed = ['recall'];

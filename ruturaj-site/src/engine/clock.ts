@@ -39,8 +39,26 @@ export function dayClock(hhmm: string): number {
   return m < DAY_START_HOUR * 60 ? m + 1440 : m;
 }
 
+/** "17:30" as "5:30 PM", the way he reads a clock: midnight is "12:00 AM", noon "12:00 PM". */
+export function formatClock(hhmm: string): string {
+  if (!HHMM.test(hhmm)) return hhmm;
+  const total = toMinutes(hhmm) % 1440;
+  const h = Math.floor(total / 60);
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(total % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** "5:30–7:30 PM", or "11:45 PM – 12:00 AM" when the two sit either side of noon or midnight. */
+export function formatClockRange(start: string, end: string): string {
+  const a = formatClock(start);
+  const b = formatClock(end);
+  const [ta, pa] = a.split(' ');
+  const [tb, pb] = b.split(' ');
+  return pa === pb ? `${ta}–${tb} ${pb}` : `${a} – ${b}`;
+}
+
 export function formatRange(slot: { start: string; end: string }): string {
-  return `${slot.start} – ${slot.end}`;
+  return formatClockRange(slot.start, slot.end);
 }
 
 export function formatHM(minutes: number): string {

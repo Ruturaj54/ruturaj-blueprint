@@ -4,7 +4,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { todayISO, istMinutes, istClock, DEFAULT_SETTINGS } from '../netlify/functions/_shared/engine.mjs';
+import { todayISO, istMinutes, istClock, DEFAULT_SETTINGS, formatClock } from '../netlify/functions/_shared/engine.mjs';
 import { buildDigest } from '../netlify/functions/_shared/digest.mjs';
 import { buildMorning, buildEvening } from '../netlify/functions/_shared/templates.mjs';
 import { shouldSendNow, alreadySent, recordEntry, prune, recentEntries } from '../netlify/functions/_shared/maillog.mjs';
@@ -112,6 +112,12 @@ console.log('\n=== 3. runScheduled: once per day, retried on failure, morning an
   truthy(`the next tick honours the pending claim: ${r4}`, sends === 1 && r4.includes('already sent'));
   const r5 = await runScheduled({ type: 'morning', now: F.ist(F.FRI, tickAfter(45)), store: flaky, readState: async () => F.weekday(), send: sendCount });
   truthy(`an abandoned claim older than 20 minutes is retried: ${r5}`, sends === 2 && r5.startsWith('sent:'));
+
+  // The evening before a scheduled Day 1 (epoch 9: Thu 3 Dec): nothing to report, so nothing is sent.
+  const eveOfDay1 = F.weekday();
+  eveOfDay1.program = { ...eveOfDay1.program, startedOn: '2026-12-03', phase: 'general', generalStartedOn: '2026-12-03' };
+  const r6 = await runScheduled({ type: 'evening', now: F.ist('2026-12-02', F.PM), store: memoryStore(), readState: async () => eveOfDay1, send: async () => ({ ok: true, messageId: 'never' }) });
+  truthy(`the evening before Day 1 sends nothing: ${r6}`, r6.startsWith('skipped: Day 1 is 2026-12-03'));
   const late = await runScheduled({ type: 'morning', now: F.ist(F.FRI, '13:00'), store: memoryStore(), readState: async () => F.weekday(), send: sendOk() });
   truthy(`past the window is reported as such: ${late}`, late.includes('past the window'));
 }
@@ -172,18 +178,18 @@ truthy('before start: the Day 1 prep set is previewed under its block', renders[
 truthy('before start: CTA is Start Day 1', before.html.includes('Start Day 1'));
 check('two prep days have different subjects', buildMorning(renders.thursday[0]).subject === buildMorning(renders.weekday[0]).subject, false);
 truthy('Friday has two cold re-solves in the subject', buildMorning(renders.weekday[0]).subject.includes('2 cold re-solves'));
-truthy('the morning mail names the run and its time', before.html.includes(renders['before-start'][0].exercise.name) && before.html.includes('08:00'));
-truthy('every key row of the day is in the morning mail', renders['before-start'][0].rows.every((r) => before.html.includes(r.start)));
+truthy('the morning mail names the run and its time', before.html.includes(renders['before-start'][0].exercise.name) && before.html.includes('8:00 AM'));
+truthy('every key row of the day is in the morning mail', renders['before-start'][0].rows.every((r) => before.html.includes(formatClock(r.start))));
 check('the key rows: run, prep, second set, dinner, lecture, sheet, walk', renders.thursday[0].rows.map((r) => r.id), ['am-run', 'block1', 'eve-ai', 'dinner', 'block2', 'sheet', 'walk']);
 truthy('the morning mail has the prep set with reasons', buildMorning(renders.weekday[0]).html.includes(renders.weekday[0].prepItems[0].reason.replace(/&/g, '&amp;')));
 truthy('tonight’s Apna College lecture is in the morning mail', renders.weekday[0].lecture.length === 1 && buildMorning(renders.weekday[0]).html.includes(renders.weekday[0].lecture[0].title));
 truthy('tonight’s protein dinner is in both mails', buildMorning(renders.weekday[0]).html.includes(renders.weekday[0].dinner.name) && buildEvening(renders.weekday[1]).html.includes(renders.weekday[1].dinner.name));
 truthy('Friday morning reads back Thursday’s line and numbers', buildMorning(renders.weekday[0]).html.includes('Two re-solves before 18:30') && buildMorning(renders.weekday[0]).html.includes('9,240 steps'));
 truthy('a rest day says so', buildMorning(renders['rest-morning'][0]).html.includes('Rest day'));
-truthy('the evening mail points at the 17:30 block', buildEvening(renders.thursday[1]).html.includes('17:30') && renders.thursday[1].nextMove.at === '17:30');
+truthy('the evening mail points at the 5:30 PM block, in 12-hour time', buildEvening(renders.thursday[1]).html.includes('5:30 PM') && !buildEvening(renders.thursday[1]).html.includes('17:30') && renders.thursday[1].nextMove.at === '17:30');
 truthy('the evening mail lists the walk and the lecture', buildEvening(renders.weekday[1]).html.includes('5 km walk') && buildEvening(renders.weekday[1]).html.includes('Lecture block'));
 truthy('the evening mail lists what was already done', buildEvening(renders.weekday[1]).html.includes('Done today'));
-truthy('Sunday evening names the weekly review time', buildEvening(renders.sunday[1]).subject.includes('20:15') && buildEvening(renders.sunday[1]).html.includes('20:15'));
+truthy('Sunday evening names the weekly review time', buildEvening(renders.sunday[1]).subject.includes('8:15 PM') && buildEvening(renders.sunday[1]).html.includes('8:15 PM'));
 truthy('interview mode leads with a Phase 3 item', renders['interview-4d'][0].plan.planned.find((p) => !p.revision)?.item.phase === 3);
 check('interview mode pauses the lecture', renders['interview-4d'][0].lecture.length, 0);
 truthy('general phase subject leads with the AI track', buildMorning(renders.general[0]).subject.includes('AI first:'));

@@ -14,6 +14,8 @@ import { Roadmap } from '@/screens/Roadmap';
 import { Sheets } from '@/screens/Sheets';
 import { Fitness } from '@/screens/Fitness';
 import { Focus } from '@/screens/Focus';
+import { AlarmOverlay } from '@/components/alarm/AlarmOverlay';
+import { useStudyBell } from '@/hooks/useStudyBell';
 
 // The screens he opens least load on their own, fetched in the background
 // right after the first paint so opening one later is still instant.
@@ -21,10 +23,12 @@ const loadAmazon = () => import('@/screens/Amazon').then((m) => ({ default: m.Am
 const loadProjects = () => import('@/screens/Projects').then((m) => ({ default: m.Projects }));
 const loadProgress = () => import('@/screens/Progress').then((m) => ({ default: m.Progress }));
 const loadSettings = () => import('@/screens/Settings').then((m) => ({ default: m.Settings }));
+const loadAlarm = () => import('@/screens/Alarm').then((m) => ({ default: m.Alarm }));
 const Amazon = lazy(loadAmazon);
 const Projects = lazy(loadProjects);
 const Progress = lazy(loadProgress);
 const Settings = lazy(loadSettings);
+const Alarm = lazy(loadAlarm);
 
 /** Route ids match the nav ids in src/nav.ts. An unknown hash falls back to My Day. */
 function screenFor(route: string, navigate: (id: string) => void): ReactElement {
@@ -38,6 +42,7 @@ function screenFor(route: string, navigate: (id: string) => void): ReactElement 
     progress: () => <Progress navigate={navigate} />,
     settings: () => <Settings />,
     focus: () => <Focus navigate={navigate} />,
+    alarm: () => <Alarm />,
   };
   return (screens[route] ?? screens.home!)();
 }
@@ -71,10 +76,11 @@ export function App() {
   const reduce = useReducedMotion();
   useTheme();
   useDaySnapshot();
+  useStudyBell();
 
   // Warm the lazy screens once the first screen is up.
   useEffect(() => {
-    const warm = () => void Promise.all([loadSettings(), loadProgress(), loadProjects(), loadAmazon()]);
+    const warm = () => void Promise.all([loadSettings(), loadProgress(), loadProjects(), loadAmazon(), loadAlarm()]);
     const w = window as Window & { requestIdleCallback?: (cb: () => void) => number };
     if (w.requestIdleCallback) w.requestIdleCallback(warm);
     else setTimeout(warm, 1200);
@@ -88,6 +94,7 @@ export function App() {
   return (
     <Shell route={route} navigate={navigate}>
       <PraiseModal />
+      <AlarmOverlay navigate={navigate} />
       {ready ? (
         // No exit to wait for: the new screen is there the moment it is tapped.
         <motion.div key={route} variants={screenIn} initial={reduce ? false : 'hidden'} animate="show">

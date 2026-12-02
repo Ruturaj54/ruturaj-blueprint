@@ -10,6 +10,8 @@ import { todayWork } from '@/engine/today-items';
 import { slotsFor } from '@/engine/day-plan';
 import { DINNER_SLOT_IDS } from '@/data/meals';
 import { StartDayOne } from '@/components/home/StartDayOne';
+import { UpcomingBanner } from '@/components/home/UpcomingBanner';
+import { AlarmPrompt } from '@/components/home/AlarmPrompt';
 import { InstallHint } from '@/components/home/InstallHint';
 import { DayHeader } from '@/components/home/DayHeader';
 import { NowCard } from '@/components/home/NowCard';
@@ -72,8 +74,9 @@ export function MyDay({ navigate }: { navigate: (id: string) => void }) {
       </AnimatePresence>
 
       <InstallHint />
+      {info.upcoming && <UpcomingBanner startsOn={info.startedOn} onAlarm={() => navigate('alarm')} />}
       <DayHeader info={info} work={work} today={today} navigate={navigate} />
-      {info.started && <RealityCard date={today} />}
+      {info.started && !info.upcoming && <RealityCard date={today} />}
       {info.started && <NotifyPrompt />}
       <NowCard items={work.items} date={today} onOpen={revealTimetable} onFocus={() => navigate('focus')} />
       <TodayPlan work={work} date={today} lectureStart={lectureStart} navigate={navigate} />
@@ -91,6 +94,7 @@ export function MyDay({ navigate }: { navigate: (id: string) => void }) {
       </section>
 
       <QuickLog />
+      <AlarmPrompt onOpen={() => navigate('alarm')} />
       <TomorrowCard date={today} />
       <DayNotes plannedIds={work.plannedIds} />
       <CloseDay />

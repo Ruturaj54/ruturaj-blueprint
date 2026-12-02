@@ -2,7 +2,7 @@
 // day's key rows, tonight's blocks, the next move and the closing line. Pure
 // functions over engine output; digest.mjs assembles them.
 
-import { formatHM, formatShort, lcUrl, amazonItem, taskById, FOUNDATION_SUBJECTS, AMAZON_DAYOF, EVENING_LINES } from './engine.mjs';
+import { formatHM, formatClock, formatClockRange, formatShort, lcUrl, amazonItem, taskById, FOUNDATION_SUBJECTS, AMAZON_DAYOF, EVENING_LINES } from './engine.mjs';
 
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -80,7 +80,7 @@ export function exerciseCard(today, schedule) {
   const at = schedule.slots.find((s) => s.kind === 'move')?.start ?? null;
   if (slot === 'rest') return { rest: true, evening: false, at, title: 'Rest day', name: session.name, minutes: 0, done };
   const evening = slot === 'evening';
-  return { rest: false, evening, at, title: evening && at ? `${session.name} at ${at}` : session.name, name: session.name, minutes: session.minutes, done };
+  return { rest: false, evening, at, title: evening && at ? `${session.name} at ${formatClock(at)}` : session.name, name: session.name, minutes: session.minutes, done };
 }
 
 /* ---------- rows ------------------------------------------------------------------- */
@@ -152,7 +152,7 @@ export function tonightRows(slots, views, eveningTime) {
         study: s.kind === 'study' && s.capacity > 0,
         start: s.start,
         end: s.end,
-        time: `${s.start}–${s.end}`,
+        time: formatClockRange(s.start, s.end),
         label: s.label,
         items: open,
         note,

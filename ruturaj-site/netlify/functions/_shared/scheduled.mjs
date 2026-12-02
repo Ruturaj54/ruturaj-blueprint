@@ -47,6 +47,7 @@ export async function runScheduled({ type, now = new Date(), store, readState, s
   if (alreadySent(log, date, type, now)) return `skipped: ${type} already sent for ${date}`;
 
   const digest = buildDigest(raw, now);
+  if (digest.upcoming) return `skipped: Day 1 is ${digest.startsOn}; nothing to send before it`;
   const mail = type === 'morning' ? buildMorning(digest) : buildEvening(digest);
 
   recordEntry(log, date, type, { sentAt: now.toISOString(), subject: mail.subject, ok: false, pending: true });

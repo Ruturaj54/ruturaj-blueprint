@@ -5,6 +5,7 @@
 
 import { C, SITE_URL, esc, card, section, rows, link, paragraph, layout, FONT } from './mail.mjs';
 import { morningSubject, morningHeadline, headerLine } from './voice.mjs';
+import { formatClock } from './engine.mjs';
 import { morningText } from './plaintext.mjs';
 
 /** Each study item: title, then minutes and the planner's reason, then the LeetCode link. */
@@ -23,7 +24,7 @@ function rowText(r, d) {
 
 function dayHtml(d) {
   const list = d.rows.map((r) => ({
-    lead: r.start,
+    lead: formatClock(r.start),
     text: rowText(r, d),
     tone: r.study ? C.accent : r.kind === 'move' || r.kind === 'walk' ? C.success : C.faint,
     subs: r.study && !r.lecture ? (r.items.length ? itemSubs(r.items) : ['nothing queued']) : [],

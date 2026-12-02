@@ -3,14 +3,14 @@
 // what is already done, one honest line, one button.
 
 import { C, SITE_URL, esc, card, section, rows, link, paragraph, layout, FONT } from './mail.mjs';
-import { formatHM } from './engine.mjs';
+import { formatHM, formatClock } from './engine.mjs';
 import { eveningSubject, eveningHeadline, leaveLine, nextMoveTitle } from './voice.mjs';
 import { eveningText } from './plaintext.mjs';
 
 function nextMoveHtml(d) {
   const m = d.nextMove;
   if (!d.started) {
-    return card(`${paragraph('Day 1 is still waiting.', { tone: C.fg, size: 15 })}${paragraph(`Press Start in the app before ${m.at === 'now' ? 'you begin' : m.at}; the first set is ${d.prepItems.length} items, ${formatHM(d.prepMinutes)}.`)}`, C.accent);
+    return card(`${paragraph('Day 1 is still waiting.', { tone: C.fg, size: 15 })}${paragraph(`Press Start in the app before ${m.at === 'now' ? 'you begin' : formatClock(m.at)}; the first set is ${d.prepItems.length} items, ${formatHM(d.prepMinutes)}.`)}`, C.accent);
   }
   if (d.mode === 'interview-day') {
     return card(`${paragraph('Interview day.', { tone: C.fg, size: 15 })}${paragraph('Nothing new tonight: run the day-of checklist, read your one-page sheet, and stop early.')}`, C.amazon);
@@ -33,7 +33,7 @@ function tonightHtml(d) {
     if (r.kind === 'meal' && r.label.startsWith('Protein dinner')) text = `${r.label} · about ${d.dinner.proteinG} g protein`;
     if (r.study && r.items.length > 2) text = `${r.label} · ${r.items.length} left`;
     return {
-      lead: r.start,
+      lead: formatClock(r.start),
       text,
       tone: r.study ? C.accent : r.kind === 'walk' ? C.success : C.faint,
       subs: r.study && r.items.length > 2 ? items.slice(0, 2).concat(`+${r.items.length - 2} more`) : items.length ? items : r.note ? [r.note] : [],

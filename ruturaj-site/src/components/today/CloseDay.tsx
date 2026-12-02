@@ -4,7 +4,8 @@ import { Card, SectionTitle, Button } from '@/components/ui/primitives';
 import { Stat } from '@/components/ui/controls';
 import { useAppState, useUpdateState } from '@/hooks/useAppState';
 import { spring } from '@/lib/motion';
-import { todayISO, istClock } from '@/engine/dates';
+import { todayISO, istClock, formatShort } from '@/engine/dates';
+import { formatClock } from '@/engine/clock';
 import { programInfo } from '@/engine/program';
 import { buildPraise } from '@/engine/praise';
 import { dayScore, dayExtras, plannedHits } from '@/engine/scoring';
@@ -22,7 +23,8 @@ export function CloseDay() {
   const today = todayISO();
   const log = state.days[today];
   const closed = Boolean(log?.closedAt);
-  const started = programInfo(state, today).started;
+  const info = programInfo(state, today);
+  const started = info.started && !info.upcoming;
   const praise = buildPraise(state, today);
   const planned = log?.planned.length ?? 0;
   const focus = state.deepWork.filter((d) => d.date === today).reduce((n, d) => n + d.actualMinutes, 0);
@@ -77,7 +79,11 @@ export function CloseDay() {
             Close today
           </Button>
           {!started && (
-            <p className="mt-2 text-[12px] text-faint">Start Day 1 above first; a day is scored against the plan it opened with.</p>
+            <p className="mt-2 text-[12px] text-faint">
+              {info.upcoming
+                ? `Day 1 is ${formatShort(info.startedOn)}; days are closed from then.`
+                : 'Start Day 1 above first; a day is scored against the plan it opened with.'}
+            </p>
           )}
         </Card>
       ) : (
@@ -89,7 +95,7 @@ export function CloseDay() {
           <PraiseCard praise={praise} />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <p className="tnum text-[12px] text-faint">
-              Closed at {istClock(new Date(log?.closedAt ?? Date.now()))} IST.
+              Closed at {formatClock(istClock(new Date(log?.closedAt ?? Date.now())))} IST.
               {state.settings.emailEnabled && ` Tomorrow’s ${state.settings.morningEmailTime} mail reads this.`}
             </p>
             <Button variant="ghost" onClick={reopen}>

@@ -1,4 +1,4 @@
-import type { DayEdit, FocusSession } from './records';
+import type { DayEdit, FocusSession, WakeLog } from './records';
 
 /* Guards for the day editor and the focus session, split out of parse.ts.
    A corrupt or hostile blob degrades to "no edits", never a throw. */
@@ -24,8 +24,26 @@ export function parseDayEdits(raw: unknown): Record<string, DayEdit> {
     const starts = strMap(v.starts, (t) => HHMM.test(t));
     const moves = strMap(v.moves, (t) => ID.test(t));
     const skipped = Array.isArray(v.skipped) ? v.skipped.filter((x): x is string => typeof x === 'string' && ID.test(x)) : [];
-    const edit: DayEdit = { ...(starts ? { starts } : {}), ...(moves ? { moves } : {}), ...(skipped.length ? { skipped } : {}) };
+    const shift = typeof v.shift === 'number' && Number.isInteger(v.shift) && v.shift > 0 && v.shift <= 180 && v.shift % 15 === 0 ? v.shift : 0;
+    const edit: DayEdit = {
+      ...(starts ? { starts } : {}),
+      ...(moves ? { moves } : {}),
+      ...(skipped.length ? { skipped } : {}),
+      ...(shift ? { shift } : {}),
+    };
     if (Object.keys(edit).length) out[date] = edit;
+  }
+  return out;
+}
+
+export function parseWake(raw: unknown): Record<string, WakeLog> {
+  const out: Record<string, WakeLog> = {};
+  if (!isObj(raw)) return out;
+  for (const [date, v] of Object.entries(raw)) {
+    if (!ISO.test(date) || !isObj(v) || typeof v.at !== 'string' || !HHMM.test(v.at)) continue;
+    const alarm = typeof v.alarm === 'string' && HHMM.test(v.alarm) ? v.alarm : v.at;
+    const puzzles = typeof v.puzzles === 'number' && Number.isFinite(v.puzzles) ? Math.min(5, Math.max(0, Math.round(v.puzzles))) : 0;
+    out[date] = { at: v.at, alarm, puzzles };
   }
   return out;
 }

@@ -77,7 +77,7 @@ export function TomorrowCard({ date }: { date: string }) {
             onKeyDown={(e) => {
               if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
             }}
-            placeholder="e.g. Two pointers before 18:30, finish Python Part 2, walk the full 5 km"
+            placeholder="e.g. Two pointers before 6:30 PM, finish Python Part 2, walk the full 5 km"
             className={inputCls}
           />
           <span className="mt-1 block text-[11.5px] text-faint">Saved when you leave the field. The morning mail reads it back to you.</span>

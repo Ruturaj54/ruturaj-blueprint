@@ -6,6 +6,7 @@ import {
   DEFAULT_PROGRAM,
   DEFAULT_AMAZON,
   PREFERENCE_KEYS,
+  MAX_ALARMS,
   defaultState,
   type AppState,
   type ActivityLog,
@@ -20,7 +21,7 @@ import {
   type WorkAchievement,
   type WorkoutLog,
 } from './schema';
-import { parseDayEdits, parseFocus } from './parse-edits';
+import { parseDayEdits, parseFocus, parseWake } from './parse-edits';
 
 /* Hand-rolled rather than a schema library: the shapes are simple, this ships
    zero extra bytes, and a corrupt or hostile blob must degrade to defaults
@@ -51,6 +52,13 @@ const OUTCOMES = ['independent', 'hint', 'reviewed'] as const;
 const KINDS = ['run', 'walk', 'strength', 'mobility', 'rest'] as const;
 const TASK_STATUS = ['todo', 'in_progress', 'done', 'skipped'] as const;
 
+/** Valid "HH:MM" alarm times, sorted and unique, at most MAX_ALARMS; anything else keeps the defaults. */
+function alarmTimes(v: unknown): string[] {
+  if (!Array.isArray(v)) return [...DEFAULT_SETTINGS.alarmTimes];
+  const times = v.filter((t): t is string => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t));
+  return [...new Set(times)].sort().slice(0, MAX_ALARMS);
+}
+
 /** Keeps only known keys whose value has the default's type; times must look like times. */
 function parseSettings(raw: unknown): Settings {
   const s = isObj(raw) ? raw : {};
@@ -62,6 +70,10 @@ function parseSettings(raw: unknown): Settings {
   for (const k of keys) {
     const v = s[k];
     const d = DEFAULT_SETTINGS[k];
+    if (k === 'alarmTimes') {
+      out.alarmTimes = alarmTimes(v);
+      continue;
+    }
     if (typeof v !== typeof d) continue;
     if (typeof d === 'string' && HHMM.test(d) && !HHMM.test(v as string)) continue;
     if (typeof d === 'number' && !Number.isFinite(v as number)) continue;
@@ -73,6 +85,7 @@ function parseSettings(raw: unknown): Settings {
   out.walkTargetKm = Math.min(20, Math.max(1, Math.round(out.walkTargetKm * 2) / 2));
   out.dsaTargetPerDay = Math.min(10, Math.max(1, Math.round(out.dsaTargetPerDay)));
   out.deepWorkMinutes = Math.min(180, Math.max(10, Math.round(out.deepWorkMinutes)));
+  out.alarmPuzzles = Math.min(5, Math.max(1, Math.round(out.alarmPuzzles)));
   if (!out.name.trim()) out.name = DEFAULT_SETTINGS.name;
   out.settingsVersion = SETTINGS_VERSION;
   return out;
@@ -255,6 +268,7 @@ export function parseState(raw: unknown): AppState {
     ),
     activity: parseActivity(raw.activity),
     dayEdits: parseDayEdits(raw.dayEdits),
+    wake: parseWake(raw.wake),
     ...(parseFocus(raw.focus) ? { focus: parseFocus(raw.focus) } : {}),
     switchSteps: Object.fromEntries(
       Object.entries(rec<unknown>(raw.switchSteps)).filter((e): e is [string, string] => Boolean(iso(e[1]))),

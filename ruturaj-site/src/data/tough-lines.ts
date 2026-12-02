@@ -40,7 +40,7 @@ export const TOUGH_LINES: Readonly<Record<Tone, readonly string[]>> = {
     'Nobody is coming to rescue the 2027 version of you. Either you study tonight or you stay exactly here.',
     'The people you will compete with studied last night. That gap is yours to close, nobody else’s.',
     'You promised yourself a switch. Yesterday you broke that promise. Keep the next one.',
-    'Sleeping through 17:30 felt good for an hour. Staying stuck feels bad for a year.',
+    'Sleeping through 5:30 PM felt good for an hour. Staying stuck feels bad for a year.',
     'Your friends are moving ahead while you plan to start tomorrow. Start tonight.',
   ],
   off: [

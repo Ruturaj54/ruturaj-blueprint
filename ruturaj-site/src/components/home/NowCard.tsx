@@ -4,7 +4,7 @@ import { Card, Chip, ProgressBar } from '@/components/ui/primitives';
 import { useAppState } from '@/hooks/useAppState';
 import { useClock } from '@/hooks/useClock';
 import { spring } from '@/lib/motion';
-import { slotAt, nextSlot, formatHM, blockMinutes, dayClock, type SlotItem } from '@/engine/schedule';
+import { slotAt, nextSlot, formatHM, formatClock, formatClockRange, blockMinutes, dayClock, type SlotItem } from '@/engine/schedule';
 import { scheduleFor } from '@/engine/day-plan';
 import { openDayEditor } from '@/components/plan/planEvents';
 import { DAY_TYPE_LABEL } from '@/data/routine';
@@ -59,7 +59,7 @@ export function NowCard({ items, date, onOpen, onFocus }: { items: SlotItem[]; d
       >
         <div className="flex items-center gap-2">
           <LiveDot reduce={Boolean(reduce)} />
-          <p className="tnum text-[11px] uppercase tracking-[0.14em] text-accent">Right now · {clock}</p>
+          <p className="tnum text-[11px] uppercase tracking-[0.14em] text-accent">Right now · {formatClock(clock)}</p>
           <span className="ml-auto text-[11px] text-faint">{DAY_TYPE_LABEL[schedule.dayType]}</span>
         </div>
 
@@ -76,7 +76,7 @@ export function NowCard({ items, date, onOpen, onFocus }: { items: SlotItem[]; d
               <div className="mt-1.5">
                 <div className="tnum flex items-baseline justify-between font-mono text-[12px] text-muted">
                   <span>
-                    {now.start} – {now.end}
+                    {formatClockRange(now.start, now.end)}
                   </span>
                   <span className="text-accent">{left > 0 ? `${formatHM(left)} left` : 'ending'}</span>
                 </div>
@@ -106,7 +106,7 @@ export function NowCard({ items, date, onOpen, onFocus }: { items: SlotItem[]; d
         {next && next !== now && (
           <div className="mt-3 flex items-center gap-2 border-t border-line pt-3 text-[13px]">
             <span className="text-faint">Next</span>
-            <span className="tnum font-mono text-[12px] text-muted">{next.start}</span>
+            <span className="tnum font-mono text-[12px] text-muted">{formatClock(next.start)}</span>
             <span className="min-w-0 flex-1 truncate text-fg">{next.label}</span>
             <ArrowRight size={14} className="shrink-0 text-faint" />
           </div>

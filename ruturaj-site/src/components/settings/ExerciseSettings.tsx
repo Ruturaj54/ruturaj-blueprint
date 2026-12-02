@@ -1,7 +1,7 @@
 import { Card, inputCls } from '@/components/ui/primitives';
 import { Field } from '@/components/ui/controls';
 import { useAppState, useUpdateState } from '@/hooks/useAppState';
-import { daySlots } from '@/engine/schedule';
+import { daySlots, formatClockRange } from '@/engine/schedule';
 
 /**
  * Where exercise sits on a weekday, read from the same routine as My Day: the
@@ -23,7 +23,7 @@ export function ExerciseSettings() {
           (r) =>
             r.slot && (
               <p key={r.name}>
-                {r.name} <span className="tnum font-medium">{r.slot.start} – {r.slot.end}</span>
+                {r.name} <span className="tnum font-medium">{formatClockRange(r.slot.start, r.slot.end)}</span>
                 <span className="text-muted"> · {r.how}</span>
               </p>
             ),
@@ -53,7 +53,7 @@ export function ExerciseSettings() {
 
       <p className="mt-3 text-[12.5px] leading-relaxed text-muted">
         Every run is in the morning. Missed one on a weekday? Move that day&rsquo;s run to the evening on My Day or
-        on Fitness: it takes the break and the 19:45 session after block 1. Any day can also be a rest day, and that
+        on Fitness: it takes the break and the 7:45 PM session after block 1. Any day can also be a rest day, and that
         day&rsquo;s timetable follows.
       </p>
     </Card>

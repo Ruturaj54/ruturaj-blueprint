@@ -5,7 +5,7 @@ import { Banner } from '@/components/ui/controls';
 import { getMailStatus, type MailStatus, type MailFailure, type MailLogEntry, type MailWindow } from '@/lib/mail-api';
 import { useSyncStatus } from '@/hooks/useAppState';
 
-/** An ISO timestamp as "26 Oct, 06:02" on the IST clock; falls back to the raw string. */
+/** An ISO timestamp as "26 Oct, 6:02 am" on the IST clock; falls back to the raw string. */
 function istStamp(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
@@ -13,9 +13,9 @@ function istStamp(iso: string): string {
     timeZone: 'Asia/Kolkata',
     day: 'numeric',
     month: 'short',
-    hour: '2-digit',
+    hour: 'numeric',
     minute: '2-digit',
-    hour12: false,
+    hour12: true,
   });
 }
 

@@ -42,6 +42,7 @@ function objective(work: TodayWork): string {
 function phaseLine(info: ProgramInfo): string {
   const target = `${formatShort(TARGET_DATE)} ${TARGET_DATE.slice(0, 4)}`;
   if (!info.started) return 'Preview · not started';
+  if (info.upcoming) return `Day 1 is ${formatLong(info.startedOn)} · this is its preview`;
   if (info.phase === 'general') return `Day ${info.day} of ${info.general.totalDays} · ${info.daysToTarget} days to ${target}`;
   const { day, windowDays, daysLeft, overrun } = info.amazon;
   if (overrun) return `Surprise prep · Day ${day} · window over`;

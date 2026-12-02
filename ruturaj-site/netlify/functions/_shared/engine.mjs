@@ -34,14 +34,19 @@ var DEFAULT_SETTINGS = {
   emailEnabled: true,
   deepWorkMinutes: 50,
   dsaTargetPerDay: 3,
+  alarmTimes: ["07:30", "07:35", "07:40", "07:45"],
+  alarmPuzzles: 3,
+  alarmVoice: true,
+  studyBell: true,
   theme: "light"
 };
-var PREFERENCE_KEYS = ["emailEnabled", "dsaTargetPerDay", "deepWorkMinutes", "name", "theme", "walkTargetKm", "twoYearMark", "storiesFrom"];
+var MAX_ALARMS = 5;
+var PREFERENCE_KEYS = ["emailEnabled", "dsaTargetPerDay", "deepWorkMinutes", "name", "theme", "walkTargetKm", "twoYearMark", "storiesFrom", "alarmTimes", "alarmPuzzles", "alarmVoice", "studyBell"];
 
 // src/lib/schema.ts
 var STATE_VERSION = 3;
-var DATA_EPOCH = 8;
-var EPOCH_DAY1 = "2026-12-01";
+var DATA_EPOCH = 9;
+var EPOCH_DAY1 = "2026-12-03";
 var PREP_WINDOW_DAYS = 28;
 var DEFAULT_PROGRAM = {
   phase: "amazon",
@@ -74,6 +79,7 @@ function defaultState() {
     exerciseOverrides: {},
     activity: {},
     dayEdits: {},
+    wake: {},
     switchSteps: {},
     work: [],
     applications: [],
@@ -106,8 +112,25 @@ function parseDayEdits(raw) {
     const starts = strMap(v.starts, (t2) => HHMM.test(t2));
     const moves = strMap(v.moves, (t2) => ID.test(t2));
     const skipped = Array.isArray(v.skipped) ? v.skipped.filter((x) => typeof x === "string" && ID.test(x)) : [];
-    const edit = { ...starts ? { starts } : {}, ...moves ? { moves } : {}, ...skipped.length ? { skipped } : {} };
+    const shift = typeof v.shift === "number" && Number.isInteger(v.shift) && v.shift > 0 && v.shift <= 180 && v.shift % 15 === 0 ? v.shift : 0;
+    const edit = {
+      ...starts ? { starts } : {},
+      ...moves ? { moves } : {},
+      ...skipped.length ? { skipped } : {},
+      ...shift ? { shift } : {}
+    };
     if (Object.keys(edit).length) out[date] = edit;
+  }
+  return out;
+}
+function parseWake(raw) {
+  const out = {};
+  if (!isObj(raw)) return out;
+  for (const [date, v] of Object.entries(raw)) {
+    if (!ISO.test(date) || !isObj(v) || typeof v.at !== "string" || !HHMM.test(v.at)) continue;
+    const alarm = typeof v.alarm === "string" && HHMM.test(v.alarm) ? v.alarm : v.at;
+    const puzzles = typeof v.puzzles === "number" && Number.isFinite(v.puzzles) ? Math.min(5, Math.max(0, Math.round(v.puzzles))) : 0;
+    out[date] = { at: v.at, alarm, puzzles };
   }
   return out;
 }
@@ -147,6 +170,11 @@ var STAGES = ["awaiting_invite", "interview_scheduled", "interview_done"];
 var OUTCOMES = ["independent", "hint", "reviewed"];
 var KINDS = ["run", "walk", "strength", "mobility", "rest"];
 var TASK_STATUS = ["todo", "in_progress", "done", "skipped"];
+function alarmTimes(v) {
+  if (!Array.isArray(v)) return [...DEFAULT_SETTINGS.alarmTimes];
+  const times = v.filter((t2) => typeof t2 === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t2));
+  return [...new Set(times)].sort().slice(0, MAX_ALARMS);
+}
 function parseSettings(raw) {
   const s = isObj2(raw) ? raw : {};
   const version = num(s.settingsVersion) ?? 1;
@@ -155,6 +183,10 @@ function parseSettings(raw) {
   for (const k of keys) {
     const v = s[k];
     const d = DEFAULT_SETTINGS[k];
+    if (k === "alarmTimes") {
+      out.alarmTimes = alarmTimes(v);
+      continue;
+    }
     if (typeof v !== typeof d) continue;
     if (typeof d === "string" && HHMM2.test(d) && !HHMM2.test(v)) continue;
     if (typeof d === "number" && !Number.isFinite(v)) continue;
@@ -166,6 +198,7 @@ function parseSettings(raw) {
   out.walkTargetKm = Math.min(20, Math.max(1, Math.round(out.walkTargetKm * 2) / 2));
   out.dsaTargetPerDay = Math.min(10, Math.max(1, Math.round(out.dsaTargetPerDay)));
   out.deepWorkMinutes = Math.min(180, Math.max(10, Math.round(out.deepWorkMinutes)));
+  out.alarmPuzzles = Math.min(5, Math.max(1, Math.round(out.alarmPuzzles)));
   if (!out.name.trim()) out.name = DEFAULT_SETTINGS.name;
   out.settingsVersion = SETTINGS_VERSION;
   return out;
@@ -328,6 +361,7 @@ function parseState(raw) {
     ),
     activity: parseActivity(raw.activity),
     dayEdits: parseDayEdits(raw.dayEdits),
+    wake: parseWake(raw.wake),
     ...parseFocus(raw.focus) ? { focus: parseFocus(raw.focus) } : {},
     switchSteps: Object.fromEntries(
       Object.entries(rec(raw.switchSteps)).filter((e) => Boolean(iso(e[1])))
@@ -437,6 +471,7 @@ function keepRecords(fresh, from) {
   fresh.work = from.work;
   fresh.applications = from.applications;
   fresh.switchSteps = from.switchSteps;
+  fresh.wake = from.wake;
 }
 var hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 var minutesOf = (t2, fallback) => {
@@ -454,7 +489,7 @@ function kickoffFor(now, today, settings) {
   if (from < 12 * 60 || from > dinner - 45) return void 0;
   return { date: today, from: hhmm(from) };
 }
-function freshForNewEpoch(from, today = todayISO(), now = /* @__PURE__ */ new Date()) {
+function freshForNewEpoch(from, today = todayISO(), now = /* @__PURE__ */ new Date(), day1 = EPOCH_DAY1) {
   const fresh = defaultState();
   if (from.updatedAt === (/* @__PURE__ */ new Date(0)).toISOString()) return fresh;
   fresh.settings = { ...from.settings };
@@ -469,7 +504,6 @@ function freshForNewEpoch(from, today = todayISO(), now = /* @__PURE__ */ new Da
     if (from.foundationOverride) fresh.foundationOverride = true;
   }
   keepRecords(fresh, from);
-  const day1 = today > EPOCH_DAY1 ? EPOCH_DAY1 : today;
   for (const [date, log] of Object.entries(from.days)) if (date >= day1 && date <= today) fresh.days[date] = structuredClone(log);
   const { amazonCompletedOn: _done, kickoff: _kick, ...program } = from.program;
   fresh.program = {
@@ -499,6 +533,7 @@ function programInfo(state, today = todayISO()) {
   const p = state.program;
   const started = Boolean(p.startedOn);
   const startedOn = p.startedOn ?? today;
+  const upcoming = started && today < startedOn;
   const day = started ? Math.max(1, daysBetween(startedOn, today) + 1) : 0;
   const windowDays = p.amazonWindowDays + p.amazonExtendedDays;
   const endsOn = addDays(startedOn, windowDays - 1);
@@ -508,6 +543,7 @@ function programInfo(state, today = todayISO()) {
   const generalDay = generalStarted ? clampDay(dayForDate(today)) : 0;
   return {
     started,
+    upcoming,
     startedOn,
     day,
     phase: p.phase,
@@ -6374,20 +6410,20 @@ var WEEKDAY = [
   { id: "am-run", start: "exerciseStart", end: "exerciseEnd", label: "Run + exercise \xB7 warm-up, run, core", kind: "move", when: "run", note: "Today\u2019s session is on the Fitness tab: the home warm-up, the run, then the strength and core sets. Log the km before your bath." },
   { id: "am-rest", start: "exerciseStart", end: "exerciseEnd", label: "Rest morning \xB7 stretch", kind: "routine", when: "rest", note: "Planned rest. Fifteen minutes of stretching and a slow walk; the night walk still stands." },
   { id: "am-easy", start: "exerciseStart", end: "exerciseEnd", label: "Easy morning \xB7 stretch", kind: "routine", when: "evening", note: "The run is after block 1 today. Ten minutes of stretching now, then an unhurried start." },
-  { id: "ready", start: "exerciseEnd", end: "officeStart", label: "Bath \xB7 protein breakfast \xB7 get ready", kind: "meal", note: "Protein first: eggs, paneer, curd or a besan chilla before anything sweet. Out of the door by 10:00." },
-  { id: "office", start: "officeStart", end: "officeEnd", label: "Office", kind: "work", study: "office", note: "At your desk by 10:15. The job comes first; the r\xE9sum\xE9 lines come from here. Pack fruit or chana so the 4 pm craving already has an answer." },
-  { id: "settle", start: "officeEnd", end: "studyBlock1Start", label: "Head home \xB7 reset", kind: "free", note: "Out at 17:00, the trip home, change, wash your face, something small to eat. The block starts at 17:30 sharp." },
+  { id: "ready", start: "exerciseEnd", end: "officeStart", label: "Bath \xB7 protein breakfast \xB7 get ready", kind: "meal", note: "Protein first: eggs, paneer, curd or a besan chilla before anything sweet. Out of the door by 10:00 AM." },
+  { id: "office", start: "officeStart", end: "officeEnd", label: "Office", kind: "work", study: "office", note: "At your desk by 10:15 AM. The job comes first; the r\xE9sum\xE9 lines come from here. Pack fruit or chana so the 4 pm craving already has an answer." },
+  { id: "settle", start: "officeEnd", end: "studyBlock1Start", label: "Head home \xB7 reset", kind: "free", note: "Out at 5:00 PM, the trip home, change, wash your face, something small to eat. The block starts at 5:30 PM sharp." },
   { id: "block1", start: "studyBlock1Start", end: "studyBlock1End", label: "Surprise prep", general: "AI track \u2014 revise, then the next module", kind: "study", study: "deep", note: PREP_NOTE },
-  { id: "eve-break", start: "studyBlock1End", end: "studyBlock1End+15", label: "Break \xB7 water \xB7 on your feet", kind: "free", when: "noevening", note: "Fifteen minutes away from the screen and off the phone. Refill the bottle, walk around the house, then sit down for the 19:45 session." },
+  { id: "eve-break", start: "studyBlock1End", end: "studyBlock1End+15", label: "Break \xB7 water \xB7 on your feet", kind: "free", when: "noevening", note: "Fifteen minutes away from the screen and off the phone. Refill the bottle, walk around the house, then sit down for the 7:45 PM session." },
   { id: "eve-ai", start: "studyBlock1End+15", end: "dinnerStart", label: "Surprise prep \u2014 second set", general: "AI track \u2014 Apna, second session", kind: "study", study: "course", when: ["apna", "noevening"], note: "The next Apna module, code typed in, a few lines of notes after. This slot turns into system design the day Apna is done." },
   { id: "eve-design", start: "studyBlock1End+15", end: "dinnerStart", label: "System design \u2014 one topic", general: "System design \u2014 one topic", kind: "study", study: "design", when: ["noapna", "noevening"], note: "One topic: watch or read it, then explain it out loud in your own words with a small diagram. Tick it only when you can do that without notes." },
-  { id: "pm-run", start: "studyBlock1End", end: "dinnerStart", label: "Evening run \xB7 warm-up, run, core", kind: "move", when: "evening", note: "The morning run, moved here for today: same session from the Fitness tab, km logged when you are back. The 19:45 session picks up tomorrow." },
+  { id: "pm-run", start: "studyBlock1End", end: "dinnerStart", label: "Evening run \xB7 warm-up, run, core", kind: "move", when: "evening", note: "The morning run, moved here for today: same session from the Fitness tab, km logged when you are back. The 7:45 PM session picks up tomorrow." },
   { id: "dinner", start: "dinnerStart", end: "studyBlock2Start", label: "Protein dinner", kind: "meal", note: "Tonight\u2019s plate is on My Day. Protein first, vegetables next, roti or rice last. The kitchen closes after this." },
   { id: "block2", start: "studyBlock2Start", end: "studyBlock2End-45", label: "Lecture block", general: "Java DSA \u2014 Alpha lecture and its questions", kind: "study", study: "lecture", note: "One Alpha part, notes open, code along. Pause the video and type it yourself; watching is not learning." },
   { id: "sheet", start: "studyBlock2End-45", end: "studyBlock2End", label: "Surprise prep \u2014 one more set", general: "DSA sheet \u2014 on your own", kind: "study", study: "sheet", note: "Timer on and no hints for the first 25 minutes. Then log how it went: on your own, with a hint, or from the solution. Misses come back as cold re-solves." },
   { id: "walk", start: "studyBlock2End", end: "walkEnd", label: "Walk \xB7 call home", kind: "walk", note: WALK_NOTE },
   { id: "block3", start: "walkEnd", end: "studyBlock3End", label: "Revise today \xB7 plan tomorrow", kind: "study", study: "review", when: "block3", note: "Five minutes on what you learned today, five on the mistakes notebook, then log today, write tomorrow\u2019s line and lay out the running kit." },
-  { id: "sleep", start: "studyBlock3End", end: "wakeTime", label: "Sleep \xB7 lights out", kind: "sleep", when: "block3", note: "Screens off, phone across the room. Seven hours forty-five: the run at 08:00 and block 1 at 17:30 both run on it." },
+  { id: "sleep", start: "studyBlock3End", end: "wakeTime", label: "Sleep \xB7 lights out", kind: "sleep", when: "block3", note: "Screens off, phone across the room. Seven hours forty-five: the 8:00 AM run and the 5:30 PM block both run on it." },
   { id: "sleep-early", start: "walkEnd", end: "wakeTime", label: "Sleep", kind: "sleep", when: "noblock3", note: "Screens off. A longer night tonight is tomorrow\u2019s better run." }
 ];
 var SATURDAY = [
@@ -6415,8 +6451,8 @@ var SUNDAY = [
   { id: "sun-mock", start: "weekendWakeTime+390", end: "weekendWakeTime+450", label: "Mock or timed set", general: "Java DSA \u2014 Alpha part", kind: "study", study: "dsa", note: "One Alpha part with its questions, typed, not watched." },
   { id: "sun-sheet", start: "weekendWakeTime+450", end: "weekendWakeTime+510", label: "DSA sheet \u2014 against the clock", general: "DSA sheet \u2014 against the clock", kind: "study", study: "sheet", note: "Two problems under time, out loud, no hints. Log the solve times and how each one went." },
   { id: "sun-freelance", start: "weekendWakeTime+510", end: "weekendWakeTime+630", label: "Startup & freelance", kind: "work", when: "freelance", note: "Close the week\u2019s startup and client loose ends so Monday evening is free for prep." },
-  { id: "sun-free", start: "weekendWakeTime+630", end: "19:30", label: "Free time", kind: "free", when: "freelance", note: "Back by 19:30 so Sunday night resets the week." },
-  { id: "sun-free", start: "weekendWakeTime+510", end: "19:30", label: "Free time", kind: "free", when: "nofreelance", note: "Back by 19:30 so Sunday night resets the week." },
+  { id: "sun-free", start: "weekendWakeTime+630", end: "19:30", label: "Free time", kind: "free", when: "freelance", note: "Back by 7:30 PM so Sunday night resets the week." },
+  { id: "sun-free", start: "weekendWakeTime+510", end: "19:30", label: "Free time", kind: "free", when: "nofreelance", note: "Back by 7:30 PM so Sunday night resets the week." },
   { id: "sun-dinner", start: "19:30", end: "20:15", label: "Protein dinner", kind: "meal", note: "Light and early." },
   { id: "sun-review", start: "20:15", end: "21:00", label: "Weekly review \xB7 plan the week", kind: "study", study: "review", note: "Progress tab. Name one thing that slipped and the one change that fixes it." },
   { id: "sun-lecture", start: "21:00", end: "22:00", label: "Lecture block", general: "AI track \u2014 lecture block", kind: "study", study: "lecture", when: "nostories", note: "A shorter lecture to end the week warm." },
@@ -6434,7 +6470,7 @@ var KICKOFF = [
   { id: "k-night", start: "studyBlock2Start", end: "studyBlock2End", label: "Java DSA \u2014 Alpha, lecture 1", kind: "study", study: "lecture", note: "Set up Java, then the first Alpha parts and their questions. Type every line." },
   { id: "k-walk", start: "studyBlock2End", end: "walkEnd", label: "Evening walk \xB7 call home", kind: "walk", note: WALK_NOTE },
   { id: "k-plan", start: "walkEnd", end: "studyBlock3End", label: "Revise today \xB7 plan tomorrow \xB7 lay out running kit", kind: "study", study: "review", note: "One page of what you learned today from memory, tomorrow in one line, shoes by the door." },
-  { id: "k-sleep", start: "studyBlock3End", end: "wakeTime", label: "Sleep", kind: "sleep", note: "Tomorrow starts with the run at 08:00." }
+  { id: "k-sleep", start: "studyBlock3End", end: "wakeTime", label: "Sleep", kind: "sleep", note: "Tomorrow starts with the run at 8:00 AM." }
 ];
 var ROUTINES = {
   weekday: WEEKDAY,
@@ -6472,6 +6508,20 @@ function dayClock(hhmm2) {
   const m = toMinutes(hhmm2);
   return m < DAY_START_HOUR * 60 ? m + 1440 : m;
 }
+function formatClock(hhmm2) {
+  if (!HHMM3.test(hhmm2)) return hhmm2;
+  const total = toMinutes(hhmm2) % 1440;
+  const h = Math.floor(total / 60);
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(total % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+function formatClockRange(start, end) {
+  const a = formatClock(start);
+  const b = formatClock(end);
+  const [ta, pa] = a.split(" ");
+  const [tb, pb] = b.split(" ");
+  return pa === pb ? `${ta}\u2013${tb} ${pb}` : `${a} \u2013 ${b}`;
+}
 function formatHM(minutes) {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
@@ -6489,8 +6539,27 @@ var canTarget = (slot) => TARGETS.has(slot.kind) && slot.study !== "office" && !
 function dayEditFor(state, date) {
   const e = state.dayEdits[date];
   if (!e) return void 0;
-  const any = Object.keys(e.starts ?? {}).length > 0 || (e.skipped?.length ?? 0) > 0 || Object.keys(e.moves ?? {}).length > 0;
+  const any = Object.keys(e.starts ?? {}).length > 0 || (e.skipped?.length ?? 0) > 0 || Object.keys(e.moves ?? {}).length > 0 || (e.shift ?? 0) > 0;
   return any ? e : void 0;
+}
+var EVENING_FROM = dayClock("17:00");
+function shiftFrom(slots) {
+  return slots.findIndex((s) => s.kind === "study" && s.study !== "office" && dayClock(s.start) >= EVENING_FROM);
+}
+function shiftEvening(slots, minutes) {
+  const k = shiftFrom(slots);
+  if (k < 0 || minutes <= 0) return;
+  const prev = slots[k - 1];
+  for (let i = k; i < slots.length; i += 1) {
+    const s = slots[i];
+    s.start = toHHMM(toMinutes(s.start) + minutes);
+    if (s.kind !== "sleep") s.end = toHHMM(toMinutes(s.end) + minutes);
+    s.edited = true;
+  }
+  if (prev) {
+    prev.end = slots[k].start;
+    prev.edited = true;
+  }
 }
 function previousOf(slots, i) {
   const prev = slots[i === 0 ? slots.length - 1 : i - 1];
@@ -6512,6 +6581,7 @@ function boundaryOk(slots, i, t2) {
 function applyDayEdit(slots, edit) {
   if (!edit) return slots;
   const out = slots.map((s) => ({ ...s }));
+  if (edit.shift) shiftEvening(out, edit.shift);
   out.forEach((slot, i) => {
     const t2 = edit.starts?.[slot.id];
     if (!t2 || t2 === slot.start || !boundaryOk(out, i, t2)) return;
@@ -6556,7 +6626,14 @@ function tidy(draft, date) {
   if (e.starts && Object.keys(e.starts).length === 0) delete e.starts;
   if (e.skipped && e.skipped.length === 0) delete e.skipped;
   if (e.moves && Object.keys(e.moves).length === 0) delete e.moves;
+  if (e.shift !== void 0 && e.shift <= 0) delete e.shift;
   if (Object.keys(e).length === 0) delete draft.dayEdits[date];
+}
+function setEveningShift(draft, date, minutes) {
+  const e = editOf(draft, date);
+  if (minutes && minutes > 0) e.shift = minutes;
+  else delete e.shift;
+  tidy(draft, date);
 }
 function setBlockStart(draft, date, slotId, hhmm2) {
   const e = editOf(draft, date);
@@ -8158,7 +8235,7 @@ function withDinner(slots, date, walkKm) {
 // src/data/quotes.ts
 var QUOTES = [
   { line: "Day 2 is stasis. Followed by irrelevance. Followed by excruciating, painful decline. Followed by death. And that is why it is always Day 1.", by: "Jeff Bezos", source: "2016 letter to Amazon shareholders" },
-  { line: "Nobody is watching the 17:30 block. That is exactly why it counts." },
+  { line: "Nobody is watching the 5:30 PM block. That is exactly why it counts." },
   { line: "At dawn, when you have trouble getting out of bed, tell yourself: I have to go to work, as a human being.", by: "Marcus Aurelius", source: "Meditations, Book 5 (Hays translation)" },
   { line: "A problem you solved with the solution open is a problem you have read. Close the tab and do it again." },
   { line: "The first principle is that you must not fool yourself, and you are the easiest person to fool.", by: "Richard Feynman", source: "Caltech commencement address, 1974" },
@@ -8189,7 +8266,7 @@ var QUOTES = [
   { line: "Three minutes of warm-up, then the run decides itself." },
   { line: "You are not behind. You are at Day N, and Day N has a plan." },
   { line: "Write the brute force even when you see the trick. Interviewers want to see the road, not just the destination." },
-  { line: "Do the hard problem at 17:30, not at 23:30. Energy is a resource; spend it where it buys the most." },
+  { line: "Do the hard problem at 5:30 PM, not at 11:30 PM. Energy is a resource; spend it where it buys the most." },
   { line: "The best mock is the one that went badly on a Saturday instead of a Tuesday with an offer on the line." }
 ];
 function quoteForDay(n) {
@@ -10943,7 +11020,7 @@ var TOUGH_LINES = {
     "Nobody is coming to rescue the 2027 version of you. Either you study tonight or you stay exactly here.",
     "The people you will compete with studied last night. That gap is yours to close, nobody else\u2019s.",
     "You promised yourself a switch. Yesterday you broke that promise. Keep the next one.",
-    "Sleeping through 17:30 felt good for an hour. Staying stuck feels bad for a year.",
+    "Sleeping through 5:30 PM felt good for an hour. Staying stuck feels bad for a year.",
     "Your friends are moving ahead while you plan to start tomorrow. Start tonight."
   ],
   off: [
@@ -11029,7 +11106,8 @@ var FIRST_BLOCK_IDS = /* @__PURE__ */ new Set(["block1", "sat-a", "sun-a", "k-a"
 var CLOSE_IDS = /* @__PURE__ */ new Set(["block3", "sat-plan", "sun-prep", "k-plan"]);
 function nudgesDue(state, now = /* @__PURE__ */ new Date()) {
   const date = todayISO(now);
-  if (!programInfo(state, date).started) return [];
+  const info = programInfo(state, date);
+  if (!info.started || info.upcoming) return [];
   const m = istMinutes(now);
   const clock = m < DAY_START_HOUR * 60 ? m + 1440 : m;
   const due = (hhmm2) => {
@@ -11051,14 +11129,15 @@ function nudgesDue(state, now = /* @__PURE__ */ new Date()) {
       if (open.length === 0) continue;
       const first = open[0]?.title ?? "";
       const more = open.length > 1 ? ` (+${open.length - 1} more)` : "";
-      out.push({ id: `start:${slot.id}`, title: `${slot.start} \xB7 ${slot.label}`, body: `First: ${first}${more}. Phone in the other room${sofar}.`, url: "/#/focus" });
+      const body = FIRST_BLOCK_IDS.has(slot.id) ? `First: ${first}${more}. You're home and the hour is yours: phone in the other room, start now.` : `First: ${first}${more}. Phone in the other room${sofar}.`;
+      out.push({ id: `start:${slot.id}`, title: `${formatClock(slot.start)} \xB7 ${slot.label}`, body, url: "/#/focus" });
     }
     if (FIRST_BLOCK_IDS.has(slot.id) && due(addMinutes(slot.start, WINDOW)) && hits === 0 && state.focus?.date !== date) {
       const rc = realityCheck(state, date, clock);
-      out.push({ id: "nudge:idle", title: `${slot.start} has come and gone. Nothing is open.`, body: rc.line, url: "/#/focus" });
+      out.push({ id: "nudge:idle", title: `${formatClock(slot.start)} has come and gone. Nothing is open.`, body: rc.line, url: "/#/focus" });
     }
     if (slot.kind === "move" && due(slot.start) && !sessionFor(state, date).done) {
-      out.push({ id: "run", title: `Run time \xB7 ${slot.start}`, body: `${sessionFor(state, date).session.name}. Shoes on, then log the km.`, url: "/#/fitness" });
+      out.push({ id: "run", title: `Run time \xB7 ${formatClock(slot.start)}`, body: `${sessionFor(state, date).session.name}. Shoes on, then log the km.`, url: "/#/fitness" });
     }
     if (CLOSE_IDS.has(slot.id) && due(slot.start)) {
       const rc = realityCheck(state, date, clock);
@@ -11104,7 +11183,7 @@ var PHASE_COPY = {
   },
   package: {
     title: "Package them",
-    aim: "Two STAR stories every Sunday at 21:00, the r\xE9sum\xE9 and your profile. The courses keep running.",
+    aim: "Two STAR stories every Sunday at 9:00 PM, the r\xE9sum\xE9 and your profile. The courses keep running.",
     steps: [
       { id: "sw-resume", text: "A one-page r\xE9sum\xE9 where every line is a result. Where a number is missing, write Metric needed and go and find it." },
       { id: "sw-profile", text: "LinkedIn and Naukri updated, with open-to-work visible to recruiters only." },
@@ -11233,6 +11312,86 @@ function designForecast(state, today, courses = courseProgress(state, dayForDate
     allDate: dateAfter(minutesTo(open.length))
   };
 }
+
+// src/engine/alarm.ts
+var RING_WINDOW = 60;
+var sorted = (settings) => [...settings.alarmTimes].sort();
+function dueAlarm(settings, wake, now = /* @__PURE__ */ new Date()) {
+  const times = sorted(settings);
+  const first = times[0];
+  const last = times[times.length - 1];
+  if (!first || !last || wake[todayISO(now)]) return null;
+  const m = istMinutes(now);
+  if (m < toMinutes(first) || m > toMinutes(last) + RING_WINDOW) return null;
+  return times.filter((t2) => toMinutes(t2) <= m).pop() ?? null;
+}
+function nextAlarm(settings, wake, now = /* @__PURE__ */ new Date()) {
+  const times = sorted(settings);
+  if (!times.length) return null;
+  const today = todayISO(now);
+  const m = istMinutes(now);
+  const ahead = wake[today] || m < 4 * 60 ? void 0 : times.find((t2) => toMinutes(t2) > m);
+  return ahead ? { date: today, time: ahead } : { date: addDays(today, 1), time: times[0] };
+}
+function minutesUntil(alarm, now = /* @__PURE__ */ new Date()) {
+  const m = istMinutes(now);
+  const target = toMinutes(alarm.time);
+  const sameCalendarDay = alarm.date === todayISO(now) || m < 4 * 60;
+  return sameCalendarDay ? Math.max(0, target - m) : 1440 - m + target;
+}
+function makePuzzle(rand = Math.random) {
+  const int = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
+  const kind = int(0, 2);
+  if (kind === 0) {
+    const a2 = int(12, 69);
+    const b2 = int(12, 29);
+    return { text: `${a2} + ${b2}`, answer: a2 + b2 };
+  }
+  if (kind === 1) {
+    const a2 = int(41, 98);
+    const b2 = int(12, a2 - 11);
+    return { text: `${a2} \u2212 ${b2}`, answer: a2 - b2 };
+  }
+  const a = int(3, 9);
+  const b = int(6, 14);
+  return { text: `${a} \xD7 ${b}`, answer: a * b };
+}
+var WAKE_CLOSERS = [
+  "You did the hardest part already. You got up.",
+  "This is how the switch gets built: one morning at a time.",
+  "Up on time. The people moving ahead start exactly like this.",
+  "Water, shoes, out the door. Go.",
+  "Same promise as yesterday. Keep it."
+];
+var dayIndex2 = (date) => Number(date.replace(/-/g, "")) % WAKE_CLOSERS.length;
+var spoken = (title) => title.replace(/\s*\(\d+\)\s*$/, "");
+function wakeLine(state, date, at) {
+  const name = state.settings.name || "Ruturaj";
+  const info = programInfo(state, date);
+  const slots = slotsFor(state, date);
+  const run = slots.find((s) => s.kind === "move");
+  const block1 = slots.find((s) => s.kind === "study" && s.capacity > 0 && s.study !== "office");
+  const first = todayWork(state, date).items.find((i) => i.kind !== "recall");
+  const day = info.started && !info.upcoming ? `Day ${info.day}. ` : "";
+  const streak = info.started && !info.upcoming ? executionStreak(state, date) : 0;
+  const parts = [
+    `Good morning, ${name}. You're up at ${formatClock(at)}.`,
+    `${day}${run ? `Run at ${formatClock(run.start)}` : "Move first"}${block1 ? `, then block one at ${formatClock(block1.start)}` : ""}${first ? `: ${spoken(first.title)}` : ""}.`,
+    streak >= 2 ? `${streak} days in a row. Make it ${streak + 1}.` : "",
+    WAKE_CLOSERS[dayIndex2(date)] ?? ""
+  ];
+  return parts.filter(Boolean).join(" ");
+}
+function bellLine(state, date) {
+  const slots = slotsFor(state, date);
+  const block1 = slots.find((s) => s.kind === "study" && s.capacity > 0 && s.study !== "office");
+  if (!block1) return null;
+  const first = todayWork(state, date).items.find((i) => i.kind !== "recall");
+  return `It's ${formatClock(block1.start)}. Block one${first ? `: ${spoken(first.title)}` : ""}. Phone in the other room. Let's go.`;
+}
+function logWake(draft, date, at, alarm, puzzles) {
+  draft.wake[date] = { at, alarm, puzzles };
+}
 export {
   AMAZON_DAYOF,
   AMAZON_DAYS,
@@ -11245,11 +11404,13 @@ export {
   DEFAULT_SETTINGS,
   DESIGN_TOPICS,
   DINNER_SLOT_IDS,
+  EPOCH_DAY1,
   EVENING_LINES,
   FAT_LOSS_NOTE,
   FOUNDATION_SUBJECTS,
   PREP_WINDOW_DAYS,
   PROTEIN_DINNERS,
+  RING_WINDOW,
   SETTINGS_VERSION,
   SHEET,
   STORY_MINUTES,
@@ -11264,6 +11425,7 @@ export {
   amazonSlotItems,
   amazonSummary,
   applyDayEdit,
+  bellLine,
   boundaryOk,
   buildAmazonDay,
   buildPlan,
@@ -11290,6 +11452,7 @@ export {
   dinnerFor,
   dsaStreak,
   dsaTotals,
+  dueAlarm,
   endFocus,
   executionStreak,
   exerciseSlotFor,
@@ -11299,6 +11462,8 @@ export {
   fitnessWeek,
   focusElapsed,
   focusQueue,
+  formatClock,
+  formatClockRange,
   formatHM,
   formatLong,
   formatShort,
@@ -11314,9 +11479,13 @@ export {
   lectureActive,
   lectureMinutes,
   lecturePlan,
+  logWake,
+  makePuzzle,
+  minutesUntil,
   missedIds,
   missionTotalDays,
   moveItem,
+  nextAlarm,
   nudgesDue,
   openApnaModules,
   parseState,
@@ -11335,6 +11504,7 @@ export {
   sessionFor,
   setActivity,
   setBlockStart,
+  setEveningShift,
   setExerciseOverride,
   setMissed,
   setSkipped,
@@ -11345,6 +11515,7 @@ export {
   sheetPart,
   sheetProgress,
   sheetTopic,
+  shiftFrom,
   slotsFor,
   startFocus,
   storiesBefore,
@@ -11360,6 +11531,7 @@ export {
   todayWork,
   trackRoles,
   usualSlotsFor,
+  wakeLine,
   walkStreak,
   weekdayOf,
   weekdaySleepHours,

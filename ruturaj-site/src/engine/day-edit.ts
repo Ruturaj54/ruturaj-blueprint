@@ -1,7 +1,7 @@
 import type { AppState } from '@/lib/schema';
 import type { DayEdit } from '@/lib/records';
 import type { Slot, SlotItem } from './schedule';
-import { HHMM, blockMinutes, forwardMinutes, toHHMM, toMinutes } from './clock';
+import { HHMM, blockMinutes, dayClock, forwardMinutes, toHHMM, toMinutes } from './clock';
 
 /**
  * The day editor: his changes to one day, on top of the usual timetable.
@@ -10,7 +10,10 @@ import { HHMM, blockMinutes, forwardMinutes, toHHMM, toMinutes } from './clock';
  * edit moves a boundary: a block starts at a new time and the block before it
  * ends there. A skipped block keeps its time but holds nothing. A moved task
  * goes into the block he picked before anything else is placed; "tomorrow"
- * takes it off the day, and off that day's score.
+ * takes it off the day, and off that day's score. A shifted evening (a
+ * freelance call) starts every block from the first evening study block on
+ * that many minutes later; the block before it stretches to meet it, and the
+ * night is that much shorter.
  */
 
 export const TOMORROW = 'tomorrow';
@@ -30,8 +33,37 @@ export const canTarget = (slot: Pick<Slot, 'kind' | 'study' | 'skipped'>): boole
 export function dayEditFor(state: AppState, date: string): DayEdit | undefined {
   const e = state.dayEdits[date];
   if (!e) return undefined;
-  const any = Object.keys(e.starts ?? {}).length > 0 || (e.skipped?.length ?? 0) > 0 || Object.keys(e.moves ?? {}).length > 0;
+  const any =
+    Object.keys(e.starts ?? {}).length > 0 || (e.skipped?.length ?? 0) > 0 || Object.keys(e.moves ?? {}).length > 0 || (e.shift ?? 0) > 0;
   return any ? e : undefined;
+}
+
+/** Evening shifts he can pick for a day, in minutes. */
+export const SHIFT_CHOICES = [30, 45, 60] as const;
+
+/** The evening starts at the first study block from 17:00 on: block 1 on a weekday. */
+const EVENING_FROM = dayClock('17:00');
+
+/** The index of the first block a shift moves, or -1 when the day has no evening study block. */
+export function shiftFrom(slots: Slot[]): number {
+  return slots.findIndex((s) => s.kind === 'study' && s.study !== 'office' && dayClock(s.start) >= EVENING_FROM);
+}
+
+/** Every block from the evening on starts `minutes` later; the block before stretches, the night shortens. */
+function shiftEvening(slots: Slot[], minutes: number): void {
+  const k = shiftFrom(slots);
+  if (k < 0 || minutes <= 0) return;
+  const prev = slots[k - 1];
+  for (let i = k; i < slots.length; i += 1) {
+    const s = slots[i] as Slot;
+    s.start = toHHMM(toMinutes(s.start) + minutes);
+    if (s.kind !== 'sleep') s.end = toHHMM(toMinutes(s.end) + minutes);
+    s.edited = true;
+  }
+  if (prev) {
+    prev.end = (slots[k] as Slot).start;
+    prev.edited = true;
+  }
 }
 
 /** The block before `i` when the two touch (the first block's is the night before). */
@@ -68,6 +100,7 @@ export function boundaryOk(slots: Slot[], i: number, t: string): boolean {
 export function applyDayEdit(slots: Slot[], edit?: DayEdit): Slot[] {
   if (!edit) return slots;
   const out = slots.map((s) => ({ ...s }));
+  if (edit.shift) shiftEvening(out, edit.shift);
   out.forEach((slot, i) => {
     const t = edit.starts?.[slot.id];
     if (!t || t === slot.start || !boundaryOk(out, i, t)) return;
@@ -122,7 +155,16 @@ function tidy(draft: AppState, date: string): void {
   if (e.starts && Object.keys(e.starts).length === 0) delete e.starts;
   if (e.skipped && e.skipped.length === 0) delete e.skipped;
   if (e.moves && Object.keys(e.moves).length === 0) delete e.moves;
+  if (e.shift !== undefined && e.shift <= 0) delete e.shift;
   if (Object.keys(e).length === 0) delete draft.dayEdits[date];
+}
+
+/** That day's evening starts `minutes` later (a freelance call); null or 0 puts it back. */
+export function setEveningShift(draft: AppState, date: string, minutes: number | null): void {
+  const e = editOf(draft, date);
+  if (minutes && minutes > 0) e.shift = minutes;
+  else delete e.shift;
+  tidy(draft, date);
 }
 
 /** A block starts at `hhmm` that day; null puts it back to the usual time. */

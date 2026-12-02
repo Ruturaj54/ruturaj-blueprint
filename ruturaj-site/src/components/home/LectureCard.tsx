@@ -3,7 +3,7 @@ import { Card, Chip, SectionTitle } from '@/components/ui/primitives';
 import { TaskCheckbox } from '@/components/ui/controls';
 import { useAppState, useUpdateState } from '@/hooks/useAppState';
 import { toggleLecture } from '@/engine/lecture';
-import { formatHM } from '@/engine/schedule';
+import { formatHM, formatClock } from '@/engine/schedule';
 import type { TodayWork } from '@/engine/today-items';
 
 /**
@@ -18,7 +18,7 @@ export function LectureCard({ work, date, start }: { work: TodayWork; date: stri
 
   return (
     <section>
-      <SectionTitle action={start ? <span className="tnum text-[11px] text-faint">from {start}</span> : undefined}>
+      <SectionTitle action={start ? <span className="tnum text-[11px] text-faint">from {formatClock(start)}</span> : undefined}>
         Tonight&rsquo;s lecture
       </SectionTitle>
       <Card className="p-1.5">
