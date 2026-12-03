@@ -16,6 +16,7 @@ import { Fitness } from '@/screens/Fitness';
 import { Focus } from '@/screens/Focus';
 import { AlarmOverlay } from '@/components/alarm/AlarmOverlay';
 import { useStudyBell } from '@/hooks/useStudyBell';
+import { useOneOffs } from '@/hooks/useOneOffs';
 
 // The screens he opens least load on their own, fetched in the background
 // right after the first paint so opening one later is still instant.
@@ -77,6 +78,7 @@ export function App() {
   useTheme();
   useDaySnapshot();
   useStudyBell();
+  useOneOffs(ready);
 
   // Warm the lazy screens once the first screen is up.
   useEffect(() => {

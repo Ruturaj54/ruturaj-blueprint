@@ -269,6 +269,7 @@ export function parseState(raw: unknown): AppState {
     activity: parseActivity(raw.activity),
     dayEdits: parseDayEdits(raw.dayEdits),
     wake: parseWake(raw.wake),
+    applied: strings(raw.applied).slice(0, 200),
     ...(parseFocus(raw.focus) ? { focus: parseFocus(raw.focus) } : {}),
     switchSteps: Object.fromEntries(
       Object.entries(rec<unknown>(raw.switchSteps)).filter((e): e is [string, string] => Boolean(iso(e[1]))),

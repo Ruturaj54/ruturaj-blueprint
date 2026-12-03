@@ -1,19 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Plus, X } from 'lucide-react';
+import { Plus, X, Mic } from 'lucide-react';
 import { Card, Button, inputCls } from '@/components/ui/primitives';
 import { Field, Segmented, Toggle } from '@/components/ui/controls';
 import { useAppState, useUpdateState } from '@/hooks/useAppState';
 import { formatClock } from '@/engine/clock';
 import { MAX_ALARMS } from '@/lib/schema';
+import { availableVoices, speak } from '@/lib/speech';
+import { pickVoice } from '@/engine/voice';
 import { spring } from '@/lib/motion';
 
 type Count = '1' | '2' | '3' | '4' | '5';
 const COUNTS: Array<{ id: Count; label: string }> = (['1', '2', '3', '4', '5'] as const).map((id) => ({ id, label: id }));
 
 /**
- * His alarm times (up to five; 7:30 to 7:45 by default), how many sums stop
- * a ring, the spoken line when he is up and the 5:30 PM bell.
+ * His alarm times (any time of day, up to eight; 7:30 to 7:45 AM by default),
+ * how many sums stop a ring, the voice, the spoken line and the 5:30 PM bell.
  */
 export function AlarmSettingsCard() {
   const { settings } = useAppState();
@@ -21,14 +23,24 @@ export function AlarmSettingsCard() {
   const reduce = useReducedMotion();
   const [adding, setAdding] = useState('07:50');
   const [error, setError] = useState<string | null>(null);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => availableVoices());
   const times = settings.alarmTimes;
+  const auto = pickVoice(voices);
+
+  // Some phones list their voices a moment after the page loads.
+  useEffect(() => {
+    const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
+    if (!synth) return;
+    const load = () => setVoices(availableVoices());
+    load();
+    synth.addEventListener('voiceschanged', load);
+    return () => synth.removeEventListener('voiceschanged', load);
+  }, []);
 
   const add = () => {
     if (!/^\d{2}:\d{2}$/.test(adding)) return setError('Pick a time first.');
     if (times.includes(adding)) return setError(`${formatClock(adding)} is already set.`);
     if (times.length >= MAX_ALARMS) return setError(`Up to ${MAX_ALARMS} alarms; remove one first.`);
-    const h = Number(adding.slice(0, 2));
-    if (h < 4 || h >= 12) return setError('Morning alarms only: between 4:00 AM and noon.');
     setError(null);
     update((d) => {
       d.settings.alarmTimes = [...d.settings.alarmTimes, adding].sort();
@@ -42,7 +54,7 @@ export function AlarmSettingsCard() {
   return (
     <Card>
       <p className="text-[14px] font-semibold text-fg">Alarm times</p>
-      <p className="mt-0.5 text-[12.5px] text-muted">The first one rings until you solve the sums; once you have, the rest of that morning stay quiet.</p>
+      <p className="mt-0.5 text-[12.5px] text-muted">Any time of day, every day. Each rings until you solve the sums; once you have, the others in the next hour stay quiet.</p>
       <ul className="mt-3 flex flex-wrap gap-2">
         {times.map((t) => (
           <motion.li key={t} layout={reduce ? false : 'position'} transition={spring} className="tnum inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent-soft py-1 pl-3 pr-1 text-[14px] font-semibold text-accent">
@@ -74,6 +86,35 @@ export function AlarmSettingsCard() {
               })
             }
           />
+        </Field>
+      </div>
+      <div className="mt-4 border-t border-line pt-4">
+        <Field
+          label="Voice"
+          hint="Automatic picks the best woman's voice on this phone. For a more natural one, download an Enhanced or Premium voice in iPhone Settings, Accessibility, Spoken Content, Voices, English, then pick it here."
+        >
+          <div className="flex gap-2">
+            <select
+              className={inputCls}
+              value={settings.alarmVoiceName}
+              aria-label="Voice for spoken lines"
+              onChange={(e) =>
+                update((d) => {
+                  d.settings.alarmVoiceName = e.target.value;
+                })
+              }
+            >
+              <option value="">Automatic{auto ? ` · ${auto.name}` : ''}</option>
+              {voices.map((v) => (
+                <option key={`${v.name}-${v.lang}`} value={v.name}>
+                  {v.name} · {v.lang}
+                </option>
+              ))}
+            </select>
+            <Button onClick={() => speak("Good morning, Ruturaj. You're up. Water, shoes, out the door.", settings.alarmVoiceName)}>
+              <Mic size={15} /> Hear
+            </Button>
+          </div>
         </Field>
       </div>
       <div className="mt-3 space-y-1 border-t border-line pt-3">

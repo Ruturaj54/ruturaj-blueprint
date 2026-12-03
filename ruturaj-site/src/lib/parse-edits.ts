@@ -25,25 +25,38 @@ export function parseDayEdits(raw: unknown): Record<string, DayEdit> {
     const moves = strMap(v.moves, (t) => ID.test(t));
     const skipped = Array.isArray(v.skipped) ? v.skipped.filter((x): x is string => typeof x === 'string' && ID.test(x)) : [];
     const shift = typeof v.shift === 'number' && Number.isInteger(v.shift) && v.shift > 0 && v.shift <= 180 && v.shift % 15 === 0 ? v.shift : 0;
+    const b = isObj(v.busy) ? v.busy : null;
+    const busy =
+      b && typeof b.start === 'string' && HHMM.test(b.start) && typeof b.end === 'string' && HHMM.test(b.end) && b.start !== b.end
+        ? { start: b.start, end: b.end, label: typeof b.label === 'string' && b.label.trim() ? b.label.trim().slice(0, 60) : 'Busy' }
+        : null;
     const edit: DayEdit = {
       ...(starts ? { starts } : {}),
       ...(moves ? { moves } : {}),
       ...(skipped.length ? { skipped } : {}),
       ...(shift ? { shift } : {}),
+      ...(busy ? { busy } : {}),
     };
     if (Object.keys(edit).length) out[date] = edit;
   }
   return out;
 }
 
-export function parseWake(raw: unknown): Record<string, WakeLog> {
-  const out: Record<string, WakeLog> = {};
+function wakeEntry(v: unknown): WakeLog | null {
+  if (!isObj(v) || typeof v.at !== 'string' || !HHMM.test(v.at)) return null;
+  const alarm = typeof v.alarm === 'string' && HHMM.test(v.alarm) ? v.alarm : v.at;
+  const puzzles = typeof v.puzzles === 'number' && Number.isFinite(v.puzzles) ? Math.min(5, Math.max(0, Math.round(v.puzzles))) : 0;
+  return { at: v.at, alarm, puzzles };
+}
+
+/** Alarms he got up to, by date. An older blob kept one entry per date; it reads as a list of one. */
+export function parseWake(raw: unknown): Record<string, WakeLog[]> {
+  const out: Record<string, WakeLog[]> = {};
   if (!isObj(raw)) return out;
   for (const [date, v] of Object.entries(raw)) {
-    if (!ISO.test(date) || !isObj(v) || typeof v.at !== 'string' || !HHMM.test(v.at)) continue;
-    const alarm = typeof v.alarm === 'string' && HHMM.test(v.alarm) ? v.alarm : v.at;
-    const puzzles = typeof v.puzzles === 'number' && Number.isFinite(v.puzzles) ? Math.min(5, Math.max(0, Math.round(v.puzzles))) : 0;
-    out[date] = { at: v.at, alarm, puzzles };
+    if (!ISO.test(date)) continue;
+    const list = (Array.isArray(v) ? v : [v]).map(wakeEntry).filter((w): w is WakeLog => w !== null).slice(0, 12);
+    if (list.length) out[date] = list;
   }
   return out;
 }

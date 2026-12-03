@@ -1,9 +1,8 @@
 import { useCallback, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { RotateCcw, CalendarArrowUp, Undo2, EyeOff, Eye, Video } from 'lucide-react';
+import { RotateCcw, CalendarArrowUp, Undo2, EyeOff, Eye } from 'lucide-react';
 import { Sheet } from '@/components/ui/Sheet';
 import { Button, Chip } from '@/components/ui/primitives';
-import { Segmented } from '@/components/ui/controls';
 import { useAppState, useUpdateState } from '@/hooks/useAppState';
 import { spring } from '@/lib/motion';
 import { cn } from '@/lib/cn';
@@ -11,10 +10,11 @@ import { formatLong, todayISO } from '@/engine/dates';
 import { blockMinutes, formatHM, formatClock } from '@/engine/schedule';
 import { slotsFor, usualSlotsFor } from '@/engine/day-plan';
 import { todayWork } from '@/engine/today-items';
-import { boundaryOk, boundaryRange, canSkip, dayEditFor, moveItem, resetDay, setBlockStart, setSkipped, setEveningShift, shiftFrom, SHIFT_CHOICES } from '@/engine/day-edit';
+import { boundaryOk, boundaryRange, canSkip, dayEditFor, moveItem, resetDay, setBlockStart, setSkipped } from '@/engine/day-edit';
 import { withDinner } from '@/data/meals';
 import { KIND_ICON } from './kindIcons';
 import { useDayEditorRequests } from './planEvents';
+import { EveningShift, BusyEditor } from './DayExtras';
 
 /**
  * The day editor. Every block of the chosen day with its start time: change
@@ -89,6 +89,7 @@ function EditorBody({ date }: { date: string }) {
   return (
     <div>
       <EveningShift date={date} />
+      <BusyEditor date={date} />
       <ol className="space-y-1.5">
         {slots.map((slot, i) => {
           const kind = KIND_ICON[slot.kind];
@@ -176,51 +177,6 @@ function EditorBody({ date }: { date: string }) {
       <p className="mt-4 text-[12px] leading-relaxed text-faint">
         To move a task to another block, open the timetable and tap Move on the task.
       </p>
-    </div>
-  );
-}
-
-type ShiftId = 'off' | `${(typeof SHIFT_CHOICES)[number]}`;
-
-/**
- * A freelance call in the evening: every block from block 1 on starts later
- * that day, and the plan keeps all its work. Lights out moves by the same.
- */
-function EveningShift({ date }: { date: string }) {
-  const state = useAppState();
-  const update = useUpdateState();
-  const usual = usualSlotsFor(state, date);
-  const from = usual[shiftFrom(usual)];
-  if (!from) return null;
-  const shift = state.dayEdits[date]?.shift ?? 0;
-  const value: ShiftId = SHIFT_CHOICES.some((m) => m === shift) ? (String(shift) as ShiftId) : 'off';
-  const options: Array<{ id: ShiftId; label: string }> = [
-    { id: 'off', label: 'As usual' },
-    ...SHIFT_CHOICES.map((m) => ({ id: String(m) as ShiftId, label: m === 60 ? '+1 h' : `+${m} min` })),
-  ];
-  const sleep = slotsFor(state, date).find((s) => s.kind === 'sleep');
-  return (
-    <div className="mb-4 rounded-[14px] border border-line bg-raised px-3 py-3">
-      <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-fg">
-        <Video size={14} className="text-accent" />
-        Freelance call this evening?
-      </p>
-      <p className="mt-0.5 text-[12px] leading-relaxed text-muted">
-        Everything from {formatClock(from.start)} on starts later, just for this day. Every task stays in the plan.
-      </p>
-      <Segmented
-        className="mt-2.5"
-        value={value}
-        options={options}
-        layoutId={`shift-${date}`}
-        onChange={(next) => update((d) => setEveningShift(d, date, next === 'off' ? null : Number(next)))}
-      />
-      {shift > 0 && sleep && (
-        <p className="mt-2 text-[12px] text-muted">
-          Starts at {formatClock(slotsFor(state, date)[shiftFrom(usual)]?.start ?? from.start)} tonight; lights out moves
-          to {formatClock(sleep.start)}.
-        </p>
-      )}
     </div>
   );
 }

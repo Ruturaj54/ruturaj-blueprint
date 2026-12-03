@@ -50,26 +50,38 @@ kept, nothing placed), and moved tasks (into another block, placed whole before 
 planner fills the rest, or `'tomorrow'`: off that day's plan and score, carried first
 the next day), plus a shifted evening for a freelance call (`shift`: 30, 45 or 60
 minutes; block 1 and everything after it start that much later, the block before it
-stretches, lights out moves; Edit day, "Freelance call this evening?"). Always ask for a
-date's timetable through `scheduleFor` / `slotsFor`
+stretches, lights out moves; Edit day, "Freelance call this evening?") and a blocked-out
+time (`busy`: a company dinner or a meeting; blocks it overlaps are cut, one that holds
+it whole is split, it shows as its own entry, and what no longer fits continues
+tomorrow). Changes he asks for on a given day can ship as one-offs (`src/lib/one-off.ts`):
+applied once on or before that date, recorded in `state.applied` so an undo sticks; 3 Dec
+2026 (no run, company dinner 7–9 PM) is the first. Always ask for a date's timetable
+through `scheduleFor` / `slotsFor`
 (`src/engine/day-plan.ts`) so the app, Focus and both mails see the same edited day.
 The planner's budgets ignore edits: an edit changes when, not how much.
 
 **The alarm** (`#/alarm`; rules in `src/engine/alarm.ts`, the phone side in
-`src/lib/alarm-device.ts`, bedside state in `src/lib/alarm-controller.ts`, screens in
-`src/components/alarm/`): up to five morning times (default 7:30, 7:35, 7:40, 7:45 AM).
-A web app cannot ring a locked phone and cannot pierce Silent or Focus with a
-notification, so it works as bedside mode: "Arm for tonight" (a tap) starts the ring
-(generated in code, `src/lib/alarm-sound.ts`: an upbeat C-major marimba riff, never a
-siren) muted and looping, keeps the screen on, and at the alarm unmutes it; it plays at
-the media volume, so Silent and Focus do not stop it while the app is open. The screen
-says this plainly and suggests one Clock-app alarm as a backup. It rings until he solves
-`alarmPuzzles` sums; "I've woken up" logs `state.wake[date]` and speaks `wakeLine` (the
-real day, our own closing lines, no quotes); unconfirmed for two minutes it rings again.
-Once solved, the rest of that morning stay quiet; unsolved, it rings until an hour after
-the last alarm. The block 1 bell (`useStudyBell`): if the app is open and was tapped once,
-a chime and `bellLine` at the start of block 1. The block 1 push carries one motivating
-line; its sound is the phone's own.
+`src/lib/alarm-device.ts`, voice in `src/lib/speech.ts` and `src/engine/voice.ts`, bedside
+state in `src/lib/alarm-controller.ts`, screens in `src/components/alarm/`): up to eight
+times, any time of day (default 7:30, 7:35, 7:40, 7:45 AM), plus quick one-off alarms
+(20 min, 30 min, 1 h). A web app cannot ring a phone it is not open on and cannot pierce
+Silent or Focus with a notification, so it works as bedside mode. "Arm the alarm" (a tap)
+starts a 25 Hz keep-alive no speaker can play, starts the ring muted and looping, and
+schedules the ring on the Web Audio clock for each alarm in the next 36 hours, so it starts
+on time even when the page's timers are asleep; at the alarm the page unmutes its own ring
+and drops the scheduled copy. Everything plays as media (`audioSession` playback), at the
+media volume, so Silent and Focus do not stop it; the lock-screen pause button and any
+pause restart it. The ring (`src/lib/alarm-sound.ts`, rebuilt 3 Dec 2026 after the first
+was too soft) is an upbeat square-wave C-major riff with off-beat pulses, bass, kick and
+clap, driven and limited: average level ≥ 0.4 of full scale from the first second
+(checked in `verify-day`). It rings until he solves `alarmPuzzles` sums; "I've woken up"
+appends to `state.wake[date]` and speaks `wakeLine` (the real day, our own closing lines,
+no quotes) in the voice he picked (`alarmVoiceName`) or the best woman's voice the phone
+has, never Rishi or a novelty voice; unconfirmed for two minutes it rings again. A solved
+alarm keeps every other alarm from its time to an hour after he got up quiet; an unsolved
+one rings for an hour. The block 1 bell (`useStudyBell`): if the app is open and was
+tapped once, a chime and `bellLine` at the start of block 1. The block 1 push carries one
+motivating line; its sound is the phone's own.
 
 **Focus mode** (`#/focus`, `src/engine/focus.ts`): today's tasks one at a time in
 timetable order, a timer stored as timestamps in `state.focus` (survives a locked

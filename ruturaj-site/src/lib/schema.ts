@@ -147,8 +147,10 @@ export interface AppState {
   dayEdits: Record<string, DayEdit>;
   /** The focus session running or paused, if any. */
   focus?: FocusSession;
-  /** Mornings he got up to the alarm, by date. */
-  wake: Record<string, WakeLog>;
+  /** Alarms he got up to, by the alarm's date. */
+  wake: Record<string, WakeLog[]>;
+  /** One-off changes already applied to his data (src/lib/one-off.ts), so each runs once. */
+  applied: string[];
   /** Switch-plan step id -> the date he ticked it (résumé, profile, referrals...). */
   switchSteps: Record<string, string>;
   work: WorkAchievement[];
@@ -195,6 +197,7 @@ export function defaultState(): AppState {
     activity: {},
     dayEdits: {},
     wake: {},
+    applied: [],
     switchSteps: {},
     work: [],
     applications: [],

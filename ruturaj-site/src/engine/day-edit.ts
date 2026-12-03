@@ -1,5 +1,5 @@
 import type { AppState } from '@/lib/schema';
-import type { DayEdit } from '@/lib/records';
+import type { BusyWindow, DayEdit } from '@/lib/records';
 import type { Slot, SlotItem } from './schedule';
 import { HHMM, blockMinutes, dayClock, forwardMinutes, toHHMM, toMinutes } from './clock';
 
@@ -13,7 +13,9 @@ import { HHMM, blockMinutes, dayClock, forwardMinutes, toHHMM, toMinutes } from 
  * takes it off the day, and off that day's score. A shifted evening (a
  * freelance call) starts every block from the first evening study block on
  * that many minutes later; the block before it stretches to meet it, and the
- * night is that much shorter.
+ * night is that much shorter. A blocked-out time (a company dinner) cuts the
+ * blocks it overlaps and shows as its own entry; what no longer fits moves
+ * to tomorrow.
  */
 
 export const TOMORROW = 'tomorrow';
@@ -34,7 +36,11 @@ export function dayEditFor(state: AppState, date: string): DayEdit | undefined {
   const e = state.dayEdits[date];
   if (!e) return undefined;
   const any =
-    Object.keys(e.starts ?? {}).length > 0 || (e.skipped?.length ?? 0) > 0 || Object.keys(e.moves ?? {}).length > 0 || (e.shift ?? 0) > 0;
+    Object.keys(e.starts ?? {}).length > 0 ||
+    (e.skipped?.length ?? 0) > 0 ||
+    Object.keys(e.moves ?? {}).length > 0 ||
+    (e.shift ?? 0) > 0 ||
+    Boolean(e.busy);
   return any ? e : undefined;
 }
 
@@ -96,11 +102,46 @@ export function boundaryOk(slots: Slot[], i: number, t: string): boolean {
   return into >= MIN_BLOCK && span - into >= MIN_BLOCK;
 }
 
+/** A block's span on the mission clock, with the night's sleep running past midnight to the morning. */
+function span(s: Slot): [number, number] {
+  const a = dayClock(s.start);
+  const b = dayClock(s.end);
+  return [a, b <= a ? b + 1440 : b];
+}
+
+/** Cuts the blocks the busy window overlaps (splitting one that holds it whole) and puts the window in. */
+function blockOut(slots: Slot[], busy: BusyWindow): Slot[] {
+  const from = dayClock(busy.start);
+  const to = dayClock(busy.end) > from ? dayClock(busy.end) : dayClock(busy.end) + 1440;
+  const out: Slot[] = [];
+  for (const s of slots) {
+    const [a, b] = span(s);
+    if (b <= from || a >= to) out.push(s);
+    else if (a < from && b > to) out.push({ ...s, end: busy.start, edited: true }, { ...s, id: `${s.id}~2`, start: busy.end, items: [], used: 0, edited: true });
+    else if (a < from) out.push({ ...s, end: busy.start, edited: true });
+    else if (b > to) out.push({ ...s, start: busy.end, edited: true });
+  }
+  out.push({
+    id: 'busy',
+    label: busy.label,
+    kind: 'free',
+    start: busy.start,
+    end: busy.end,
+    capacity: 0,
+    items: [],
+    used: 0,
+    note: 'Blocked out for this day. The plan works around it; what no longer fits continues tomorrow.',
+    edited: true,
+  });
+  return out.sort((x, y) => span(x)[0] - span(y)[0]);
+}
+
 /** The day's blocks with his start times and skips applied. Returns new objects. */
 export function applyDayEdit(slots: Slot[], edit?: DayEdit): Slot[] {
   if (!edit) return slots;
-  const out = slots.map((s) => ({ ...s }));
+  let out = slots.map((s) => ({ ...s }));
   if (edit.shift) shiftEvening(out, edit.shift);
+  if (edit.busy) out = blockOut(out, edit.busy);
   out.forEach((slot, i) => {
     const t = edit.starts?.[slot.id];
     if (!t || t === slot.start || !boundaryOk(out, i, t)) return;
@@ -156,7 +197,17 @@ function tidy(draft: AppState, date: string): void {
   if (e.skipped && e.skipped.length === 0) delete e.skipped;
   if (e.moves && Object.keys(e.moves).length === 0) delete e.moves;
   if (e.shift !== undefined && e.shift <= 0) delete e.shift;
+  if (e.busy === undefined) delete e.busy;
   if (Object.keys(e).length === 0) delete draft.dayEdits[date];
+}
+
+/** Blocks out a time that day (a company dinner, a meeting); null gives it back. */
+export function setBusy(draft: AppState, date: string, busy: BusyWindow | null): void {
+  const e = editOf(draft, date);
+  if (busy && HHMM.test(busy.start) && HHMM.test(busy.end) && busy.start !== busy.end) {
+    e.busy = { start: busy.start, end: busy.end, label: busy.label.trim().slice(0, 60) || 'Busy' };
+  } else delete e.busy;
+  tidy(draft, date);
 }
 
 /** That day's evening starts `minutes` later (a freelance call); null or 0 puts it back. */

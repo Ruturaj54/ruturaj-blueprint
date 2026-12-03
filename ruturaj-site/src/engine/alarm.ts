@@ -1,58 +1,95 @@
 import type { AppState, Settings } from '@/lib/schema';
 import type { WakeLog } from '@/lib/records';
-import { addDays, todayISO, istMinutes } from './dates';
-import { formatClock, toMinutes } from './clock';
+import { addDays, istDateISO, istClock } from './dates';
+import { formatClock, toMinutes, dayClock } from './clock';
 import { programInfo } from './program';
 import { slotsFor } from './day-plan';
 import { todayWork } from './today-items';
 import { executionStreak } from './scoring';
 
 /**
- * The morning alarm, as rules the app and the checks share. He sets up to
- * five times (7:30 to 7:45 by default). From the first one the alarm rings
- * until he solves the sums; once he has, the rest of that morning stay quiet.
- * Opening the app more than an hour after the last alarm rings nothing: the
- * morning has gone and a late ring would only startle.
+ * The alarm, as rules the app and the checks share. He sets any times he
+ * likes (7:30 to 7:45 AM by default) and can add a one-off "in 20 minutes".
+ * Each alarm rings from its time until he solves the sums, for up to an
+ * hour; once he solves one, every other alarm from that one to an hour
+ * after he got up stays quiet (the 7:35, 7:40 and 7:45 backups). Dates are
+ * IST calendar dates: an alarm belongs to the day it rings on.
  */
 
-/** After the last alarm, how long an unsolved morning still rings. */
+/** How long an unsolved alarm keeps ringing, and how long a solved one keeps the next ones quiet. */
 export const RING_WINDOW = 60;
 
-export interface NextAlarm {
+/** One ring: the calendar date and the "HH:MM" it rings at. */
+export interface AlarmAt {
   date: string;
   time: string;
 }
 
-const sorted = (settings: Pick<Settings, 'alarmTimes'>): string[] => [...settings.alarmTimes].sort();
+/** The moment an alarm rings, in milliseconds. */
+export const alarmMs = (a: AlarmAt): number => Date.parse(`${a.date}T${a.time}:00+05:30`);
 
-/** The alarm ringing at `now`, or null: the latest time already reached, until he solves it or the window closes. */
-export function dueAlarm(settings: Pick<Settings, 'alarmTimes'>, wake: Record<string, WakeLog>, now: Date = new Date()): string | null {
-  const times = sorted(settings);
-  const first = times[0];
-  const last = times[times.length - 1];
-  if (!first || !last || wake[todayISO(now)]) return null;
-  const m = istMinutes(now);
-  if (m < toMinutes(first) || m > toMinutes(last) + RING_WINDOW) return null;
-  return times.filter((t) => toMinutes(t) <= m).pop() ?? null;
+/** Every ring from yesterday to tomorrow for these daily times, plus one-offs, oldest first. */
+function occurrences(times: readonly string[], now: Date, extra: readonly AlarmAt[]): AlarmAt[] {
+  const today = istDateISO(now);
+  const daily = [addDays(today, -1), today, addDays(today, 1)].flatMap((date) => [...times].sort().map((time) => ({ date, time })));
+  return [...daily, ...extra].sort((a, b) => alarmMs(a) - alarmMs(b));
 }
 
-/** The next alarm still to come: today's if this morning is not over, else tomorrow's first. */
-export function nextAlarm(settings: Pick<Settings, 'alarmTimes'>, wake: Record<string, WakeLog>, now: Date = new Date()): NextAlarm | null {
-  const times = sorted(settings);
-  if (!times.length) return null;
-  const today = todayISO(now);
-  const m = istMinutes(now);
-  // Before 04:00 the mission day is still yesterday, so the morning ahead is "tomorrow" either way.
-  const ahead = wake[today] || m < 4 * 60 ? undefined : times.find((t) => toMinutes(t) > m);
-  return ahead ? { date: today, time: ahead } : { date: addDays(today, 1), time: times[0] as string };
+/** True when a solved alarm covers this one: from that alarm's time to an hour after he got up. */
+export function handled(a: AlarmAt, wake: Record<string, WakeLog[]>): boolean {
+  const t = toMinutes(a.time);
+  return (wake[a.date] ?? []).some((w) => {
+    const from = toMinutes(w.alarm);
+    const up = toMinutes(w.at) + (toMinutes(w.at) < from ? 1440 : 0);
+    return from <= t && t <= up + RING_WINDOW;
+  });
 }
 
-/** Minutes from `now` until the alarm, for "rings in 7 h 20 min". */
-export function minutesUntil(alarm: NextAlarm, now: Date = new Date()): number {
-  const m = istMinutes(now);
-  const target = toMinutes(alarm.time);
-  const sameCalendarDay = alarm.date === todayISO(now) || m < 4 * 60;
-  return sameCalendarDay ? Math.max(0, target - m) : 1440 - m + target;
+/** The alarm ringing at `now`: the latest one reached in the last hour that he has not solved. */
+export function dueAlarm(
+  settings: Pick<Settings, 'alarmTimes'>,
+  wake: Record<string, WakeLog[]>,
+  now: Date = new Date(),
+  extra: readonly AlarmAt[] = [],
+): AlarmAt | null {
+  const ms = now.getTime();
+  const ringing = occurrences(settings.alarmTimes, now, extra).filter((a) => {
+    const at = alarmMs(a);
+    return at <= ms && ms <= at + RING_WINDOW * 60_000 && !handled(a, wake);
+  });
+  return ringing.pop() ?? null;
+}
+
+/** The next alarm still to come that nothing has made quiet. */
+export function nextAlarm(
+  settings: Pick<Settings, 'alarmTimes'>,
+  wake: Record<string, WakeLog[]>,
+  now: Date = new Date(),
+  extra: readonly AlarmAt[] = [],
+): AlarmAt | null {
+  const ms = now.getTime();
+  return occurrences(settings.alarmTimes, now, extra).find((a) => alarmMs(a) > ms && !handled(a, wake)) ?? null;
+}
+
+/** Every ring still to come in the next day and a half, for the phone to schedule. */
+export function upcomingAlarms(
+  settings: Pick<Settings, 'alarmTimes'>,
+  wake: Record<string, WakeLog[]>,
+  now: Date = new Date(),
+  extra: readonly AlarmAt[] = [],
+): AlarmAt[] {
+  const ms = now.getTime();
+  return occurrences(settings.alarmTimes, now, extra).filter((a) => alarmMs(a) > ms && alarmMs(a) - ms <= 36 * 3_600_000 && !handled(a, wake));
+}
+
+/** Whole minutes from `now` until the alarm, for "rings in 7 h 20 min". */
+export const minutesUntil = (alarm: AlarmAt, now: Date = new Date()): number =>
+  Math.max(0, Math.ceil((alarmMs(alarm) - now.getTime()) / 60_000));
+
+/** A one-off alarm `minutes` from now, to the nearest minute. */
+export function alarmIn(minutes: number, now: Date = new Date()): AlarmAt {
+  const at = new Date(Math.round((now.getTime() + minutes * 60_000) / 60_000) * 60_000);
+  return { date: istDateISO(at), time: istClock(at) };
 }
 
 /* ---------- the sums ------------------------------------------------------------- */
@@ -84,35 +121,45 @@ export function makePuzzle(rand: () => number = Math.random): Puzzle {
 /* ---------- what he hears ---------------------------------------------------------- */
 
 /** Our own lines, no quotes from anyone: short enough to hear once and remember. */
-const WAKE_CLOSERS = [
+const CLOSERS = [
   'You did the hardest part already. You got up.',
-  'This is how the switch gets built: one morning at a time.',
+  'This is how the switch gets built: one promise kept at a time.',
   'Up on time. The people moving ahead start exactly like this.',
   'Water, shoes, out the door. Go.',
   'Same promise as yesterday. Keep it.',
 ];
 
-const dayIndex = (date: string): number => Number(date.replace(/-/g, '')) % WAKE_CLOSERS.length;
+const dayIndex = (date: string): number => Number(date.replace(/-/g, '')) % CLOSERS.length;
 
 /** A title as it should sound: "Python Fundamentals Part 3 (6)" without the module number. */
 const spoken = (title: string): string => title.replace(/\s*\(\d+\)\s*$/, '');
+
+const greeting = (at: string): string => {
+  const m = toMinutes(at);
+  return m < 12 * 60 ? 'Good morning' : m < 17 * 60 ? 'Good afternoon' : 'Good evening';
+};
 
 /** The line he hears when he taps "I've woken up": the real day, nothing invented. */
 export function wakeLine(state: AppState, date: string, at: string): string {
   const name = state.settings.name || 'Ruturaj';
   const info = programInfo(state, date);
+  const live = info.started && !info.upcoming;
   const slots = slotsFor(state, date);
-  const run = slots.find((s) => s.kind === 'move');
-  const block1 = slots.find((s) => s.kind === 'study' && s.capacity > 0 && s.study !== 'office');
   const first = todayWork(state, date).items.find((i) => i.kind !== 'recall');
-  const day = info.started && !info.upcoming ? `Day ${info.day}. ` : '';
-  const streak = info.started && !info.upcoming ? executionStreak(state, date) : 0;
-  const parts = [
-    `Good morning, ${name}. You're up at ${formatClock(at)}.`,
-    `${day}${run ? `Run at ${formatClock(run.start)}` : 'Move first'}${block1 ? `, then block one at ${formatClock(block1.start)}` : ''}${first ? `: ${spoken(first.title)}` : ''}.`,
-    streak >= 2 ? `${streak} days in a row. Make it ${streak + 1}.` : '',
-    WAKE_CLOSERS[dayIndex(date)] ?? '',
-  ];
+  const parts = [`${greeting(at)}, ${name}. You're up at ${formatClock(at)}.`];
+  if (toMinutes(at) < 12 * 60) {
+    const run = slots.find((s) => s.kind === 'move');
+    const block1 = slots.find((s) => s.kind === 'study' && s.capacity > 0 && s.study !== 'office');
+    parts.push(
+      `${live ? `Day ${info.day}. ` : ''}${run ? `Run at ${formatClock(run.start)}` : 'Move first'}${block1 ? `, then block one at ${formatClock(block1.start)}` : ''}${first ? `: ${spoken(first.title)}` : ''}.`,
+    );
+  } else {
+    const next = slots.find((s) => s.kind !== 'sleep' && dayClock(s.start) >= dayClock(at));
+    if (next) parts.push(`Next: ${next.label.split(' — ')[0]} at ${formatClock(next.start)}.`);
+  }
+  const streak = live ? executionStreak(state, date) : 0;
+  if (streak >= 2) parts.push(`${streak} days in a row. Make it ${streak + 1}.`);
+  parts.push(CLOSERS[dayIndex(date)] ?? '');
   return parts.filter(Boolean).join(' ');
 }
 
@@ -125,7 +172,8 @@ export function bellLine(state: AppState, date: string): string | null {
   return `It's ${formatClock(block1.start)}. Block one${first ? `: ${spoken(first.title)}` : ''}. Phone in the other room. Let's go.`;
 }
 
-/** Records the morning: when he solved it, which alarm rang, how many sums. */
-export function logWake(draft: AppState, date: string, at: string, alarm: string, puzzles: number): void {
-  draft.wake[date] = { at, alarm, puzzles };
+/** Records the alarm he got up to: when he solved it and how many sums. */
+export function logWake(draft: AppState, alarm: AlarmAt, at: string, puzzles: number): void {
+  const list = (draft.wake[alarm.date] ??= []);
+  list.push({ at, alarm: alarm.time, puzzles });
 }

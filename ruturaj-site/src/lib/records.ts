@@ -62,9 +62,17 @@ export interface DayEdit {
   moves?: Record<string, string>;
   /** Minutes the evening moves later that day (a freelance call): block 1 and everything after it. */
   shift?: number;
+  /** A time blocked out that day (a company dinner, a meeting): nothing is placed in it. */
+  busy?: BusyWindow;
 }
 
-/** A morning he got up to the alarm: when he solved it, which alarm rang, how many sums. */
+export interface BusyWindow {
+  start: string;
+  end: string;
+  label: string;
+}
+
+/** An alarm he got up to: when he solved it, which alarm rang, how many sums. Kept by the alarm's date. */
 export interface WakeLog {
   at: string;
   alarm: string;

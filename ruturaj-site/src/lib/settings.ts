@@ -66,12 +66,14 @@ export interface Settings {
   deepWorkMinutes: number;
   dsaTargetPerDay: number;
   /* alarm (bedside mode) */
-  /** Morning alarms, "HH:MM" IST, up to five; once he solves the puzzle the rest of that morning stay quiet. */
+  /** Alarms, "HH:MM" IST, any time of day, up to eight; once he solves one, the others in the next hour stay quiet. */
   alarmTimes: string[];
   /** Sums to solve before a ringing alarm stops, 1 to 5. */
   alarmPuzzles: number;
   /** Spoken lines when he is up, and at the start of block 1. */
   alarmVoice: boolean;
+  /** The voice he picked for them, by name; empty for the best female voice the phone has. */
+  alarmVoiceName: string;
   /** A chime and one spoken line when block 1 starts, if the app is open. */
   studyBell: boolean;
   /* appearance */
@@ -118,12 +120,13 @@ export const DEFAULT_SETTINGS: Settings = {
   alarmTimes: ['07:30', '07:35', '07:40', '07:45'],
   alarmPuzzles: 3,
   alarmVoice: true,
+  alarmVoiceName: '',
   studyBell: true,
   theme: 'light',
 };
 
 /** At most this many morning alarms. */
-export const MAX_ALARMS = 5;
+export const MAX_ALARMS = 8;
 
 /** Preferences that survive a timetable migration or an epoch change. */
-export const PREFERENCE_KEYS = ['emailEnabled', 'dsaTargetPerDay', 'deepWorkMinutes', 'name', 'theme', 'walkTargetKm', 'twoYearMark', 'storiesFrom', 'alarmTimes', 'alarmPuzzles', 'alarmVoice', 'studyBell'] as const;
+export const PREFERENCE_KEYS = ['emailEnabled', 'dsaTargetPerDay', 'deepWorkMinutes', 'name', 'theme', 'walkTargetKm', 'twoYearMark', 'storiesFrom', 'alarmTimes', 'alarmPuzzles', 'alarmVoice', 'alarmVoiceName', 'studyBell'] as const;

@@ -40,7 +40,7 @@ export { buildPlan } from '@/engine/planner';
 export { todayWork, amazonSlotItems, generalSlotItems, dayModeFor } from '@/engine/today-items';
 export { scheduleFor, slotsFor, usualSlotsFor } from '@/engine/day-plan';
 export { focusQueue, focusElapsed, startFocus, pauseFocus, extendFocus, endFocus, completeFocusItem } from '@/engine/focus';
-export { dayEditFor, applyDayEdit, boundaryOk, setBlockStart, setSkipped, moveItem, resetDay, setEveningShift, shiftFrom, TOMORROW } from '@/engine/day-edit';
+export { dayEditFor, applyDayEdit, boundaryOk, setBlockStart, setSkipped, moveItem, resetDay, setEveningShift, shiftFrom, setBusy, TOMORROW } from '@/engine/day-edit';
 export { dayScore, plannedHits, dayExtras, executionStreak } from '@/engine/scoring';
 export { buildPraise } from '@/engine/praise';
 export { dsaTotals, dsaStreak } from '@/engine/dsa';
@@ -55,5 +55,7 @@ export { extrasFor, tickExtra, roleMinutesOn, sheetMinutesOn, STORY_MINUTES } fr
 export { DESIGN_TOPICS, designTopic } from '@/data/system-design';
 export { switchPlan, switchPhases, switchLine, setSwitchStep, switchForecast, designForecast, storiesBefore, APPLY_DAYS } from '@/engine/switch-plan';
 export { SHEET, sheetCandidates, sheetProgress, sheetCoreDate, sheetTopic, sheetPart } from '@/engine/dsa-sheet';
-export { dueAlarm, nextAlarm, minutesUntil, makePuzzle, wakeLine, bellLine, logWake, RING_WINDOW } from '@/engine/alarm';
+export { dueAlarm, nextAlarm, upcomingAlarms, minutesUntil, alarmIn, handled, makePuzzle, wakeLine, bellLine, logWake, RING_WINDOW } from '@/engine/alarm';
+export { pickVoice, voiceScore } from '@/engine/voice';
+export { ONE_OFFS, pendingOneOffs, applyOneOffs } from '@/lib/one-off';
 export { EPOCH_DAY1 } from '@/lib/schema';

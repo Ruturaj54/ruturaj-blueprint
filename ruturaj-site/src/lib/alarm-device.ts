@@ -1,15 +1,15 @@
-import { alarmSoundUrl, chimeSoundUrl } from './alarm-sound';
+import { alarmSoundUrl, alarmSamples, chimeSoundUrl, keepAliveUrl, RATE } from './alarm-sound';
 
 /**
- * What the phone itself has to do for the alarm: play the ring through the
- * media channel, keep the screen awake, speak a line. A web app cannot ring
- * while the phone is locked, so bedside mode keeps the page open on the
- * charger: the ring then plays even with the Silent switch on or a Focus
- * active, at the media volume.
- *
- * Browsers only let a page start sound inside a tap, so arming starts the
- * ring at once, muted, looping all night; at the alarm time it is simply
- * unmuted. No tap is needed in the morning.
+ * What the phone itself does for the alarm. A web app cannot ring a locked
+ * phone on its own, so arming (a tap) sets up three things that keep going:
+ *  - a 25 Hz keep-alive no one can hear, so the page's audio never stops;
+ *  - the ring, playing muted in a loop, unmuted at the alarm by the page;
+ *  - the same ring scheduled on the audio clock for the exact alarm time,
+ *    which starts even if the page's timers are asleep.
+ * All of it plays as media, at the media volume, so the Silent switch and a
+ * Focus do not stop it. The lock-screen pause button restarts it: only the
+ * sums stop the ring.
  */
 
 type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
@@ -18,57 +18,183 @@ interface WakeLockSentinelLike {
   release: () => Promise<void>;
   addEventListener?: (type: 'release', cb: () => void) => void;
 }
+type AudioCtor = typeof AudioContext;
 
-/** Safari 17+: Web Audio and media ignore the Silent switch in a playback session. */
 function playbackSession(): void {
   const session = (navigator as AudioSessionNavigator).audioSession;
   if (session) session.type = 'playback';
 }
 
+let keep: HTMLAudioElement | null = null;
 let ring: HTMLAudioElement | null = null;
+let ctx: AudioContext | null = null;
+let buffer: AudioBuffer | null = null;
+let scheduled: Array<{ at: number; node: AudioBufferSourceNode }> = [];
+let live: AudioBufferSourceNode | null = null;
+let ringing = false;
+let armed = false;
 
-/** Must run inside a tap. Starts the ring muted and looping; false when the browser refused. */
-export async function armRing(): Promise<boolean> {
+const media = (): MediaSession | undefined => (typeof navigator !== 'undefined' ? navigator.mediaSession : undefined);
+
+function audioContext(): AudioContext | null {
+  if (ctx) return ctx;
+  const Ctor = (window.AudioContext ?? (window as Window & { webkitAudioContext?: AudioCtor }).webkitAudioContext) as AudioCtor | undefined;
+  if (!Ctor) return null;
+  ctx = new Ctor();
+  return ctx;
+}
+
+function ringBuffer(c: AudioContext): AudioBuffer {
+  if (buffer) return buffer;
+  const samples = alarmSamples();
+  buffer = c.createBuffer(1, samples.length, RATE);
+  buffer.getChannelData(0).set(samples);
+  return buffer;
+}
+
+function sourceAt(c: AudioContext, when: number): AudioBufferSourceNode {
+  const node = c.createBufferSource();
+  node.buffer = ringBuffer(c);
+  node.loop = true;
+  node.connect(c.destination);
+  node.start(when);
+  return node;
+}
+
+/** Puts the ring on the audio clock for each time, replacing any earlier schedule. */
+export function scheduleRings(times: number[]): void {
+  scheduled.forEach((s) => s.node.stop());
+  scheduled = [];
+  const c = ctx;
+  if (!c) return;
+  const now = Date.now();
+  for (const at of times) {
+    const delay = (at - now) / 1000;
+    if (delay > 0 && delay < 36 * 3600) scheduled.push({ at, node: sourceAt(c, c.currentTime + delay) });
+  }
+}
+
+/** Whatever paused it (the lock-screen button, a call ending), the ring comes back while it should ring. */
+function resume(): void {
+  if (!armed) return;
+  void keep?.play().catch(() => undefined);
+  // Muted until the alarm, but kept playing so the morning needs no tap.
+  if (!ringing && ring?.paused) void ring.play().catch(() => undefined);
+  if (ringing) {
+    if (ring?.paused) void ring.play().catch(() => webRingNow());
+    if (ring?.paused) webRingNow();
+  }
+  const ms = media();
+  if (ms) ms.playbackState = 'playing';
+}
+
+function lockScreen(title: string): void {
+  const ms = media();
+  if (!ms) return;
+  if (typeof MediaMetadata !== 'undefined') ms.metadata = new MediaMetadata({ title, artist: 'Ruturaj Blueprint', album: 'Solve the sums to stop it' });
+  for (const action of ['pause', 'stop'] as const) {
+    try {
+      ms.setActionHandler(action, armed ? resume : null);
+    } catch {
+      /* not offered on this phone */
+    }
+  }
+  for (const action of ['seekbackward', 'seekforward', 'previoustrack', 'nexttrack', 'seekto'] as const) {
+    try {
+      ms.setActionHandler(action, null);
+    } catch {
+      /* not offered on this phone */
+    }
+  }
+  ms.playbackState = armed ? 'playing' : 'none';
+}
+
+/** Must run inside a tap. True when the phone started the sound. */
+export async function armDevice(times: number[]): Promise<boolean> {
   playbackSession();
+  armed = true;
+  ringing = false;
+  keep ??= new Audio();
+  keep.src = keepAliveUrl();
+  keep.loop = true;
   ring ??= new Audio();
   ring.src = alarmSoundUrl();
   ring.loop = true;
   ring.muted = true;
-  ring.preload = 'auto';
-  try {
-    await ring.play();
-    return true;
-  } catch {
-    return false;
+  for (const el of [keep, ring]) el.onpause = () => window.setTimeout(resume, 150);
+  const keepOk = await keep.play().then(() => true, () => false);
+  const ringOk = await ring.play().then(() => true, () => false);
+  const c = audioContext();
+  if (c) {
+    await c.resume().catch(() => undefined);
+    scheduleRings(times);
   }
+  lockScreen('Alarm armed');
+  return keepOk || ringOk;
 }
 
-/** Unmutes the ring from the top; plays again if something paused it in the night. */
-export function soundRing(): void {
-  if (!ring) return;
-  ring.muted = false;
-  ring.currentTime = 0;
-  if (ring.paused) void ring.play().catch(() => undefined);
+/** Plays the ring through Web Audio now, if the page's own ring could not start. */
+function webRingNow(): void {
+  const c = ctx;
+  if (!c || live) return;
+  void c.resume().catch(() => undefined);
+  live = sourceAt(c, c.currentTime);
 }
 
-/** Back to silent, still armed (between the sums and the wake-up tap). */
-export function muteRing(): void {
+/** The alarm is due: the page's ring takes over from the scheduled one, loud, from the top. */
+export function startRinging(): void {
+  ringing = true;
+  if (ring) {
+    ring.muted = false;
+    ring.currentTime = 0;
+    if (ring.paused) void ring.play().catch(() => webRingNow());
+  }
+  const pageRing = Boolean(ring && !ring.paused);
+  // Only one ring at a time: the audio-clock copy stops once the page's own is playing.
+  if (pageRing) {
+    const now = Date.now();
+    scheduled.filter((s) => s.at <= now + 1000).forEach((s) => s.node.stop());
+    scheduled = scheduled.filter((s) => s.at > now + 1000);
+  } else webRingNow();
+  lockScreen('Alarm · solve the sums to stop it');
+}
+
+/** Called every second while ringing: nothing but the sums may silence it. */
+export function keepRinging(): void {
+  if (ringing) resume();
+}
+
+/** The sums are solved: quiet, still armed until he taps "I've woken up". */
+export function silence(): void {
+  ringing = false;
   if (ring) ring.muted = true;
+  live?.stop();
+  live = null;
+  const now = Date.now();
+  scheduled.filter((s) => s.at <= now + 60 * 60_000).forEach((s) => s.node.stop());
+  scheduled = scheduled.filter((s) => s.at > now + 60 * 60_000);
 }
 
-export function stopRing(): void {
-  if (!ring) return;
-  ring.pause();
-  ring.muted = true;
+export function disarmDevice(): void {
+  armed = false;
+  ringing = false;
+  silence();
+  scheduleRings([]);
+  for (const el of [keep, ring]) {
+    if (!el) continue;
+    el.onpause = null;
+    el.pause();
+  }
+  void ctx?.suspend().catch(() => undefined);
+  lockScreen('');
+  const ms = media();
+  if (ms) ms.metadata = null;
 }
 
-export const ringPlaying = (): boolean => Boolean(ring && !ring.paused && !ring.muted);
-
-/** A few seconds of the real ring, from a tap, to check the volume tonight. */
+/** A few seconds of the real ring, from a tap, at the volume the alarm will use. */
 export async function testRing(seconds = 6): Promise<void> {
   playbackSession();
   const probe = new Audio(alarmSoundUrl());
-  probe.currentTime = 9;
   await probe.play().catch(() => undefined);
   window.setTimeout(() => probe.pause(), seconds * 1000);
 }
@@ -83,15 +209,15 @@ export function unlockChime(): void {
   playbackSession();
   chime = new Audio(chimeSoundUrl());
   chime.muted = true;
-  void chime
-    .play()
-    .then(() => {
+  void chime.play().then(
+    () => {
       chime?.pause();
       if (chime) chime.muted = false;
-    })
-    .catch(() => {
+    },
+    () => {
       chime = null;
-    });
+    },
+  );
 }
 
 export function playChime(): boolean {
@@ -99,23 +225,6 @@ export function playChime(): boolean {
   chime.currentTime = 0;
   chime.muted = false;
   void chime.play().catch(() => undefined);
-  return true;
-}
-
-/* ---------- the voice ---------------------------------------------------------------- */
-
-/** Speaks a line in an Indian English voice where the phone has one. False when the phone cannot speak. */
-export function speak(text: string): boolean {
-  const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
-  if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return false;
-  synth.cancel();
-  const line = new SpeechSynthesisUtterance(text);
-  const voices = synth.getVoices();
-  const pick = voices.find((v) => v.lang === 'en-IN') ?? voices.find((v) => v.lang.startsWith('en-GB')) ?? voices.find((v) => v.lang.startsWith('en'));
-  if (pick) line.voice = pick;
-  line.lang = pick?.lang ?? 'en-IN';
-  line.rate = 0.98;
-  synth.speak(line);
   return true;
 }
 
@@ -138,9 +247,9 @@ async function acquire(): Promise<boolean> {
   }
 }
 
-/** Coming back to the app takes the lock again; the phone drops it whenever the page is hidden. */
 function onVisible(): void {
   if (wantAwake && document.visibilityState === 'visible' && !lock) void acquire();
+  if (document.visibilityState === 'visible') resume();
 }
 
 /** Keeps the screen on while armed. False when this phone does not allow it. */

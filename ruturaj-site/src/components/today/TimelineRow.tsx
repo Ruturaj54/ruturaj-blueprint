@@ -44,6 +44,24 @@ export function TimelineRow({
   const Icon = kind.icon;
   const pct = slot.capacity > 0 ? (slot.used / slot.capacity) * 100 : 0;
 
+  const hasMeta = now || slot.skipped || slot.edited || holdsWork;
+  const meta = hasMeta ? (
+    <>
+      {now && <Chip tone="accent">Now</Chip>}
+      {slot.skipped && <Chip>Skipped today</Chip>}
+      {slot.edited && !slot.skipped && (
+        <span className="inline-flex shrink-0 text-accent" title="Changed for this day">
+          <PencilLine size={13} />
+        </span>
+      )}
+      {holdsWork && (
+        <span className={cn('tnum shrink-0 font-mono text-[11px]', over ? 'text-warn' : 'text-faint')}>
+          {slot.capacity > 0 ? `${formatHM(slot.used)}/${formatHM(slot.capacity)}` : formatHM(slot.used)}
+        </span>
+      )}
+    </>
+  ) : null;
+
   return (
     // The outer layer enters with the stagger; the inner one keeps a past row dimmed.
     <motion.div variants={rowItem}>
@@ -81,22 +99,15 @@ export function TimelineRow({
               aria-expanded={open}
               className="flex min-h-[44px] w-full items-center gap-2 rounded-[12px] px-3 py-2.5 text-left hover:bg-raised/60"
             >
-              <Icon size={15} className={cn('shrink-0', kind.text)} />
-              <p className={cn('min-w-0 flex-1 text-[14px] leading-snug', slot.skipped ? 'text-faint line-through' : 'text-fg', (study || now) && 'font-medium')}>
-                {slot.label}
-              </p>
-              {now && <Chip tone="accent">Now</Chip>}
-              {slot.skipped && <Chip>Skipped today</Chip>}
-              {slot.edited && !slot.skipped && (
-                <span className="inline-flex shrink-0 text-accent" title="Changed for this day">
-                  <PencilLine size={13} />
+              <Icon size={15} className={cn('shrink-0 self-start mt-[3px]', kind.text)} />
+              <span className="min-w-0 flex-1">
+                <span className={cn('block text-[14px] leading-snug', slot.skipped ? 'text-faint line-through' : 'text-fg', (study || now) && 'font-medium')}>
+                  {slot.label}
                 </span>
-              )}
-              {holdsWork && (
-                <span className={cn('tnum shrink-0 font-mono text-[11px]', over ? 'text-warn' : 'text-faint')}>
-                  {slot.capacity > 0 ? `${formatHM(slot.used)}/${formatHM(slot.capacity)}` : formatHM(slot.used)}
-                </span>
-              )}
+                {/* On a phone the chips sit under the title, so the title keeps the width. */}
+                {meta && <span className="mt-1 flex flex-wrap items-center gap-1.5 sm:hidden">{meta}</span>}
+              </span>
+              {meta && <span className="hidden shrink-0 items-center gap-2 sm:flex">{meta}</span>}
               <motion.span animate={{ rotate: open ? 180 : 0 }} transition={reduce ? { duration: 0 } : spring} className="shrink-0 text-faint">
                 <ChevronDown size={14} />
               </motion.span>

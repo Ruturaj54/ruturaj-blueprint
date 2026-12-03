@@ -37,11 +37,12 @@ var DEFAULT_SETTINGS = {
   alarmTimes: ["07:30", "07:35", "07:40", "07:45"],
   alarmPuzzles: 3,
   alarmVoice: true,
+  alarmVoiceName: "",
   studyBell: true,
   theme: "light"
 };
-var MAX_ALARMS = 5;
-var PREFERENCE_KEYS = ["emailEnabled", "dsaTargetPerDay", "deepWorkMinutes", "name", "theme", "walkTargetKm", "twoYearMark", "storiesFrom", "alarmTimes", "alarmPuzzles", "alarmVoice", "studyBell"];
+var MAX_ALARMS = 8;
+var PREFERENCE_KEYS = ["emailEnabled", "dsaTargetPerDay", "deepWorkMinutes", "name", "theme", "walkTargetKm", "twoYearMark", "storiesFrom", "alarmTimes", "alarmPuzzles", "alarmVoice", "alarmVoiceName", "studyBell"];
 
 // src/lib/schema.ts
 var STATE_VERSION = 3;
@@ -80,6 +81,7 @@ function defaultState() {
     activity: {},
     dayEdits: {},
     wake: {},
+    applied: [],
     switchSteps: {},
     work: [],
     applications: [],
@@ -113,24 +115,32 @@ function parseDayEdits(raw) {
     const moves = strMap(v.moves, (t2) => ID.test(t2));
     const skipped = Array.isArray(v.skipped) ? v.skipped.filter((x) => typeof x === "string" && ID.test(x)) : [];
     const shift = typeof v.shift === "number" && Number.isInteger(v.shift) && v.shift > 0 && v.shift <= 180 && v.shift % 15 === 0 ? v.shift : 0;
+    const b = isObj(v.busy) ? v.busy : null;
+    const busy = b && typeof b.start === "string" && HHMM.test(b.start) && typeof b.end === "string" && HHMM.test(b.end) && b.start !== b.end ? { start: b.start, end: b.end, label: typeof b.label === "string" && b.label.trim() ? b.label.trim().slice(0, 60) : "Busy" } : null;
     const edit = {
       ...starts ? { starts } : {},
       ...moves ? { moves } : {},
       ...skipped.length ? { skipped } : {},
-      ...shift ? { shift } : {}
+      ...shift ? { shift } : {},
+      ...busy ? { busy } : {}
     };
     if (Object.keys(edit).length) out[date] = edit;
   }
   return out;
 }
+function wakeEntry(v) {
+  if (!isObj(v) || typeof v.at !== "string" || !HHMM.test(v.at)) return null;
+  const alarm = typeof v.alarm === "string" && HHMM.test(v.alarm) ? v.alarm : v.at;
+  const puzzles = typeof v.puzzles === "number" && Number.isFinite(v.puzzles) ? Math.min(5, Math.max(0, Math.round(v.puzzles))) : 0;
+  return { at: v.at, alarm, puzzles };
+}
 function parseWake(raw) {
   const out = {};
   if (!isObj(raw)) return out;
   for (const [date, v] of Object.entries(raw)) {
-    if (!ISO.test(date) || !isObj(v) || typeof v.at !== "string" || !HHMM.test(v.at)) continue;
-    const alarm = typeof v.alarm === "string" && HHMM.test(v.alarm) ? v.alarm : v.at;
-    const puzzles = typeof v.puzzles === "number" && Number.isFinite(v.puzzles) ? Math.min(5, Math.max(0, Math.round(v.puzzles))) : 0;
-    out[date] = { at: v.at, alarm, puzzles };
+    if (!ISO.test(date)) continue;
+    const list = (Array.isArray(v) ? v : [v]).map(wakeEntry).filter((w) => w !== null).slice(0, 12);
+    if (list.length) out[date] = list;
   }
   return out;
 }
@@ -362,6 +372,7 @@ function parseState(raw) {
     activity: parseActivity(raw.activity),
     dayEdits: parseDayEdits(raw.dayEdits),
     wake: parseWake(raw.wake),
+    applied: strings(raw.applied).slice(0, 200),
     ...parseFocus(raw.focus) ? { focus: parseFocus(raw.focus) } : {},
     switchSteps: Object.fromEntries(
       Object.entries(rec(raw.switchSteps)).filter((e) => Boolean(iso(e[1])))
@@ -396,6 +407,10 @@ function formatISO(d) {
 }
 function todayISO(now = /* @__PURE__ */ new Date()) {
   const shifted = new Date(now.getTime() + IST_OFFSET_MINUTES * 6e4 - DAY_START_HOUR * 36e5);
+  return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(shifted.getUTCDate())}`;
+}
+function istDateISO(now = /* @__PURE__ */ new Date()) {
+  const shifted = new Date(now.getTime() + IST_OFFSET_MINUTES * 6e4);
   return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(shifted.getUTCDate())}`;
 }
 function istClock(now = /* @__PURE__ */ new Date()) {
@@ -472,6 +487,7 @@ function keepRecords(fresh, from) {
   fresh.applications = from.applications;
   fresh.switchSteps = from.switchSteps;
   fresh.wake = from.wake;
+  fresh.applied = from.applied;
 }
 var hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 var minutesOf = (t2, fallback) => {
@@ -6539,7 +6555,7 @@ var canTarget = (slot) => TARGETS.has(slot.kind) && slot.study !== "office" && !
 function dayEditFor(state, date) {
   const e = state.dayEdits[date];
   if (!e) return void 0;
-  const any = Object.keys(e.starts ?? {}).length > 0 || (e.skipped?.length ?? 0) > 0 || Object.keys(e.moves ?? {}).length > 0 || (e.shift ?? 0) > 0;
+  const any = Object.keys(e.starts ?? {}).length > 0 || (e.skipped?.length ?? 0) > 0 || Object.keys(e.moves ?? {}).length > 0 || (e.shift ?? 0) > 0 || Boolean(e.busy);
   return any ? e : void 0;
 }
 var EVENING_FROM = dayClock("17:00");
@@ -6575,13 +6591,44 @@ function boundaryOk(slots, i, t2) {
     return left >= MIN_BLOCK && left <= blockMinutes(slot.start, slot.end) + forwardMinutes(t2, slot.start);
   }
   const into = forwardMinutes(prev.start, t2);
-  const span = forwardMinutes(prev.start, slot.end);
-  return into >= MIN_BLOCK && span - into >= MIN_BLOCK;
+  const span2 = forwardMinutes(prev.start, slot.end);
+  return into >= MIN_BLOCK && span2 - into >= MIN_BLOCK;
+}
+function span(s) {
+  const a = dayClock(s.start);
+  const b = dayClock(s.end);
+  return [a, b <= a ? b + 1440 : b];
+}
+function blockOut(slots, busy) {
+  const from = dayClock(busy.start);
+  const to = dayClock(busy.end) > from ? dayClock(busy.end) : dayClock(busy.end) + 1440;
+  const out = [];
+  for (const s of slots) {
+    const [a, b] = span(s);
+    if (b <= from || a >= to) out.push(s);
+    else if (a < from && b > to) out.push({ ...s, end: busy.start, edited: true }, { ...s, id: `${s.id}~2`, start: busy.end, items: [], used: 0, edited: true });
+    else if (a < from) out.push({ ...s, end: busy.start, edited: true });
+    else if (b > to) out.push({ ...s, start: busy.end, edited: true });
+  }
+  out.push({
+    id: "busy",
+    label: busy.label,
+    kind: "free",
+    start: busy.start,
+    end: busy.end,
+    capacity: 0,
+    items: [],
+    used: 0,
+    note: "Blocked out for this day. The plan works around it; what no longer fits continues tomorrow.",
+    edited: true
+  });
+  return out.sort((x, y) => span(x)[0] - span(y)[0]);
 }
 function applyDayEdit(slots, edit) {
   if (!edit) return slots;
-  const out = slots.map((s) => ({ ...s }));
+  let out = slots.map((s) => ({ ...s }));
   if (edit.shift) shiftEvening(out, edit.shift);
+  if (edit.busy) out = blockOut(out, edit.busy);
   out.forEach((slot, i) => {
     const t2 = edit.starts?.[slot.id];
     if (!t2 || t2 === slot.start || !boundaryOk(out, i, t2)) return;
@@ -6627,7 +6674,15 @@ function tidy(draft, date) {
   if (e.skipped && e.skipped.length === 0) delete e.skipped;
   if (e.moves && Object.keys(e.moves).length === 0) delete e.moves;
   if (e.shift !== void 0 && e.shift <= 0) delete e.shift;
+  if (e.busy === void 0) delete e.busy;
   if (Object.keys(e).length === 0) delete draft.dayEdits[date];
+}
+function setBusy(draft, date, busy) {
+  const e = editOf(draft, date);
+  if (busy && HHMM3.test(busy.start) && HHMM3.test(busy.end) && busy.start !== busy.end) {
+    e.busy = { start: busy.start, end: busy.end, label: busy.label.trim().slice(0, 60) || "Busy" };
+  } else delete e.busy;
+  tidy(draft, date);
 }
 function setEveningShift(draft, date, minutes) {
   const e = editOf(draft, date);
@@ -11215,13 +11270,13 @@ function switchPhases(state, today) {
   const buildFrom = begun < pack ? begun : addDays(pack, -1);
   const applyTo = addDays(mark, APPLY_DAYS - 1);
   const target = TARGET_DATE > applyTo ? TARGET_DATE : addDays(applyTo, 14);
-  const span = {
+  const span2 = {
     build: [buildFrom, addDays(pack, -1)],
     package: [pack, addDays(mark, -1)],
     apply: [mark, applyTo],
     interview: [addDays(applyTo, 1), target]
   };
-  return Object.keys(PHASE_COPY).map((id) => ({ id, from: span[id][0], to: span[id][1], ...PHASE_COPY[id] }));
+  return Object.keys(PHASE_COPY).map((id) => ({ id, from: span2[id][0], to: span2[id][1], ...PHASE_COPY[id] }));
 }
 function switchPlan(state, today) {
   const phases = switchPhases(state, today);
@@ -11315,29 +11370,40 @@ function designForecast(state, today, courses = courseProgress(state, dayForDate
 
 // src/engine/alarm.ts
 var RING_WINDOW = 60;
-var sorted = (settings) => [...settings.alarmTimes].sort();
-function dueAlarm(settings, wake, now = /* @__PURE__ */ new Date()) {
-  const times = sorted(settings);
-  const first = times[0];
-  const last = times[times.length - 1];
-  if (!first || !last || wake[todayISO(now)]) return null;
-  const m = istMinutes(now);
-  if (m < toMinutes(first) || m > toMinutes(last) + RING_WINDOW) return null;
-  return times.filter((t2) => toMinutes(t2) <= m).pop() ?? null;
+var alarmMs = (a) => Date.parse(`${a.date}T${a.time}:00+05:30`);
+function occurrences(times, now, extra) {
+  const today = istDateISO(now);
+  const daily = [addDays(today, -1), today, addDays(today, 1)].flatMap((date) => [...times].sort().map((time) => ({ date, time })));
+  return [...daily, ...extra].sort((a, b) => alarmMs(a) - alarmMs(b));
 }
-function nextAlarm(settings, wake, now = /* @__PURE__ */ new Date()) {
-  const times = sorted(settings);
-  if (!times.length) return null;
-  const today = todayISO(now);
-  const m = istMinutes(now);
-  const ahead = wake[today] || m < 4 * 60 ? void 0 : times.find((t2) => toMinutes(t2) > m);
-  return ahead ? { date: today, time: ahead } : { date: addDays(today, 1), time: times[0] };
+function handled(a, wake) {
+  const t2 = toMinutes(a.time);
+  return (wake[a.date] ?? []).some((w) => {
+    const from = toMinutes(w.alarm);
+    const up = toMinutes(w.at) + (toMinutes(w.at) < from ? 1440 : 0);
+    return from <= t2 && t2 <= up + RING_WINDOW;
+  });
 }
-function minutesUntil(alarm, now = /* @__PURE__ */ new Date()) {
-  const m = istMinutes(now);
-  const target = toMinutes(alarm.time);
-  const sameCalendarDay = alarm.date === todayISO(now) || m < 4 * 60;
-  return sameCalendarDay ? Math.max(0, target - m) : 1440 - m + target;
+function dueAlarm(settings, wake, now = /* @__PURE__ */ new Date(), extra = []) {
+  const ms = now.getTime();
+  const ringing = occurrences(settings.alarmTimes, now, extra).filter((a) => {
+    const at = alarmMs(a);
+    return at <= ms && ms <= at + RING_WINDOW * 6e4 && !handled(a, wake);
+  });
+  return ringing.pop() ?? null;
+}
+function nextAlarm(settings, wake, now = /* @__PURE__ */ new Date(), extra = []) {
+  const ms = now.getTime();
+  return occurrences(settings.alarmTimes, now, extra).find((a) => alarmMs(a) > ms && !handled(a, wake)) ?? null;
+}
+function upcomingAlarms(settings, wake, now = /* @__PURE__ */ new Date(), extra = []) {
+  const ms = now.getTime();
+  return occurrences(settings.alarmTimes, now, extra).filter((a) => alarmMs(a) > ms && alarmMs(a) - ms <= 36 * 36e5 && !handled(a, wake));
+}
+var minutesUntil = (alarm, now = /* @__PURE__ */ new Date()) => Math.max(0, Math.ceil((alarmMs(alarm) - now.getTime()) / 6e4));
+function alarmIn(minutes, now = /* @__PURE__ */ new Date()) {
+  const at = new Date(Math.round((now.getTime() + minutes * 6e4) / 6e4) * 6e4);
+  return { date: istDateISO(at), time: istClock(at) };
 }
 function makePuzzle(rand = Math.random) {
   const int = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
@@ -11356,30 +11422,39 @@ function makePuzzle(rand = Math.random) {
   const b = int(6, 14);
   return { text: `${a} \xD7 ${b}`, answer: a * b };
 }
-var WAKE_CLOSERS = [
+var CLOSERS = [
   "You did the hardest part already. You got up.",
-  "This is how the switch gets built: one morning at a time.",
+  "This is how the switch gets built: one promise kept at a time.",
   "Up on time. The people moving ahead start exactly like this.",
   "Water, shoes, out the door. Go.",
   "Same promise as yesterday. Keep it."
 ];
-var dayIndex2 = (date) => Number(date.replace(/-/g, "")) % WAKE_CLOSERS.length;
+var dayIndex2 = (date) => Number(date.replace(/-/g, "")) % CLOSERS.length;
 var spoken = (title) => title.replace(/\s*\(\d+\)\s*$/, "");
+var greeting = (at) => {
+  const m = toMinutes(at);
+  return m < 12 * 60 ? "Good morning" : m < 17 * 60 ? "Good afternoon" : "Good evening";
+};
 function wakeLine(state, date, at) {
   const name = state.settings.name || "Ruturaj";
   const info = programInfo(state, date);
+  const live = info.started && !info.upcoming;
   const slots = slotsFor(state, date);
-  const run = slots.find((s) => s.kind === "move");
-  const block1 = slots.find((s) => s.kind === "study" && s.capacity > 0 && s.study !== "office");
   const first = todayWork(state, date).items.find((i) => i.kind !== "recall");
-  const day = info.started && !info.upcoming ? `Day ${info.day}. ` : "";
-  const streak = info.started && !info.upcoming ? executionStreak(state, date) : 0;
-  const parts = [
-    `Good morning, ${name}. You're up at ${formatClock(at)}.`,
-    `${day}${run ? `Run at ${formatClock(run.start)}` : "Move first"}${block1 ? `, then block one at ${formatClock(block1.start)}` : ""}${first ? `: ${spoken(first.title)}` : ""}.`,
-    streak >= 2 ? `${streak} days in a row. Make it ${streak + 1}.` : "",
-    WAKE_CLOSERS[dayIndex2(date)] ?? ""
-  ];
+  const parts = [`${greeting(at)}, ${name}. You're up at ${formatClock(at)}.`];
+  if (toMinutes(at) < 12 * 60) {
+    const run = slots.find((s) => s.kind === "move");
+    const block1 = slots.find((s) => s.kind === "study" && s.capacity > 0 && s.study !== "office");
+    parts.push(
+      `${live ? `Day ${info.day}. ` : ""}${run ? `Run at ${formatClock(run.start)}` : "Move first"}${block1 ? `, then block one at ${formatClock(block1.start)}` : ""}${first ? `: ${spoken(first.title)}` : ""}.`
+    );
+  } else {
+    const next = slots.find((s) => s.kind !== "sleep" && dayClock(s.start) >= dayClock(at));
+    if (next) parts.push(`Next: ${next.label.split(" \u2014 ")[0]} at ${formatClock(next.start)}.`);
+  }
+  const streak = live ? executionStreak(state, date) : 0;
+  if (streak >= 2) parts.push(`${streak} days in a row. Make it ${streak + 1}.`);
+  parts.push(CLOSERS[dayIndex2(date)] ?? "");
   return parts.filter(Boolean).join(" ");
 }
 function bellLine(state, date) {
@@ -11389,8 +11464,103 @@ function bellLine(state, date) {
   const first = todayWork(state, date).items.find((i) => i.kind !== "recall");
   return `It's ${formatClock(block1.start)}. Block one${first ? `: ${spoken(first.title)}` : ""}. Phone in the other room. Let's go.`;
 }
-function logWake(draft, date, at, alarm, puzzles) {
-  draft.wake[date] = { at, alarm, puzzles };
+function logWake(draft, alarm, at, puzzles) {
+  const list = draft.wake[alarm.date] ??= [];
+  list.push({ at, alarm: alarm.time, puzzles });
+}
+
+// src/engine/voice.ts
+var FEMALE = [
+  "isha",
+  "veena",
+  "ava",
+  "zoe",
+  "samantha",
+  "allison",
+  "susan",
+  "karen",
+  "moira",
+  "tessa",
+  "serena",
+  "kate",
+  "fiona",
+  "victoria",
+  "microsoft neerja",
+  "microsoft heera",
+  "microsoft aria",
+  "microsoft jenny",
+  "microsoft zira",
+  "google uk english female",
+  "google us english"
+];
+var MALE = [
+  "rishi",
+  "daniel",
+  "alex",
+  "aaron",
+  "arthur",
+  "gordon",
+  "lee",
+  "oliver",
+  "tom",
+  "fred",
+  "ralph",
+  "albert",
+  "eddy",
+  "reed",
+  "rocko",
+  "grandpa",
+  "junior",
+  "nathan",
+  "evan",
+  "microsoft david",
+  "microsoft mark",
+  "microsoft ravi",
+  "microsoft prabhat",
+  "google uk english male"
+];
+var NOVELTY = /bahh|bells|boing|bubbles|cellos|jester|organ|superstar|trinoids|whisper|wobble|zarvox|bad news|good news|grandma|flo\b|sandy|shelley/i;
+function voiceScore(v) {
+  const name = v.name.toLowerCase();
+  if (!v.lang.toLowerCase().startsWith("en")) return -1e3;
+  if (NOVELTY.test(name)) return -800;
+  const female = FEMALE.findIndex((f) => name.startsWith(f) || name.includes(f));
+  const male = MALE.some((m) => name.startsWith(m) || name.includes(m));
+  let score = female >= 0 ? 200 - female * 4 : 0;
+  if (male) score -= 500;
+  if (/premium|enhanced|natural|neural/i.test(name)) score += 60;
+  if (v.lang === "en-IN") score += 15;
+  else if (v.lang === "en-GB" || v.lang === "en-US") score += 5;
+  return score;
+}
+function pickVoice(voices, preferred = "") {
+  const chosen = preferred ? voices.find((v) => v.name === preferred) : void 0;
+  if (chosen) return chosen;
+  return [...voices].filter((v) => voiceScore(v) > -1e3).sort((a, b) => voiceScore(b) - voiceScore(a))[0];
+}
+
+// src/lib/one-off.ts
+var ONE_OFFS = [
+  {
+    // Thu 3 Dec 2026, Day 1: the alarm was too soft to wake him, so no run this
+    // morning; a company dinner from 7 PM, back by 9 PM for block 2 and the walk.
+    id: "2026-12-03-company-dinner",
+    date: "2026-12-03",
+    apply: (d) => {
+      d.exerciseOverrides["2026-12-03"] = "rest";
+      d.dayEdits["2026-12-03"] = { ...d.dayEdits["2026-12-03"] ?? {}, busy: { start: "19:00", end: "21:00", label: "Company dinner" } };
+    }
+  }
+];
+function pendingOneOffs(state, today, list = ONE_OFFS) {
+  return list.filter((o) => !state.applied.includes(o.id) && today <= o.date);
+}
+function applyOneOffs(draft, pending) {
+  for (const o of pending) {
+    if (draft.applied.includes(o.id)) continue;
+    o.apply(draft);
+    draft.applied.push(o.id);
+  }
 }
 export {
   AMAZON_DAYOF,
@@ -11408,6 +11578,7 @@ export {
   EVENING_LINES,
   FAT_LOSS_NOTE,
   FOUNDATION_SUBJECTS,
+  ONE_OFFS,
   PREP_WINDOW_DAYS,
   PROTEIN_DINNERS,
   RING_WINDOW,
@@ -11420,11 +11591,13 @@ export {
   activityLine,
   activityWeek,
   addDays,
+  alarmIn,
   amazonItem,
   amazonLoggedOn,
   amazonSlotItems,
   amazonSummary,
   applyDayEdit,
+  applyOneOffs,
   bellLine,
   boundaryOk,
   buildAmazonDay,
@@ -11471,6 +11644,7 @@ export {
   freshForNewEpoch,
   freshKeepingSettings,
   generalSlotItems,
+  handled,
   hasActivity,
   isStaleEpoch,
   istClock,
@@ -11490,6 +11664,8 @@ export {
   openApnaModules,
   parseState,
   pauseFocus,
+  pendingOneOffs,
+  pickVoice,
   plannedHits,
   prepCapacity,
   programInfo,
@@ -11504,6 +11680,7 @@ export {
   sessionFor,
   setActivity,
   setBlockStart,
+  setBusy,
   setEveningShift,
   setExerciseOverride,
   setMissed,
@@ -11530,7 +11707,9 @@ export {
   todayISO,
   todayWork,
   trackRoles,
+  upcomingAlarms,
   usualSlotsFor,
+  voiceScore,
   wakeLine,
   walkStreak,
   weekdayOf,

@@ -5,7 +5,8 @@ import { todayISO } from '@/engine/dates';
 import { slotsFor } from '@/engine/day-plan';
 import { programInfo } from '@/engine/program';
 import { bellLine } from '@/engine/alarm';
-import { playChime, speak, unlockChime } from '@/lib/alarm-device';
+import { playChime, unlockChime } from '@/lib/alarm-device';
+import { speak } from '@/lib/speech';
 
 /**
  * The 5:30 PM bell: when block 1 starts and the app is open and visible, four
@@ -33,6 +34,6 @@ export function useStudyBell(): void {
     rang.current = today;
     if (!playChime()) return;
     const line = bellLine(state, today);
-    if (line && state.settings.alarmVoice) window.setTimeout(() => speak(line), 1800);
+    if (line && state.settings.alarmVoice) window.setTimeout(() => speak(line, state.settings.alarmVoiceName), 1800);
   }, [clock, state]);
 }

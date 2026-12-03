@@ -18,7 +18,7 @@ export function Bedside({ status }: { status: AlarmStatus }) {
   const state = useAppState();
   const reduce = useReducedMotion();
   const clock = useClock(15_000);
-  const next = nextAlarm(state.settings, state.wake);
+  const next = nextAlarm(state.settings, state.wake, new Date(), status.extra);
   const minute = Number(clock.slice(3, 5)) || 0;
   const drift = reduce ? { x: 0, y: 0 } : { x: ((minute * 7) % 21) - 10, y: ((minute * 11) % 31) - 15 };
 
@@ -41,7 +41,7 @@ export function Bedside({ status }: { status: AlarmStatus }) {
           <BatteryCharging size={14} className="mt-0.5 shrink-0" /> Leave it on the charger, this screen open.
         </p>
         <p className="flex items-start gap-2">
-          <Volume2 size={14} className="mt-0.5 shrink-0" /> It rings at the media volume, even on Silent and in a Focus.
+          <Volume2 size={14} className="mt-0.5 shrink-0" /> Volume buttons all the way up now: it rings at that volume, even on Silent and in a Focus.
         </p>
         {!status.soundOk && (
           <p className="flex items-start gap-2 text-[#FBBF24]">

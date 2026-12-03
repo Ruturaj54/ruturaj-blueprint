@@ -28,6 +28,7 @@ function keepRecords(fresh: AppState, from: AppState): void {
   fresh.applications = from.applications;
   fresh.switchSteps = from.switchSteps;
   fresh.wake = from.wake;
+  fresh.applied = from.applied;
 }
 
 const hhmm = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;

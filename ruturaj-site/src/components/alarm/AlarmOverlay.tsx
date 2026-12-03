@@ -5,10 +5,10 @@ import { useAppState, useUpdateState } from '@/hooks/useAppState';
 import { useAlarm } from '@/hooks/useAlarm';
 import { useClock } from '@/hooks/useClock';
 import { formatClock } from '@/engine/clock';
-import { istClock, todayISO } from '@/engine/dates';
-import { logWake, wakeLine } from '@/engine/alarm';
+import { istClock, istDateISO, todayISO } from '@/engine/dates';
+import { logWake, wakeLine, type AlarmAt } from '@/engine/alarm';
 import { solved, finish, ringNow } from '@/lib/alarm-controller';
-import { speak } from '@/lib/alarm-device';
+import { speak } from '@/lib/speech';
 import { spring } from '@/lib/motion';
 import { Bedside } from './Bedside';
 import { PuzzlePad } from './PuzzlePad';
@@ -35,7 +35,7 @@ function Morning({ status, navigate }: { status: ReturnType<typeof useAlarm>; na
   const need = state.settings.alarmPuzzles;
   const [line, setLine] = useState<string | null>(null);
   const [left, setLeft] = useState(CONFIRM_SECONDS);
-  const ringing = status.ringing ?? clock;
+  const ringing: AlarmAt = status.ringing ?? { date: istDateISO(), time: clock };
 
   // Solved but not confirmed: count down, then ring again.
   useEffect(() => {
@@ -50,11 +50,10 @@ function Morning({ status, navigate }: { status: ReturnType<typeof useAlarm>; na
 
   const woke = () => {
     const at = istClock();
-    const today = todayISO();
-    update((d) => logWake(d, today, at, ringing, need));
-    const text = wakeLine(state, today, at);
+    update((d) => logWake(d, ringing, at, need));
+    const text = wakeLine(state, todayISO(), at);
     setLine(text);
-    if (state.settings.alarmVoice) speak(text);
+    if (state.settings.alarmVoice) speak(text, state.settings.alarmVoiceName);
   };
 
   const done = () => {
@@ -72,14 +71,14 @@ function Morning({ status, navigate }: { status: ReturnType<typeof useAlarm>; na
               transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }}
               className="inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.18em] text-[#FBBF24]"
             >
-              <AlarmClock size={14} /> Alarm · {formatClock(ringing)}
+              <AlarmClock size={14} /> Alarm · {formatClock(ringing.time)}
             </motion.p>
             <p className="tnum mt-2 font-display text-[52px] font-extrabold leading-none">{formatClock(clock)}</p>
             <p className="mt-2 text-[15px] text-white/80">
               Good morning. Solve {need === 1 ? 'one sum' : `${need} sums`} and it stops.
             </p>
             <div className="mt-6">
-              <PuzzlePad key={`${ringing}-${status.phase}`} need={need} onSolved={solved} />
+              <PuzzlePad key={`${ringing.date}-${ringing.time}`} need={need} onSolved={solved} />
             </div>
           </>
         ) : !line ? (
