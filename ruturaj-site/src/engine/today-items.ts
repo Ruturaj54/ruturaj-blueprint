@@ -151,7 +151,8 @@ function withExtras(state: AppState, date: string, work: TodayWork): TodayWork {
 
 function baseWork(state: AppState, date: string): TodayWork {
   const info = programInfo(state, date);
-  if (!info.started || info.phase === 'amazon') {
+  // Before Day 1 the preview is the courses too; only a resumed surprise prep plans prep.
+  if (info.phase === 'amazon') {
     const amazon = buildAmazonDay(state, date);
     const lecture = amazon.mode === 'interview-day' ? [] : lecturePlan(state, date);
     const lectureItems = lectureSlotItems(lecture);
@@ -198,5 +199,5 @@ export function titleForPlannedId(state: AppState, id: string): string {
 /** Which labels the day's blocks wear: surprise prep until that phase is complete. */
 export function dayModeFor(state: AppState, date: string = todayISO()): DayMode {
   const info = programInfo(state, date);
-  return info.started && info.phase === 'general' ? 'general' : 'prep';
+  return info.phase === 'general' ? 'general' : 'prep';
 }

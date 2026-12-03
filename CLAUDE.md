@@ -37,7 +37,13 @@ engine stay "HH:MM"; copy with a fixed time says "5:30 PM", never "17:30".
 **Since 29 Nov 2026 (epoch 7) surprise prep is paused, not finished**
 (`program.amazonPausedOn`): the courses are the daily programme and prep resumes in
 one tap with every log intact. Since 30 Nov 2026 it is out of the navigation (the
-tracker opens from Settings); its LeetCode problems are the **DSA sheet**. A
+tracker opens from Settings); its LeetCode problems are the **DSA sheet**. **The courses
+are the default programme**: a blank copy defaults to them (`DEFAULT_PROGRAM.phase`
+'general'), Start Day 1 starts them with prep paused (`startProgram`), and only the
+resume button in Settings turns prep back on. On 3 Dec 2026 prep came back on his phone:
+an untouched copy (migrated, no timestamp) was wiped by the next epoch as if never
+written; `freshForNewEpoch` now wipes only a truly blank blob, and the one-off
+`2026-12-03-courses-not-prep` paused prep again where it had come back. A
 weekend-afternoon restart turns the rest of that day into study blocks
 (`program.kickoff`). A weekday never does: block 1 stays at 17:30 whenever the app is
 opened (`weekdayRestart`; a stored one is ignored, as on 1 Dec 2026, when one copy first
@@ -96,7 +102,8 @@ every planned item left unticked is a miss too. A tick always wins over a cross.
 **The reality check** (`src/engine/accountability.ts`, lines in `src/data/tough-lines.ts`):
 the tone comes from the last three finished days (strong at 75% or more, steady at 50%,
 slipping at 20%, off below), lowered when block 1 ends with nothing ticked and raised
-when today's plan is done. It shows on top of My Day, as the morning mail's closing line
+when today's plan is done; with no finished day yet, a lowered tone uses
+`NO_HISTORY_LINES` (about today only, never a yesterday that is not on record). It shows on top of My Day, as the morning mail's closing line
 and in the idle and day-close notifications. Hard-hitting because he asked for it, but
 never humiliating: consequences and the people moving ahead, no insults, no attributions.
 

@@ -1,5 +1,5 @@
 import type { AppState } from '@/lib/schema';
-import { TOUGH_LINES, type Tone } from '@/data/tough-lines';
+import { TOUGH_LINES, NO_HISTORY_LINES, type Tone } from '@/data/tough-lines';
 import { addDays, daysBetween } from './dates';
 import { dayScore, plannedHits, executionStreak } from './scoring';
 import { missedIds } from './missed';
@@ -68,7 +68,8 @@ export function realityCheck(state: AppState, today: string, nowMinutes: number 
   }
 
   const streak = executionStreak(state, today);
-  const pool = TOUGH_LINES[tone];
+  // No finished day yet: a lowered tone talks about today, never a yesterday that is not on record.
+  const pool = avg === null && tone !== 'fresh' && tone !== 'strong' ? NO_HISTORY_LINES : TOUGH_LINES[tone];
   const line = pool[dayIndex(today) % pool.length] as string;
   const headline =
     tone === 'fresh'

@@ -54,3 +54,14 @@ export const TOUGH_LINES: Readonly<Record<Tone, readonly string[]>> = {
     'Stop scrolling. Open the first task, timer on, twenty-five minutes. That is all tonight asks.',
   ],
 };
+
+/**
+ * For a day with no finished day behind it (Day 1, or the first after a
+ * restart) when block 1 has gone by empty: about today only, never about a
+ * yesterday that is not on record.
+ */
+export const NO_HISTORY_LINES: readonly string[] = [
+  'Block 1 went by with nothing ticked. The day is not over: open the next block on time.',
+  'Nothing ticked yet today. One finished module before you sleep keeps this day honest.',
+  'The first days set the habit. Take back the next block, not tomorrow.',
+];

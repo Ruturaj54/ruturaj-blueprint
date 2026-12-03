@@ -76,7 +76,7 @@ const required = [
   'focusQueue', 'focusElapsed', 'startFocus', 'pauseFocus', 'extendFocus', 'endFocus', 'completeFocusItem',
   'scheduleFor', 'slotsFor', 'usualSlotsFor', 'dayEditFor', 'applyDayEdit', 'boundaryOk', 'setBlockStart', 'setSkipped', 'moveItem', 'resetDay', 'setEveningShift', 'shiftFrom', 'TOMORROW',
   'dueAlarm', 'nextAlarm', 'upcomingAlarms', 'minutesUntil', 'alarmIn', 'handled', 'makePuzzle', 'wakeLine', 'bellLine', 'logWake', 'RING_WINDOW', 'EPOCH_DAY1',
-  'pickVoice', 'voiceScore', 'ONE_OFFS', 'pendingOneOffs', 'applyOneOffs', 'setBusy',
+  'pickVoice', 'voiceScore', 'ONE_OFFS', 'pendingOneOffs', 'applyOneOffs', 'setBusy', 'startProgram',
   'extrasFor', 'tickExtra', 'roleMinutesOn', 'sheetMinutesOn', 'STORY_MINUTES', 'DESIGN_TOPICS', 'designTopic',
   'switchPlan', 'switchPhases', 'switchLine', 'setSwitchStep', 'switchForecast', 'designForecast', 'storiesBefore', 'APPLY_DAYS',
   'SHEET', 'sheetCandidates', 'sheetProgress', 'sheetCoreDate', 'sheetTopic', 'sheetPart', 'trackRoles',

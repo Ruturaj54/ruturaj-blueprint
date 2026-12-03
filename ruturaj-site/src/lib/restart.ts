@@ -78,8 +78,12 @@ export function kickoffFor(now: Date, today: string, settings: Settings): Progra
  */
 export function freshForNewEpoch(from: AppState, today: string = todayISO(), now: Date = new Date(), day1: string = EPOCH_DAY1): AppState {
   const fresh = defaultState();
-  // A blob that was never written (a first deploy) stays "Day 1 is waiting".
-  if (from.updatedAt === new Date(0).toISOString()) return fresh;
+  // A blob that was never written (a first deploy) stays "Day 1 is waiting". A copy an
+  // earlier epoch migrated but nothing has touched since also carries no timestamp
+  // (so a real server copy still wins the sync), but it holds Day 1 and his ticks: it
+  // is migrated, never wiped. On 3 Dec 2026 wiping one brought surprise prep back.
+  const blank = !from.program.startedOn && Object.keys(from.foundation).length === 0 && Object.keys(from.days).length === 0;
+  if (from.updatedAt === new Date(0).toISOString() && blank) return fresh;
   fresh.settings = { ...from.settings };
   fresh.settings.wakeTime = DEFAULT_SETTINGS.wakeTime;
   fresh.settings.exerciseStart = DEFAULT_SETTINGS.exerciseStart;

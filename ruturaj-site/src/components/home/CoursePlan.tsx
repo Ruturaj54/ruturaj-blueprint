@@ -114,7 +114,9 @@ export function CoursePlan({ onOpen }: { onOpen: () => void }) {
             {gate.unlocked ? <Unlock size={15} className="mt-0.5 shrink-0 text-success" /> : <Lock size={15} className="mt-0.5 shrink-0 text-accent" />}
             <p className="min-w-0 flex-1 text-[13px] text-muted">
               {!active
-                ? 'Apna College moves one module a night during surprise prep; both tracks run daily once prep is paused or complete.'
+                ? state.program.phase === 'amazon'
+                  ? 'Apna College moves one module a night during surprise prep; both tracks run daily once prep is paused or complete.'
+                  : 'Both tracks run from Day 1: Apna AI/ML from 5:30 PM, Java DSA after dinner.'
                 : gate.unlocked
                   ? gate.overridden
                     ? 'Advanced Mode unlocked by override, not by completion.'

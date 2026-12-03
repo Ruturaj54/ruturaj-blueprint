@@ -1,4 +1,5 @@
-import type { AppState } from './schema';
+import { EPOCH_DAY1, type AppState } from './schema';
+import { todayISO } from '@/engine/dates';
 
 /**
  * Changes he asked for on a particular day, applied to his synced data the
@@ -21,6 +22,23 @@ export const ONE_OFFS: readonly OneOff[] = [
     apply: (d) => {
       d.exerciseOverrides['2026-12-03'] = 'rest';
       d.dayEdits['2026-12-03'] = { ...(d.dayEdits['2026-12-03'] ?? {}), busy: { start: '19:00', end: '21:00', label: 'Company dinner' } };
+    },
+  },
+  {
+    // 3 Dec 2026: surprise prep came back on his phone (an untouched copy was wiped on
+    // update, and Start Day 1 then started prep). He wants the courses: pause prep
+    // again, every log kept, and keep Day 1 on 3 Dec.
+    id: '2026-12-03-courses-not-prep',
+    date: '2026-12-31',
+    apply: (d) => {
+      const p = d.program;
+      if (!p.startedOn) return;
+      if (p.phase === 'amazon') {
+        p.phase = 'general';
+        p.amazonPausedOn = todayISO();
+      }
+      if (p.startedOn > EPOCH_DAY1) p.startedOn = EPOCH_DAY1;
+      if (!p.generalStartedOn || p.generalStartedOn > EPOCH_DAY1) p.generalStartedOn = p.startedOn;
     },
   },
 ];

@@ -163,8 +163,9 @@ export interface AppState {
 /** The tracker's own length: 28 days fits its plan into a two-hour weekday prep block. */
 export const PREP_WINDOW_DAYS = 28;
 
+/** The courses are the programme; surprise prep runs only when he resumes it (Settings). */
 export const DEFAULT_PROGRAM: Program = {
-  phase: 'amazon',
+  phase: 'general',
   amazonWindowDays: PREP_WINDOW_DAYS,
   amazonExtendedDays: 0,
 };

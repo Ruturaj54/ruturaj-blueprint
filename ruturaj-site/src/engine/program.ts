@@ -80,8 +80,11 @@ export function programInfo(state: AppState, today: string = todayISO()): Progra
 /** The explicit Day 1 action. Idempotent: pressing it twice changes nothing. */
 export function startProgram(draft: AppState, today: string = todayISO()): void {
   if (draft.program.startedOn) return;
+  // The courses start; surprise prep stays paused, one tap from resuming in Settings.
   draft.program.startedOn = today;
-  draft.program.phase = 'amazon';
+  draft.program.phase = 'general';
+  draft.program.generalStartedOn = today;
+  draft.program.amazonPausedOn = today;
 }
 
 /** Ends the Amazon intensive and makes the general roadmap the daily programme. */

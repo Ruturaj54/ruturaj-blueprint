@@ -38,6 +38,7 @@ export { quoteForDay, EVENING_LINES } from '@/data/quotes';
 export { courseProgress, course1Goal, COURSE1_GOAL_DAYS } from '@/engine/courses';
 export { buildPlan } from '@/engine/planner';
 export { todayWork, amazonSlotItems, generalSlotItems, dayModeFor } from '@/engine/today-items';
+export { startProgram } from '@/engine/program';
 export { scheduleFor, slotsFor, usualSlotsFor } from '@/engine/day-plan';
 export { focusQueue, focusElapsed, startFocus, pauseFocus, extendFocus, endFocus, completeFocusItem } from '@/engine/focus';
 export { dayEditFor, applyDayEdit, boundaryOk, setBlockStart, setSkipped, moveItem, resetDay, setEveningShift, shiftFrom, setBusy, TOMORROW } from '@/engine/day-edit';

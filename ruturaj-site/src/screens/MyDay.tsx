@@ -66,8 +66,8 @@ export function MyDay({ navigate }: { navigate: (id: string) => void }) {
           >
             <StartDayOne navigate={navigate} />
             <Banner icon={<Eye size={15} />} tone="default">
-              Below is a preview of My Day from Day 1, built from your timetable, the prep tracker and the Apna College
-              course. Nothing is scored until you press Start.
+              Below is a preview of My Day from Day 1, built from your timetable and your courses: Apna College AI/ML
+              and Java DSA. Nothing is scored until you press Start.
             </Banner>
           </motion.div>
         )}

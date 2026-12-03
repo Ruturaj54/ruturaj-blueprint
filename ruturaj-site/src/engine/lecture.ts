@@ -28,7 +28,7 @@ export interface LectureModule {
 export function lectureActive(state: AppState, date: string): boolean {
   if (!state.settings.parallelLecture) return false;
   const info = programInfo(state, date);
-  if (info.started && info.phase !== 'amazon') return false;
+  if (info.phase !== 'amazon') return false;
   const interview = state.amazon.interviewDate;
   if (interview) {
     const days = daysBetween(date, interview);

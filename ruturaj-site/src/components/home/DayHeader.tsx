@@ -81,7 +81,7 @@ export function DayHeader({
   const state = useAppState();
   const clock = useClock();
   const reduce = useReducedMotion();
-  const amazon = !info.started || info.phase === 'amazon';
+  const amazon = info.phase === 'amazon';
   const quote = quoteForDay(info.day);
   const name = state.settings.name.trim() || 'Ruturaj';
   const score = dayScore(state, today) ?? 0;

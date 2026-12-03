@@ -231,7 +231,7 @@ export function parseState(raw: unknown): AppState {
     program: {
       ...DEFAULT_PROGRAM,
       ...(startedOn ? { startedOn } : {}),
-      phase: program.phase === 'general' ? 'general' : 'amazon',
+      phase: program.phase === 'amazon' ? 'amazon' : 'general',
       amazonWindowDays: windowDays !== undefined && windowDays >= 1 ? Math.round(windowDays) : DEFAULT_PROGRAM.amazonWindowDays,
       amazonExtendedDays: Math.max(0, num(program.amazonExtendedDays) ?? 0),
       ...(amazonCompletedOn ? { amazonCompletedOn } : {}),

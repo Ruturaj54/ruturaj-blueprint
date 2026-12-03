@@ -132,10 +132,34 @@ check('a hostile busy window parses to nothing', E.parseState({ dayEdits: { [THU
 
 console.log('\n=== Today, as he asked: no run this morning, dinner 7 to 9 PM ===');
 const fresh = structuredClone(eve);
-check('on Day 1 the one-off is pending; the day after it is not', [E.pendingOneOffs(fresh, THU).map((o) => o.id), E.pendingOneOffs(fresh, FRI).length], [['2026-12-03-company-dinner'], 0]);
+const dinnerOff = (st, date) => E.pendingOneOffs(st, date).filter((o) => o.id === '2026-12-03-company-dinner');
+check('on Day 1 the dinner one-off is pending; the day after it is not', [dinnerOff(fresh, THU).length, dinnerOff(fresh, FRI).length], [1, 0]);
 E.applyOneOffs(fresh, E.pendingOneOffs(fresh, THU));
-check('applied: the run is a rest, the dinner is blocked out, recorded once', [fresh.exerciseOverrides[THU], fresh.dayEdits[THU]?.busy, fresh.applied], ['rest', { start: '19:00', end: '21:00', label: 'Company dinner' }, ['2026-12-03-company-dinner']]);
+check('applied: the run is a rest, the dinner is blocked out, recorded once', [fresh.exerciseOverrides[THU], fresh.dayEdits[THU]?.busy, fresh.applied.filter((id) => id === '2026-12-03-company-dinner').length], ['rest', { start: '19:00', end: '21:00', label: 'Company dinner' }, 1]);
+check('his courses are untouched by it', [fresh.program.phase, fresh.program.startedOn], ['general', THU]);
 check('it never runs twice, even if he removes the dinner', (() => { E.setBusy(fresh, THU, null); return [E.pendingOneOffs(fresh, THU).length, fresh.dayEdits[THU]?.busy ?? null]; })(), [0, null]);
+
+console.log('\n=== Surprise prep stays paused: the courses are the programme ===');
+// The wipe: a copy an epoch migrated, untouched since, carries no timestamp. The next update must migrate it, not wipe it.
+const untouched = E.parseState({ ...JSON.parse(JSON.stringify(eve)), dataEpoch: 8, updatedAt: new Date(0).toISOString() });
+const healed = E.freshForNewEpoch(untouched, THU, at(THU, '07:00'));
+check('an untouched migrated copy keeps Day 1, its ticks and the courses', [healed.program.startedOn, healed.program.phase, Object.keys(healed.foundation).length], [THU, 'general', 3]);
+const blankCopy = E.parseState({});
+check('a blank copy defaults to the courses, not surprise prep', [blankCopy.program.phase, E.todayWork(blankCopy, THU).phase, E.dayModeFor(blankCopy, THU)], ['general', 'general', 'general']);
+check('its preview is Apna AI/ML and Java DSA, no prep set', [...new Set(E.todayWork(blankCopy, THU).items.map((i) => i.kind))].filter((k) => k === 'amazon' || k === 'ai' || k === 'alpha').sort(), ['ai', 'alpha']);
+const started = structuredClone(blankCopy);
+E.startProgram(started, THU);
+check('Start Day 1 starts the courses; prep stays paused', [started.program.phase, started.program.startedOn, started.program.generalStartedOn, Boolean(started.program.amazonPausedOn)], ['general', THU, THU, true]);
+check('only an explicit resume keeps surprise prep on', [E.parseState({ program: { phase: 'amazon', startedOn: THU } }).program.phase, E.parseState({ program: { startedOn: THU } }).program.phase], ['amazon', 'general']);
+const prepped = E.parseState({ ...JSON.parse(JSON.stringify(eve)), program: { ...eve.program, phase: 'amazon', startedOn: FRI, amazonPausedOn: undefined }, amazon: { ...eve.amazon, items: { 'two-sum': { doneOn: FRI, outcome: 'independent', revisitOn: '2026-12-11', revisits: 0 } } } });
+const back = structuredClone(prepped);
+E.applyOneOffs(back, E.pendingOneOffs(back, FRI).filter((o) => o.id === '2026-12-03-courses-not-prep'));
+check('if prep came back, the one-off pauses it again: courses, Day 1 on 3 Dec', [back.program.phase, back.program.startedOn, back.program.generalStartedOn, Boolean(back.program.amazonPausedOn)], ['general', THU, THU, true]);
+check('and keeps every prep log', Object.keys(back.amazon.items), ['two-sum']);
+const day1 = structuredClone(eve);
+day1.days[THU] = { planned: ['a', 'b'], completed: [] };
+const rc = E.realityCheck(day1, THU, 19 * 60 + 45);
+check('Day 1, block 1 gone by empty: a today-only line, no yesterday', [rc.tone, /yesterday|last day/i.test(rc.line)], ['slipping', false]);
 
 console.log('\n=== The ring is loud from the first second ===');
 const { build } = await import('esbuild');

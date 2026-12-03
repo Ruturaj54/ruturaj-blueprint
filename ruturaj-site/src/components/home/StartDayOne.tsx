@@ -4,30 +4,29 @@ import { Card, Button } from '@/components/ui/primitives';
 import { useAppState, useUpdateState } from '@/hooks/useAppState';
 import { todayISO, formatLong } from '@/engine/dates';
 import { startProgram } from '@/engine/program';
-import { todayWork } from '@/engine/today-items';
 import { sessionFor, exerciseSlotFor } from '@/engine/fitness';
 import { daySlots, dayTypeOf, formatHM, formatClockRange } from '@/engine/schedule';
+import { todayWork, dayModeFor } from '@/engine/today-items';
 
 const PREVIEW_ITEMS = 5;
 
 /**
- * The explicit Day 1 action. Shows what Day 1 actually holds (the prep set,
- * tonight's lecture, the run and the walk, the study blocks) so pressing Start
- * is an informed decision, then calls `startProgram` and seeds today's plan
- * snapshot.
+ * The explicit Day 1 action. Shows what Day 1 actually holds (the course
+ * modules, Java DSA, the sheets, the run and the walk, the study blocks) so
+ * pressing Start is an informed decision, then calls `startProgram` (the
+ * courses; surprise prep stays paused) and seeds today's plan snapshot.
  */
 export function StartDayOne({ navigate }: { navigate: (id: string) => void }) {
   const state = useAppState();
   const update = useUpdateState();
   const today = todayISO();
   const work = todayWork(state, today);
-  const plan = work.amazon;
   const session = sessionFor(state, today);
-  const blocks = daySlots(state.settings, dayTypeOf(today), exerciseSlotFor(state, today)).filter(
+  const blocks = daySlots(state.settings, dayTypeOf(today), exerciseSlotFor(state, today), dayModeFor(state, today)).filter(
     (s) => s.kind === 'study' && s.capacity > 0,
   );
-  const preview = plan?.planned.slice(0, PREVIEW_ITEMS) ?? [];
-  const more = (plan?.planned.length ?? 0) - preview.length;
+  const preview = work.items.slice(0, PREVIEW_ITEMS);
+  const more = work.items.length - preview.length;
 
   const start = () => {
     update((draft) => {
@@ -38,28 +37,28 @@ export function StartDayOne({ navigate }: { navigate: (id: string) => void }) {
   };
 
   return (
-    <Card tone="amazon" className="p-5">
-      <p className="font-display text-[11px] font-bold uppercase tracking-[0.18em] text-amazon-ink">Start My Blueprint</p>
+    <Card tone="accent" className="p-5">
+      <p className="font-display text-[11px] font-bold uppercase tracking-[0.18em] text-accent">Start My Blueprint</p>
       <h1 className="mt-1 font-display text-[26px] font-extrabold leading-tight text-fg">Day 1 is {formatLong(today)}.</h1>
       <p className="mt-2 text-[14px] leading-relaxed text-muted">
-        Today becomes Day 1: surprise prep in the evening block, one Apna College module after dinner, a run every
-        morning and a {state.settings.walkTargetKm} km walk every night. Study for surprises, so the call never
-        catches you cold. History is kept.
+        Today becomes Day 1 of your courses: Apna College AI/ML from 5:30 PM, Java DSA and the DSA sheet after dinner,
+        a run every morning and a {state.settings.walkTargetKm} km walk every night. Surprise prep stays paused. History
+        is kept.
       </p>
 
       <div className="mt-4 space-y-3">
-        <PreviewBlock icon={<BookOpen size={14} />} title={`Prep set · ${plan ? formatHM(plan.totalMinutes) : '—'}`}>
+        <PreviewBlock icon={<BookOpen size={14} />} title={`Today's study · ${formatHM(work.minutes)}`}>
           {preview.length === 0 ? (
             <p className="text-[13px] text-muted">No items fit today&rsquo;s study budget. Check the study blocks in Settings.</p>
           ) : (
             <ul className="space-y-1.5">
               {preview.map((p) => (
                 <li key={p.id} className="flex items-baseline gap-2 text-[13px]">
-                  <span className="min-w-0 flex-1 text-fg">{p.revision ? `Re-solve cold: ${p.item.title}` : p.item.title}</span>
-                  <span className="tnum shrink-0 font-mono text-[11px] text-muted">{p.minutes}m</span>
+                  <span className="min-w-0 flex-1 text-fg">{p.title}</span>
+                  <span className="tnum shrink-0 font-mono text-[11px] text-muted">{formatHM(p.minutes)}</span>
                 </li>
               ))}
-              {more > 0 && <li className="text-[12px] text-faint">+{more} more in the full set</li>}
+              {more > 0 && <li className="text-[12px] text-faint">+{more} more today</li>}
             </ul>
           )}
         </PreviewBlock>
@@ -104,8 +103,8 @@ export function StartDayOne({ navigate }: { navigate: (id: string) => void }) {
         <Play size={17} />
         Start My Blueprint — Day 1
       </Button>
-      <Button variant="ghost" className="mt-2 w-full" onClick={() => navigate('prep')}>
-        See the full prep plan first
+      <Button variant="ghost" className="mt-2 w-full" onClick={() => navigate('roadmap')}>
+        See the courses first
         <ArrowRight size={15} />
       </Button>
     </Card>

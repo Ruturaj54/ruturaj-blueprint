@@ -50,7 +50,7 @@ var DATA_EPOCH = 9;
 var EPOCH_DAY1 = "2026-12-03";
 var PREP_WINDOW_DAYS = 28;
 var DEFAULT_PROGRAM = {
-  phase: "amazon",
+  phase: "general",
   amazonWindowDays: PREP_WINDOW_DAYS,
   amazonExtendedDays: 0
 };
@@ -334,7 +334,7 @@ function parseState(raw) {
     program: {
       ...DEFAULT_PROGRAM,
       ...startedOn ? { startedOn } : {},
-      phase: program.phase === "general" ? "general" : "amazon",
+      phase: program.phase === "amazon" ? "amazon" : "general",
       amazonWindowDays: windowDays !== void 0 && windowDays >= 1 ? Math.round(windowDays) : DEFAULT_PROGRAM.amazonWindowDays,
       amazonExtendedDays: Math.max(0, num(program.amazonExtendedDays) ?? 0),
       ...amazonCompletedOn ? { amazonCompletedOn } : {},
@@ -507,7 +507,8 @@ function kickoffFor(now, today, settings) {
 }
 function freshForNewEpoch(from, today = todayISO(), now = /* @__PURE__ */ new Date(), day1 = EPOCH_DAY1) {
   const fresh = defaultState();
-  if (from.updatedAt === (/* @__PURE__ */ new Date(0)).toISOString()) return fresh;
+  const blank = !from.program.startedOn && Object.keys(from.foundation).length === 0 && Object.keys(from.days).length === 0;
+  if (from.updatedAt === (/* @__PURE__ */ new Date(0)).toISOString() && blank) return fresh;
   fresh.settings = { ...from.settings };
   fresh.settings.wakeTime = DEFAULT_SETTINGS.wakeTime;
   fresh.settings.exerciseStart = DEFAULT_SETTINGS.exerciseStart;
@@ -581,6 +582,13 @@ function programInfo(state, today = todayISO()) {
     },
     daysToTarget: Math.max(0, daysBetween(today, TARGET_DATE))
   };
+}
+function startProgram(draft, today = todayISO()) {
+  if (draft.program.startedOn) return;
+  draft.program.startedOn = today;
+  draft.program.phase = "general";
+  draft.program.generalStartedOn = today;
+  draft.program.amazonPausedOn = today;
 }
 
 // src/data/amazon/plan.json
@@ -7883,7 +7891,7 @@ var INTERVIEW_FOCUS_DAYS = 10;
 function lectureActive(state, date) {
   if (!state.settings.parallelLecture) return false;
   const info = programInfo(state, date);
-  if (info.started && info.phase !== "amazon") return false;
+  if (info.phase !== "amazon") return false;
   const interview = state.amazon.interviewDate;
   if (interview) {
     const days = daysBetween(date, interview);
@@ -10726,7 +10734,7 @@ function withExtras(state, date, work) {
 }
 function baseWork(state, date) {
   const info = programInfo(state, date);
-  if (!info.started || info.phase === "amazon") {
+  if (info.phase === "amazon") {
     const amazon = buildAmazonDay(state, date);
     const lecture = amazon.mode === "interview-day" ? [] : lecturePlan(state, date);
     const lectureItems = lectureSlotItems(lecture);
@@ -10761,7 +10769,7 @@ function baseWork(state, date) {
 }
 function dayModeFor(state, date = todayISO()) {
   const info = programInfo(state, date);
-  return info.started && info.phase === "general" ? "general" : "prep";
+  return info.phase === "general" ? "general" : "prep";
 }
 
 // src/engine/day-plan.ts
@@ -11089,6 +11097,11 @@ var TOUGH_LINES = {
     "Stop scrolling. Open the first task, timer on, twenty-five minutes. That is all tonight asks."
   ]
 };
+var NO_HISTORY_LINES = [
+  "Block 1 went by with nothing ticked. The day is not over: open the next block on time.",
+  "Nothing ticked yet today. One finished module before you sleep keeps this day honest.",
+  "The first days set the habit. Take back the next block, not tomorrow."
+];
 
 // src/engine/missed.ts
 function setMissed(draft, date, id, missed, plannedIds) {
@@ -11149,7 +11162,7 @@ function realityCheck(state, today, nowMinutes = null) {
     tone = ORDER[Math.max(0, ORDER.indexOf(tone === "fresh" ? "steady" : tone) - 1)];
   }
   const streak = executionStreak(state, today);
-  const pool = TOUGH_LINES[tone];
+  const pool = avg === null && tone !== "fresh" && tone !== "strong" ? NO_HISTORY_LINES : TOUGH_LINES[tone];
   const line = pool[dayIndex(today) % pool.length];
   const headline = tone === "fresh" ? "No finished day on record yet" : tone === "strong" && streak >= 2 ? `${streak} days in a row at 50% or more` : avg !== null ? `Last ${recent.length === 1 ? "day" : `${recent.length} days`}: ${avg}% of the plan done${yesterdayLine && tone !== "strong" ? ` \xB7 ${yesterdayLine}` : ""}` : "Today is what counts";
   return { tone, line, headline, avg, streak, today: { planned, hits, missed } };
@@ -11550,6 +11563,23 @@ var ONE_OFFS = [
       d.exerciseOverrides["2026-12-03"] = "rest";
       d.dayEdits["2026-12-03"] = { ...d.dayEdits["2026-12-03"] ?? {}, busy: { start: "19:00", end: "21:00", label: "Company dinner" } };
     }
+  },
+  {
+    // 3 Dec 2026: surprise prep came back on his phone (an untouched copy was wiped on
+    // update, and Start Day 1 then started prep). He wants the courses: pause prep
+    // again, every log kept, and keep Day 1 on 3 Dec.
+    id: "2026-12-03-courses-not-prep",
+    date: "2026-12-31",
+    apply: (d) => {
+      const p = d.program;
+      if (!p.startedOn) return;
+      if (p.phase === "amazon") {
+        p.phase = "general";
+        p.amazonPausedOn = todayISO();
+      }
+      if (p.startedOn > EPOCH_DAY1) p.startedOn = EPOCH_DAY1;
+      if (!p.generalStartedOn || p.generalStartedOn > EPOCH_DAY1) p.generalStartedOn = p.startedOn;
+    }
   }
 ];
 function pendingOneOffs(state, today, list = ONE_OFFS) {
@@ -11695,6 +11725,7 @@ export {
   shiftFrom,
   slotsFor,
   startFocus,
+  startProgram,
   storiesBefore,
   studyCapacity,
   switchForecast,

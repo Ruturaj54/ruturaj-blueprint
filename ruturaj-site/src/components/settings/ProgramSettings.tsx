@@ -100,7 +100,7 @@ export function ProgramSettings() {
             icon={<Flag size={15} />}
             label="Start Day 1"
             confirmLabel="Yes, today is Day 1"
-            explain={`Day 1 becomes today, ${formatLong(today)}. The prep window counts from it and the daily mails have a real day to report. Only a full reset undoes this.`}
+            explain={`Day 1 becomes today, ${formatLong(today)}: your courses start, surprise prep stays paused, and the daily mails have a real day to report. Only a full reset undoes this.`}
             onConfirm={() => update((draft) => startProgram(draft, today))}
           />
         )}
