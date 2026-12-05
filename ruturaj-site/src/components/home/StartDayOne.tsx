@@ -4,6 +4,7 @@ import { Card, Button } from '@/components/ui/primitives';
 import { useAppState, useUpdateState } from '@/hooks/useAppState';
 import { todayISO, formatLong } from '@/engine/dates';
 import { startProgram } from '@/engine/program';
+import { kickoffFor } from '@/lib/restart';
 import { sessionFor, exerciseSlotFor } from '@/engine/fitness';
 import { daySlots, dayTypeOf, formatHM, formatClockRange } from '@/engine/schedule';
 import { todayWork, dayModeFor } from '@/engine/today-items';
@@ -31,8 +32,11 @@ export function StartDayOne({ navigate }: { navigate: (id: string) => void }) {
   const start = () => {
     update((draft) => {
       startProgram(draft, today);
+      // Started on a weekend afternoon or evening, the rest of today becomes study, as a restart would.
+      const kick = kickoffFor(new Date(), today, draft.settings);
+      if (kick) draft.program.kickoff = kick;
       const log = (draft.days[today] ??= { planned: [], completed: [] });
-      if (log.planned.length === 0) log.planned = work.plannedIds;
+      if (log.planned.length === 0) log.planned = kick ? todayWork(draft, today).plannedIds : work.plannedIds;
     });
   };
 
@@ -41,7 +45,7 @@ export function StartDayOne({ navigate }: { navigate: (id: string) => void }) {
       <p className="font-display text-[11px] font-bold uppercase tracking-[0.18em] text-accent">Start My Blueprint</p>
       <h1 className="mt-1 font-display text-[26px] font-extrabold leading-tight text-fg">Day 1 is {formatLong(today)}.</h1>
       <p className="mt-2 text-[14px] leading-relaxed text-muted">
-        Today becomes Day 1 of your courses: Apna College AI/ML from 5:30 PM, Java DSA and the DSA sheet after dinner,
+        Today becomes Day 1 of your courses: Apna College AI/ML first, Java DSA and the DSA sheet after dinner,
         a run every morning and a {state.settings.walkTargetKm} km walk every night. Surprise prep stays paused. History
         is kept.
       </p>

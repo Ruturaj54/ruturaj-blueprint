@@ -18,6 +18,7 @@ import { NowCard } from '@/components/home/NowCard';
 import { TodayPlan } from '@/components/home/TodayPlan';
 import { StatsRow } from '@/components/home/StatsRow';
 import { DinnerCard } from '@/components/home/DinnerCard';
+import { WeekendCard } from '@/components/home/WeekendCard';
 import { SwitchCard } from '@/components/home/SwitchCard';
 import { RealityCard } from '@/components/home/RealityCard';
 import { NotifyPrompt } from '@/components/home/NotifyPrompt';
@@ -79,11 +80,13 @@ export function MyDay({ navigate }: { navigate: (id: string) => void }) {
       {info.started && !info.upcoming && <RealityCard date={today} />}
       {info.started && <NotifyPrompt />}
       <NowCard items={work.items} date={today} onOpen={revealTimetable} onFocus={() => navigate('focus')} />
+      <AlarmPrompt onOpen={() => navigate('alarm')} />
       <TodayPlan work={work} date={today} lectureStart={lectureStart} navigate={navigate} />
       <DeferredStrip date={today} items={work.deferred} />
       <SwitchCard date={today} onOpen={() => navigate('roadmap')} />
       <ExerciseCard compact onOpen={() => navigate('fitness')} />
       <DinnerCard date={today} at={dinnerAt} />
+      <WeekendCard date={today} />
       <DayTimetable items={work.items} date={today} />
       <ActivityCard date={today} />
       <StatsRow />
@@ -94,7 +97,6 @@ export function MyDay({ navigate }: { navigate: (id: string) => void }) {
       </section>
 
       <QuickLog />
-      <AlarmPrompt onOpen={() => navigate('alarm')} />
       <TomorrowCard date={today} />
       <DayNotes plannedIds={work.plannedIds} />
       <CloseDay />

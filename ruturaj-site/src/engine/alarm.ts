@@ -1,6 +1,6 @@
 import type { AppState, Settings } from '@/lib/schema';
 import type { WakeLog } from '@/lib/records';
-import { addDays, istDateISO, istClock } from './dates';
+import { addDays, istDateISO, istClock, isWeekend } from './dates';
 import { formatClock, toMinutes, dayClock } from './clock';
 import { programInfo } from './program';
 import { slotsFor } from './day-plan';
@@ -14,7 +14,13 @@ import { executionStreak } from './scoring';
  * hour; once he solves one, every other alarm from that one to an hour
  * after he got up stays quiet (the 7:35, 7:40 and 7:45 backups). Dates are
  * IST calendar dates: an alarm belongs to the day it rings on.
+ *
+ * On Saturday and Sunday every morning alarm moves later by as much as his
+ * weekend wake-up is later (7:30 to 7:45 become 8:45 to 9:00 with a 9:00 AM
+ * weekend): the timetable gives him that sleep, so the alarm must not take it.
  */
+
+export type AlarmSettings = Pick<Settings, 'alarmTimes'> & Partial<Pick<Settings, 'wakeTime' | 'weekendWakeTime'>>;
 
 /** How long an unsolved alarm keeps ringing, and how long a solved one keeps the next ones quiet. */
 export const RING_WINDOW = 60;
@@ -28,10 +34,25 @@ export interface AlarmAt {
 /** The moment an alarm rings, in milliseconds. */
 export const alarmMs = (a: AlarmAt): number => Date.parse(`${a.date}T${a.time}:00+05:30`);
 
+/** Minutes the weekend morning alarms move later: the gap between the two wake-ups, never earlier. */
+export function weekendShift(settings: AlarmSettings): number {
+  if (!settings.wakeTime || !settings.weekendWakeTime) return 0;
+  return Math.max(0, toMinutes(settings.weekendWakeTime) - toMinutes(settings.wakeTime));
+}
+
+const hhmm = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+/** The daily alarm times as they ring on this date: morning ones later at the weekend. */
+export function alarmTimesOn(settings: AlarmSettings, date: string): string[] {
+  const shift = isWeekend(date) ? weekendShift(settings) : 0;
+  const times = settings.alarmTimes.map((t) => (shift && toMinutes(t) < 12 * 60 ? hhmm(Math.min(toMinutes(t) + shift, 12 * 60 - 1)) : t));
+  return [...new Set(times)].sort();
+}
+
 /** Every ring from yesterday to tomorrow for these daily times, plus one-offs, oldest first. */
-function occurrences(times: readonly string[], now: Date, extra: readonly AlarmAt[]): AlarmAt[] {
+function occurrences(settings: AlarmSettings, now: Date, extra: readonly AlarmAt[]): AlarmAt[] {
   const today = istDateISO(now);
-  const daily = [addDays(today, -1), today, addDays(today, 1)].flatMap((date) => [...times].sort().map((time) => ({ date, time })));
+  const daily = [addDays(today, -1), today, addDays(today, 1)].flatMap((date) => alarmTimesOn(settings, date).map((time) => ({ date, time })));
   return [...daily, ...extra].sort((a, b) => alarmMs(a) - alarmMs(b));
 }
 
@@ -47,13 +68,13 @@ export function handled(a: AlarmAt, wake: Record<string, WakeLog[]>): boolean {
 
 /** The alarm ringing at `now`: the latest one reached in the last hour that he has not solved. */
 export function dueAlarm(
-  settings: Pick<Settings, 'alarmTimes'>,
+  settings: AlarmSettings,
   wake: Record<string, WakeLog[]>,
   now: Date = new Date(),
   extra: readonly AlarmAt[] = [],
 ): AlarmAt | null {
   const ms = now.getTime();
-  const ringing = occurrences(settings.alarmTimes, now, extra).filter((a) => {
+  const ringing = occurrences(settings, now, extra).filter((a) => {
     const at = alarmMs(a);
     return at <= ms && ms <= at + RING_WINDOW * 60_000 && !handled(a, wake);
   });
@@ -62,24 +83,24 @@ export function dueAlarm(
 
 /** The next alarm still to come that nothing has made quiet. */
 export function nextAlarm(
-  settings: Pick<Settings, 'alarmTimes'>,
+  settings: AlarmSettings,
   wake: Record<string, WakeLog[]>,
   now: Date = new Date(),
   extra: readonly AlarmAt[] = [],
 ): AlarmAt | null {
   const ms = now.getTime();
-  return occurrences(settings.alarmTimes, now, extra).find((a) => alarmMs(a) > ms && !handled(a, wake)) ?? null;
+  return occurrences(settings, now, extra).find((a) => alarmMs(a) > ms && !handled(a, wake)) ?? null;
 }
 
 /** Every ring still to come in the next day and a half, for the phone to schedule. */
 export function upcomingAlarms(
-  settings: Pick<Settings, 'alarmTimes'>,
+  settings: AlarmSettings,
   wake: Record<string, WakeLog[]>,
   now: Date = new Date(),
   extra: readonly AlarmAt[] = [],
 ): AlarmAt[] {
   const ms = now.getTime();
-  return occurrences(settings.alarmTimes, now, extra).filter((a) => alarmMs(a) > ms && alarmMs(a) - ms <= 36 * 3_600_000 && !handled(a, wake));
+  return occurrences(settings, now, extra).filter((a) => alarmMs(a) > ms && alarmMs(a) - ms <= 36 * 3_600_000 && !handled(a, wake));
 }
 
 /** Whole minutes from `now` until the alarm, for "rings in 7 h 20 min". */

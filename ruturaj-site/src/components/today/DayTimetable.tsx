@@ -23,7 +23,7 @@ import { scheduleFor } from '@/engine/day-plan';
 import { dayEditFor } from '@/engine/day-edit';
 import { openDayEditor } from '@/components/plan/planEvents';
 import { DAY_TYPE_LABEL, type DayType } from '@/data/routine';
-import { withDinner } from '@/data/meals';
+import { dressSlots } from '@/data/day-labels';
 import { TimelineRow, type RowTime } from './TimelineRow';
 import { TIMETABLE_ANCHOR_ID, useTimetableReveal } from './timetableReveal';
 
@@ -54,7 +54,7 @@ export function DayTimetable({ items, date }: { items: SlotItem[]; date: string 
   const exercise: ExerciseSlot = live ? exerciseSlotFor(state, date) : 'morning';
   const schedule = live ? scheduleFor(state, date, items) : buildSchedule(scheduleSettingsFor(state, date), items, view, exercise, dayModeFor(state, date));
   const edited = Boolean(dayEditFor(state, date));
-  const slots = withDinner(schedule.slots, date, state.settings.walkTargetKm);
+  const slots = dressSlots(schedule.slots, date, state.settings);
   const completed = new Set(state.days[date]?.completed ?? []);
 
   const now = live ? slotAt(slots, clock) : null;

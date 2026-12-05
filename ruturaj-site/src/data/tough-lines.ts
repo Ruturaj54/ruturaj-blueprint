@@ -23,6 +23,8 @@ export const TOUGH_LINES: Readonly<Record<Tone, readonly string[]>> = {
     'Strong run. Do not celebrate by skipping; celebrate by doing it again tonight.',
     'You are well ahead of the version of you that started on 29 Nov. Stay there.',
     'Your interviewer will never see these evenings, but you will feel them in the room. Keep going.',
+    'This is what winning looks like up close: boring, daily, done. Do it again tomorrow and it becomes who you are.',
+    'Every box ticked tonight is a question you will answer calmly in an interview. Same again tomorrow.',
   ],
   steady: [
     'Half the plan done is half a switch. Close the other half tonight.',
@@ -42,6 +44,8 @@ export const TOUGH_LINES: Readonly<Record<Tone, readonly string[]>> = {
     'You promised yourself a switch. Yesterday you broke that promise. Keep the next one.',
     'Sleeping through 5:30 PM felt good for an hour. Staying stuck feels bad for a year.',
     'Your friends are moving ahead while you plan to start tomorrow. Start tonight.',
+    'You are doing just enough to feel busy and not enough to change anything. That is the most expensive kind of tired.',
+    'Half-days do not get offers. The candidate who beats you finished the whole list.',
   ],
   off: [
     'This is what staying stuck looks like: same desk, same salary, same excuses, one more year.',
@@ -52,6 +56,9 @@ export const TOUGH_LINES: Readonly<Record<Tone, readonly string[]>> = {
     'Excuses feel like rest. They are the reason nothing changes.',
     'Your switch date is fixed. Every empty evening makes it less likely, not later.',
     'Stop scrolling. Open the first task, timer on, twenty-five minutes. That is all tonight asks.',
+    'Zero is not a bad day, it is a missing one. Every missing day moves you back in the queue for the job you want.',
+    'The job, the phone and the excuses all got your time today. Your future got none.',
+    'You told yourself you want to win. Today, you did not even play.',
   ],
 };
 

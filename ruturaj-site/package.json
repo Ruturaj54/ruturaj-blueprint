@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "gen:engine": "node scripts/gen-engine.mjs",
-    "verify": "node scripts/gen-engine.mjs && node scripts/verify-engine.mjs && node scripts/verify-switch.mjs && node scripts/verify-day.mjs",
+    "verify": "node scripts/gen-engine.mjs && node scripts/verify-engine.mjs && node scripts/verify-switch.mjs && node scripts/verify-day.mjs && node scripts/verify-dec5.mjs",
     "test:mail": "node scripts/gen-engine.mjs && node scripts/test-mail.mjs",
     "preview:mail": "node scripts/gen-engine.mjs && node scripts/preview-emails.mjs"
   },

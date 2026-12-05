@@ -51,16 +51,25 @@ export function weekdayRestart(date: string): boolean {
 
 /**
  * The rest of the restart day as study, when the restart happens on a
- * weekend afternoon. Before noon the normal day still has its blocks ahead;
- * too close to dinner there is no room for a block; a weekday keeps its usual
- * evening. None of them gets a kickoff.
+ * weekend afternoon or evening. Afternoon: blocks until dinner, then the usual
+ * evening. After dinner (as on 5 Dec 2026, back from a late run at 10 PM):
+ * one 90-minute lecture (a whole Apna module), then the night routine and
+ * sleep at the usual time. Opened up to 75 minutes before lights out it still
+ * counts, with the lecture pulled back to start 105 minutes before lights out
+ * so the night routine keeps its quarter hour. Before noon the normal day
+ * still has its blocks ahead; just before dinner there is no room for a block;
+ * a weekday keeps its usual evening. None of those gets a kickoff.
  */
 export function kickoffFor(now: Date, today: string, settings: Settings): Program['kickoff'] {
   if (todayISO(now) !== today || weekdayRestart(today)) return undefined;
   const dinner = minutesOf(settings.dinnerStart, 20 * 60 + 30);
+  const lightsOut = minutesOf(settings.studyBlock3End, 0) || 24 * 60;
   const from = Math.floor(istMinutes(now) / 15) * 15;
-  if (from < 12 * 60 || from > dinner - 45) return undefined;
-  return { date: today, from: hhmm(from) };
+  if (from < 12 * 60) return undefined;
+  const afternoon = from <= dinner - 45;
+  const evening = from >= dinner && from <= lightsOut - 75;
+  if (!afternoon && !evening) return undefined;
+  return { date: today, from: hhmm(evening ? Math.min(from, lightsOut - 105) : from) };
 }
 
 /**

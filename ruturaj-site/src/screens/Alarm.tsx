@@ -8,7 +8,7 @@ import { useAlarm } from '@/hooks/useAlarm';
 import { formatClock } from '@/engine/clock';
 import { formatHM } from '@/engine/schedule';
 import { formatLong, formatShort, todayISO } from '@/engine/dates';
-import { nextAlarm, minutesUntil, wakeLine, bellLine } from '@/engine/alarm';
+import { alarmTimesOn, nextAlarm, minutesUntil, wakeLine, bellLine } from '@/engine/alarm';
 import { arm } from '@/lib/alarm-controller';
 import { testRing, playChime, unlockChime } from '@/lib/alarm-device';
 import { speak } from '@/lib/speech';
@@ -26,6 +26,11 @@ export function Alarm() {
   const [busy, setBusy] = useState(false);
   const next = nextAlarm(state.settings, state.wake);
   const today = todayISO();
+  // The backup Clock alarm: the last weekday time, and the weekend one when weekends ring later.
+  const lastOn = (date: string) => alarmTimesOn(state.settings, date).filter((t) => t < '12:00').pop();
+  const weekdayLast = lastOn('2026-12-07') ?? state.settings.wakeTime;
+  const weekendLast = lastOn('2026-12-06') ?? weekdayLast;
+  const backup = weekendLast === weekdayLast ? formatClock(weekdayLast) : `${formatClock(weekdayLast)} on weekdays, ${formatClock(weekendLast)} at the weekend`;
   const history = Object.entries(state.wake)
     .flatMap(([date, list]) => list.map((w) => ({ date, ...w })))
     .sort((a, b) => (`${a.date}${a.at}` < `${b.date}${b.at}` ? 1 : -1))
@@ -82,8 +87,15 @@ export function Alarm() {
         </p>
         <ul className="mt-2 space-y-1.5 text-[13px] leading-relaxed text-muted">
           <li>The ring plays at your media volume: the higher the volume buttons, the louder it is. Silent and Focus do not stop it.</li>
-          <li>If the screen locks, it keeps ringing, and the lock-screen pause button starts it again. Only the sums stop it.</li>
-          <li>Closing the app from the app switcher does stop it, and a closed app cannot ring. Keep one iPhone Clock alarm as a backup.</li>
+          <li>
+            It rings for sure only while this screen stays open and lit: arming asks the phone to keep it on, and if the phone says no,
+            set Auto-Lock to Never at night. iOS does not let a website wake a locked phone, so a locked or closed app may stay quiet.
+          </li>
+          <li>
+            So set one iPhone Clock alarm at your last time ({backup}) as the guarantee. This one is the one that makes you solve
+            the sums and tells you your day.
+          </li>
+          <li>The reminders that do reach a locked phone are the notifications: turn them on from My Day and they arrive like any app’s.</li>
         </ul>
       </Card>
 

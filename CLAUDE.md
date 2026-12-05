@@ -22,13 +22,37 @@ was missed can move its run to after block 1, in place of the break and the 19:4
 session (`exerciseOverrides[date] = 'evening'`), and any day can be a planned rest
 (`'rest'`). Routine `when` takes one condition or a list that must all hold.
 
-**Day 1 is Thursday 3 Dec 2026 (epoch 9)**, as he asked on 2 Dec when 1 and 2 Dec did
-not happen: day logs before it are cleared; course ticks, the sheets, the tracker and
-real-life records are kept. Every copy (the Home Screen app keeps its own storage, a
-browser left closed, a mail before any device synced) restarts with Day 1 on 3 Dec
-(`EPOCH_DAY1`, `freshForNewEpoch(…, day1)`): read on 2 Dec it is `programInfo().upcoming`
-(My Day previews Day 1 with "Day 1 is tomorrow"; nothing nudges, scores or mails), read
-later it keeps its logs from 3 Dec on.
+**Day 1 is Saturday 5 Dec 2026 (epoch 10)**, as he asked that evening after a day of
+freelance and office work with no study (epoch 9 had made it Thu 3 Dec): day logs
+before it are cleared; course ticks, the sheets, the tracker and real-life records are
+kept. Every copy (the Home Screen app keeps its own storage, a browser left closed, a
+mail before any device synced) restarts with Day 1 on 5 Dec (`EPOCH_DAY1`,
+`freshForNewEpoch(…, day1)`; `verify-day` replays epoch 9 with day1 passed explicitly,
+`verify-dec5` checks epoch 10). A weekend restart (`kickoffFor`) gets its own timetable:
+from noon to 45 minutes before dinner the afternoon kickoff; from dinner to 75 minutes
+before lights out a late one (`kick-late`: one 90-minute lecture block `k-late`, a whole
+Apna module, starting no later than 105 minutes before lights out, then the night routine
+`k-late-plan` to lights out, sleep to the next day's wake-up); later than that, nothing,
+and tomorrow is the start.
+
+**Weekend time that is his** (`src/data/places.ts`, dressed into the day by
+`dressSlots` in `src/data/day-labels.ts`): real public places near Baner and Pashan
+(temples, hills, the lake, hangouts), distances labelled our own rough estimates. The
+Saturday run and the Sunday walk get a quiet spot of his own; the free slots
+(`sat-free`, `sun-free`, "Your time · friends") get a place for friends: a close, lit
+hangout for the usual after-dark hour, a ride only when the slot is three hours or more,
+Sinhagad and Mulshi only as holiday mornings. The Sunday startup block is one hour
+(17:30–18:30) so the friends slot exists; study minutes are untouched. `WeekendCard`
+shows it on My Day from Friday to Sunday. Every place that reads a day's slots goes
+through `dressSlots` (it wraps `withDinner`).
+
+**The daily stack** (`stackHabits` in `src/data/health.ts`): on waking, a protein shake
+after the run, and a night supplement with warm milk at the last block. The routine says
+"morning supplement" / "night supplement"; his own names are private settings
+(`stackMorning`, `stackAfterRun`, `stackNight`, edited under Fitness, Daily habits) and
+never appear in source (`verify-dec5` greps for them). Push reminders `stack:am` and
+`stack:run` fire at the wake and breakfast slots only while unticked; the day close adds
+the night one and "arm the alarm". The app records; it never sets a dose.
 
 **Times are 12-hour wherever he reads them** (the app, both mails, notifications):
 `formatClock` / `formatClockRange` in `src/engine/clock.ts`. Data, settings and the
@@ -72,10 +96,15 @@ state in `src/lib/alarm-controller.ts`, screens in `src/components/alarm/`): up 
 times, any time of day (default 7:30, 7:35, 7:40, 7:45 AM), plus quick one-off alarms
 (20 min, 30 min, 1 h). A web app cannot ring a phone it is not open on and cannot pierce
 Silent or Focus with a notification, so it works as bedside mode. "Arm the alarm" (a tap)
-starts a 25 Hz keep-alive no speaker can play, starts the ring muted and looping, and
-schedules the ring on the Web Audio clock for each alarm in the next 36 hours, so it starts
-on time even when the page's timers are asleep; at the alarm the page unmutes its own ring
-and drops the scheduled copy. Everything plays as media (`audioSession` playback), at the
+starts one media player on a 25 Hz keep-alive no speaker can play and schedules the ring
+on the Web Audio clock for each alarm in the next 36 hours, so it starts on time even when
+the page's timers are asleep; at the alarm the same player switches to the ring and the
+scheduled copy is dropped once it plays. One player only (5 Dec 2026): two media elements
+can pause each other on iOS. Everything that needs the tap (the player, the audio clock's
+unlock) starts before the first await. On Saturday and Sunday every morning alarm moves
+later by the gap between `weekendWakeTime` and `wakeTime` (`alarmTimesOn`; 8:45 to 9:00 AM
+by default). The screen says plainly that a locked or closed web app may stay quiet and
+that one iPhone Clock alarm is the guarantee. Everything plays as media (`audioSession` playback), at the
 media volume, so Silent and Focus do not stop it; the lock-screen pause button and any
 pause restart it. The ring (`src/lib/alarm-sound.ts`, rebuilt 3 Dec 2026 after the first
 was too soft) is an upbeat square-wave C-major riff with off-beat pulses, bass, kick and
@@ -106,6 +135,8 @@ when today's plan is done; with no finished day yet, a lowered tone uses
 `NO_HISTORY_LINES` (about today only, never a yesterday that is not on record). It shows on top of My Day, as the morning mail's closing line
 and in the idle and day-close notifications. Hard-hitting because he asked for it, but
 never humiliating: consequences and the people moving ahead, no insults, no attributions.
+Strong and weak lines end with his own numbers (`stakes`: days to the two-year mark and
+Apna modules left, from state, never estimated).
 
 **Phone notifications** (`src/engine/nudges.ts` decides; `src/lib/push.ts`, `public/sw.js`,
 `netlify/functions/push.mjs` and the scheduled `send-push.mjs` deliver): web push to the
@@ -218,6 +249,14 @@ No database server. No SSR. No Next.js. Push to `main` = live.
   blocks it owns (`trackRoles`): on a weekday the AI track has block 1 and, while Apna
   is open, the 19:45 session (2 h 45; three to four on weekend days), Java DSA the
   21:00 block every night.
+- **Trimmed on 5 Dec 2026 so everything lands by `TARGET_DATE`** (`mandatory: false`,
+  each with the reason in its blurb or a comment): Apna's Installation and Terminal
+  modules (he uses both daily at work), C and C++ (C is his working language, Java is
+  his interview language), LSP, and Course 3's Hugging Face/LoRA and Karpathy parts.
+  They stay listed as optional, for after the switch. From Day 1 on 5 Dec the forecast
+  then closes Course 1 about 8–11 Jan, Alpha about 28–31 Jan, 5ME about 6–9 Feb and
+  Course 3 about 28 Feb–4 Mar, right at the target; the DSA sheet's core problems still run to about 4 Mar (our own
+  projection from the timetable, not a promise).
   The AI sprint was removed on 30 Nov 2026. A track fills its blocks with
   `takeToFill` and never spills into the other track's; what does not fit
   continues tomorrow, and the forecast counts minutes, not whole modules. Every

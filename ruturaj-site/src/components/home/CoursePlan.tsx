@@ -52,7 +52,8 @@ export function CoursePlan({ onOpen }: { onOpen: () => void }) {
   const goal = course1Goal(state);
   const gate = gateStatus(state);
   const active = state.program.phase === 'general' && Boolean(state.program.generalStartedOn);
-  const aiTrack = courses.filter((c) => c.stream === 'ai');
+  // A tier with nothing mandatory left in it (the practice tier since 5 Dec 2026) waits off the plan.
+  const aiTrack = courses.filter((c) => c.stream === 'ai' && c.total > 0);
   const dsaTrack = courses.filter((c) => c.stream === 'dsa');
   const finish = Math.max(0, ...courses.map((c) => c.etaDay ?? 0)) || null;
   const margin = finish === null ? null : gateDeadlineDay() - finish;

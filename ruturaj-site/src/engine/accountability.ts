@@ -1,8 +1,9 @@
 import type { AppState } from '@/lib/schema';
 import { TOUGH_LINES, NO_HISTORY_LINES, type Tone } from '@/data/tough-lines';
-import { addDays, daysBetween } from './dates';
+import { addDays, daysBetween, dayForDate } from './dates';
 import { dayScore, plannedHits, executionStreak } from './scoring';
 import { missedIds } from './missed';
+import { courseProgress } from './courses';
 
 export type { Tone } from '@/data/tough-lines';
 
@@ -70,7 +71,7 @@ export function realityCheck(state: AppState, today: string, nowMinutes: number 
   const streak = executionStreak(state, today);
   // No finished day yet: a lowered tone talks about today, never a yesterday that is not on record.
   const pool = avg === null && tone !== 'fresh' && tone !== 'strong' ? NO_HISTORY_LINES : TOUGH_LINES[tone];
-  const line = pool[dayIndex(today) % pool.length] as string;
+  const line = `${pool[dayIndex(today) % pool.length] as string}${stakes(state, today, tone, hits, planned)}`;
   const headline =
     tone === 'fresh'
       ? 'No finished day on record yet'
@@ -80,4 +81,25 @@ export function realityCheck(state: AppState, today: string, nowMinutes: number 
           ? `Last ${recent.length === 1 ? 'day' : `${recent.length} days`}: ${avg}% of the plan done${yesterdayLine && tone !== 'strong' ? ` · ${yesterdayLine}` : ''}`
           : 'Today is what counts';
   return { tone, line, headline, avg, streak, today: { planned, hits, missed } };
+}
+
+/**
+ * The line made personal with his own numbers, so it lands: days to the
+ * two-year mark and what is left of Course 1, from state, never estimated.
+ * A strong day hears that the numbers are moving; a weak one hears what an
+ * empty evening costs against them.
+ */
+function stakes(state: AppState, today: string, tone: Tone, hits: number, planned: number): string {
+  const mark = state.settings.twoYearMark;
+  const daysToMark = mark ? daysBetween(today, mark) : null;
+  const c1 = courseProgress(state, Math.max(1, dayForDate(today))).find((c) => c.tier === 1);
+  const left = c1 && c1.status !== 'done' ? c1.total - c1.done : null;
+  const parts: string[] = [];
+  if (daysToMark !== null && daysToMark > 0) parts.push(`${daysToMark} days to your two-year mark`);
+  if (left !== null) parts.push(`${left} Apna modules left`);
+  if (!parts.length) return '';
+  const facts = parts.join(', ');
+  if (tone === 'strong') return planned > 0 && hits >= planned ? ` ${facts}, and today moved them.` : ` ${facts}. Keep closing.`;
+  if (tone === 'off' || tone === 'slipping') return ` ${facts.charAt(0).toUpperCase()}${facts.slice(1)}. An empty evening spends one of those days for nothing.`;
+  return '';
 }

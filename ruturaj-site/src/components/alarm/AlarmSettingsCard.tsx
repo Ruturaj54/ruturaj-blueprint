@@ -5,6 +5,7 @@ import { Card, Button, inputCls } from '@/components/ui/primitives';
 import { Field, Segmented, Toggle } from '@/components/ui/controls';
 import { useAppState, useUpdateState } from '@/hooks/useAppState';
 import { formatClock } from '@/engine/clock';
+import { weekendShift } from '@/engine/alarm';
 import { MAX_ALARMS } from '@/lib/schema';
 import { availableVoices, speak } from '@/lib/speech';
 import { pickVoice } from '@/engine/voice';
@@ -26,6 +27,8 @@ export function AlarmSettingsCard() {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => availableVoices());
   const times = settings.alarmTimes;
   const auto = pickVoice(voices);
+  const shift = weekendShift(settings);
+  const later = shift ? (shift % 60 ? `${Math.floor(shift / 60) ? `${Math.floor(shift / 60)} h ` : ''}${shift % 60} min` : `${shift / 60} h`) : '';
 
   // Some phones list their voices a moment after the page loads.
   useEffect(() => {
@@ -73,6 +76,11 @@ export function AlarmSettingsCard() {
         </Button>
       </div>
       {error && <p className="mt-1.5 text-[12px] text-danger">{error}</p>}
+      {shift > 0 && times.some((t) => t < '12:00') && (
+        <p className="mt-2 text-[12px] text-muted">
+          Saturday and Sunday: the morning alarms ring {later} later, with your {formatClock(settings.weekendWakeTime)} weekend wake-up.
+        </p>
+      )}
 
       <div className="mt-4 border-t border-line pt-4">
         <Field label="Sums to stop the ring" hint="Two-digit plus and minus, or a times table. A wrong answer gets a new sum.">

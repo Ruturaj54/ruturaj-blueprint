@@ -94,7 +94,7 @@ export function buildDigest(raw, now = new Date()) {
   const dayType = E.dayTypeFor(state, today);
   // His day edits (moved blocks, skips, moved tasks) are in the mail too.
   const schedule = E.scheduleFor(state, today, work.items);
-  const slots = E.withDinner(schedule.slots, today, state.settings.walkTargetKm);
+  const slots = E.dressSlots(schedule.slots, today, state.settings);
   const session = E.sessionFor(state, today);
   const plan = work.amazon ?? null;
   const settings = state.settings;

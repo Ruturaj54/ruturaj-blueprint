@@ -15,7 +15,8 @@ const at = (iso, hhmm) => new Date(`${iso}T${hhmm}:00+05:30`);
 
 const TUE = '2026-12-01';
 const WED = '2026-12-02';
-const THU = E.EPOCH_DAY1;
+// Epoch 9's Day 1. These checks replay that restart (day1 passed explicitly); epoch 10's are below.
+const THU = '2026-12-03';
 const FRI = '2026-12-04';
 
 // His blob before this version: epoch 8, Day 1 on 1 Dec, the 18:15 restart stored, three Apna modules done.
@@ -31,8 +32,8 @@ const blob = (days = {}) =>
 
 console.log('\n=== Day 1 is Thursday 3 December (epoch 9) ===');
 truthy('an epoch-8 blob is stale', E.isStaleEpoch(blob()));
-const eve = E.freshForNewEpoch(blob(), WED, at(WED, '22:30'));
-check('Day 1 is 3 Dec', [THU, E.DATA_EPOCH], ['2026-12-03', 9]);
+const eve = E.freshForNewEpoch(blob(), WED, at(WED, '22:30'), THU);
+check('epoch 10 restarts on Sat 5 Dec; these replay epoch 9 on 3 Dec', [E.EPOCH_DAY1, E.DATA_EPOCH], ['2026-12-05', 10]);
 check('opened on Wed 2 Dec: Day 1 tomorrow, no kickoff, no old logs', [eve.program.startedOn, eve.program.generalStartedOn, eve.program.kickoff ?? null, Object.keys(eve.days)], [THU, THU, null, []]);
 check('course ticks stay', Object.keys(eve.foundation), ['ap-03', 'ap-04', 'ap-05']);
 const evening = E.programInfo(eve, WED);
@@ -40,7 +41,7 @@ check('that evening previews Day 1: started, upcoming, Day 1', [evening.started,
 check('the preview is the roadmap, not surprise prep', E.todayWork(eve, WED).phase, 'general');
 check('nothing nudges the evening before', E.nudgesDue(eve, at(WED, '23:45')).length, 0);
 check('on Day 1 it is live', [E.programInfo(eve, THU).upcoming, E.programInfo(eve, THU).day], [false, 1]);
-const late = E.freshForNewEpoch(blob({ [THU]: { planned: ['ap-06'], completed: ['ap-06'] }, [FRI]: { planned: ['ap-07'], completed: [] } }), FRI, at(FRI, '18:30'));
+const late = E.freshForNewEpoch(blob({ [THU]: { planned: ['ap-06'], completed: ['ap-06'] }, [FRI]: { planned: ['ap-07'], completed: [] } }), FRI, at(FRI, '18:30'), THU);
 check('a copy first opened on Fri 4 Dec keeps Day 1 and the logs from it', [late.program.startedOn, Object.keys(late.days).sort(), late.program.kickoff ?? null], [THU, [THU, FRI], null]);
 check('so 4 Dec is Day 2 there', E.programInfo(late, FRI).day, 2);
 
@@ -142,7 +143,7 @@ check('it never runs twice, even if he removes the dinner', (() => { E.setBusy(f
 console.log('\n=== Surprise prep stays paused: the courses are the programme ===');
 // The wipe: a copy an epoch migrated, untouched since, carries no timestamp. The next update must migrate it, not wipe it.
 const untouched = E.parseState({ ...JSON.parse(JSON.stringify(eve)), dataEpoch: 8, updatedAt: new Date(0).toISOString() });
-const healed = E.freshForNewEpoch(untouched, THU, at(THU, '07:00'));
+const healed = E.freshForNewEpoch(untouched, THU, at(THU, '07:00'), THU);
 check('an untouched migrated copy keeps Day 1, its ticks and the courses', [healed.program.startedOn, healed.program.phase, Object.keys(healed.foundation).length], [THU, 'general', 3]);
 const blankCopy = E.parseState({});
 check('a blank copy defaults to the courses, not surprise prep', [blankCopy.program.phase, E.todayWork(blankCopy, THU).phase, E.dayModeFor(blankCopy, THU)], ['general', 'general', 'general']);
@@ -151,10 +152,10 @@ const started = structuredClone(blankCopy);
 E.startProgram(started, THU);
 check('Start Day 1 starts the courses; prep stays paused', [started.program.phase, started.program.startedOn, started.program.generalStartedOn, Boolean(started.program.amazonPausedOn)], ['general', THU, THU, true]);
 check('only an explicit resume keeps surprise prep on', [E.parseState({ program: { phase: 'amazon', startedOn: THU } }).program.phase, E.parseState({ program: { startedOn: THU } }).program.phase], ['amazon', 'general']);
-const prepped = E.parseState({ ...JSON.parse(JSON.stringify(eve)), program: { ...eve.program, phase: 'amazon', startedOn: FRI, amazonPausedOn: undefined }, amazon: { ...eve.amazon, items: { 'two-sum': { doneOn: FRI, outcome: 'independent', revisitOn: '2026-12-11', revisits: 0 } } } });
+const prepped = E.parseState({ ...JSON.parse(JSON.stringify(eve)), program: { ...eve.program, phase: 'amazon', startedOn: '2026-12-06', generalStartedOn: '2026-12-06', amazonPausedOn: undefined }, amazon: { ...eve.amazon, items: { 'two-sum': { doneOn: FRI, outcome: 'independent', revisitOn: '2026-12-11', revisits: 0 } } } });
 const back = structuredClone(prepped);
-E.applyOneOffs(back, E.pendingOneOffs(back, FRI).filter((o) => o.id === '2026-12-03-courses-not-prep'));
-check('if prep came back, the one-off pauses it again: courses, Day 1 on 3 Dec', [back.program.phase, back.program.startedOn, back.program.generalStartedOn, Boolean(back.program.amazonPausedOn)], ['general', THU, THU, true]);
+E.applyOneOffs(back, E.pendingOneOffs(back, '2026-12-06').filter((o) => o.id === '2026-12-03-courses-not-prep'));
+check('if prep came back, the one-off pauses it again: courses, Day 1 on this epoch’s day (5 Dec)', [back.program.phase, back.program.startedOn, back.program.generalStartedOn, Boolean(back.program.amazonPausedOn)], ['general', E.EPOCH_DAY1, E.EPOCH_DAY1, true]);
 check('and keeps every prep log', Object.keys(back.amazon.items), ['two-sum']);
 const day1 = structuredClone(eve);
 day1.days[THU] = { planned: ['a', 'b'], completed: [] };

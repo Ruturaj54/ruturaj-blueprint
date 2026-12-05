@@ -63,11 +63,17 @@ export const STATE_VERSION = 3;
  * to be Thursday 3 Dec, the morning he begins. Every copy restarts with Day 1
  * on 3 Dec: one that reads it on 2 Dec shows "Day 1 is tomorrow", a later one
  * keeps its logs from 3 Dec on. Kept as in epoch 8.
+ *
+ * Epoch 10 (5 Dec 2026): freelance and office work took 3 and 4 Dec, and on
+ * Saturday evening he asked for a clean Day 1 that night: back from a late run
+ * at about 10 PM, one lecture, then sleep. Day 1 is Saturday 5 Dec; a copy
+ * that reads it that evening gets the late restart block (kickoffFor). Kept as
+ * in epoch 8.
  */
-export const DATA_EPOCH = 9;
+export const DATA_EPOCH = 10;
 
 /** Day 1 of the current epoch: every copy restarted for it starts here. */
-export const EPOCH_DAY1 = '2026-12-03';
+export const EPOCH_DAY1 = '2026-12-05';
 
 /* ---------- program: Day 1, phases ---------------------------------------- */
 

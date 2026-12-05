@@ -83,7 +83,7 @@ export function resolveTime(ref: string, settings: ScheduleSettings): string {
   const key = match[1] as keyof ScheduleSettings;
   const isTime = (v: unknown): v is string => typeof v === 'string' && HHMM.test(v);
   const raw = settings[key];
-  const fallback = key === 'kickoffFrom' || key === 'storiesActive' || key === 'apnaOpen' ? undefined : DEFAULT_SETTINGS[key];
+  const fallback = key === 'kickoffFrom' || key === 'kickoffNextWake' || key === 'storiesActive' || key === 'apnaOpen' ? undefined : DEFAULT_SETTINGS[key];
   const base = isTime(raw) ? raw : isTime(fallback) ? fallback : '00:00';
   return toHHMM(toMinutes(base) + Number(match[2] ?? 0));
 }
@@ -92,10 +92,15 @@ function conditionHolds(when: Condition | readonly Condition[] | undefined, exer
   if (when !== undefined && typeof when !== 'string') return when.every((c) => conditionHolds(c, exercise, settings));
   switch (when) {
     case 'kick-long':
-    case 'kick-short': {
+    case 'kick-short':
+    case 'kick-early':
+    case 'kick-late': {
       const from = toMinutes(settings.kickoffFrom ?? settings.studyBlock1Start);
-      const long = from + 180 <= toMinutes(settings.dinnerStart);
-      return when === 'kick-long' ? long : !long;
+      const late = from >= toMinutes(settings.dinnerStart);
+      const long = !late && from + 180 <= toMinutes(settings.dinnerStart);
+      if (when === 'kick-late') return late;
+      if (when === 'kick-early') return !late;
+      return when === 'kick-long' ? long : !long && !late;
     }
     case undefined: return true;
     // The run is in the morning unless the day moved it to the evening or rests.

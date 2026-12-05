@@ -12,7 +12,7 @@ import { weekdayOf } from './dates';
  */
 
 /** Settings plus the restart-day start, whether story prep has begun and whether Apna (Course 1) is still open. */
-export type ScheduleSettings = Settings & { kickoffFrom?: string; storiesActive?: boolean; apnaOpen?: boolean };
+export type ScheduleSettings = Settings & { kickoffFrom?: string; kickoffNextWake?: string; storiesActive?: boolean; apnaOpen?: boolean };
 
 export function dayTypeOf(iso: string): DayType {
   const dow = weekdayOf(iso);
@@ -45,6 +45,7 @@ export function scheduleSettingsFor(state: AppState, iso: string): ScheduleSetti
     ...state.settings,
     storiesActive: iso >= state.settings.storiesFrom,
     apnaOpen: apnaOpen(state),
-    ...(k ? { kickoffFrom: k.from } : {}),
+    // A Saturday restart wakes into Sunday's late morning; a Sunday one into Monday's run.
+    ...(k ? { kickoffFrom: k.from, kickoffNextWake: weekdayOf(iso) === 6 ? state.settings.weekendWakeTime : state.settings.wakeTime } : {}),
   };
 }

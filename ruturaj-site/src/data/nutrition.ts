@@ -13,13 +13,13 @@ export interface Meal {
 }
 
 export const DAILY_MEALS: readonly Meal[] = [
-  { time: 'On waking', name: 'Water', options: ['A big glass of water. Black coffee or tea without sugar is fine.', 'Hungry before the run? One banana or two dates, nothing heavier.'] },
-  { time: 'After the run', name: 'Breakfast — protein first', options: ['3 eggs as omelette or bhurji with onion, tomato, capsicum, spinach + 1 multigrain roti or 2 slices whole-wheat bread', 'Moong dal chilla (2) with paneer filling + a bowl of curd', 'Vegetable poha or upma + 2 boiled eggs'] },
+  { time: 'On waking', name: 'Water + the morning supplement', options: ['A big glass of water, then your morning supplement as its label says. Black coffee or tea without sugar is fine.', 'Hungry before the run? One banana or two dates, nothing heavier.'] },
+  { time: 'After the run', name: 'Whey shake, then breakfast', options: ['Within half an hour of the run: one scoop of whey in water or milk, as the tub says. It tops up protein; it does not replace the meal', '3 eggs as omelette or bhurji with onion, tomato, capsicum, spinach + 1 multigrain roti or 2 slices whole-wheat bread', 'Moong dal chilla (2) with paneer filling + a bowl of curd', 'Vegetable poha or upma + 2 boiled eggs'] },
   { time: 'Mid-morning', name: 'Fruit + a handful', options: ['Apple, guava, orange or papaya + 10–12 almonds or a small bowl of roasted chana'] },
   { time: 'Lunch', name: 'Half the plate vegetables', options: ['2 rotis or 1 small bowl of rice + dal, rajma or chole + sabzi + salad + curd or buttermilk', 'Office canteen: skip the fried item and the sweet, take extra dal and salad'] },
   { time: 'Evening, home', name: 'Snack before the study block', options: ['Sprouts chaat', '2 boiled eggs', '100 g paneer, grilled or as tikka', 'Roasted makhana or chana · green tea or chai without sugar'] },
   { time: 'Dinner', name: 'Protein dinner, lighter than lunch', options: ['Tonight’s plate from the rotation below is on My Day', 'Protein first, vegetables next, one roti or a small bowl of rice last', 'Then the kitchen closes for the night'] },
-  { time: 'Late, only if hungry', name: 'Small and plain', options: ['A glass of warm milk with turmeric, no sugar', 'A bowl of curd', 'Never biscuits, namkeen or anything sweet'] },
+  { time: 'Before bed', name: 'Warm milk + the night supplement', options: ['A glass of warm milk, no sugar, with your night supplement as its label says', 'Still hungry: a bowl of curd. Never biscuits, namkeen or anything sweet'] },
 ];
 
 export const AVOID: readonly { item: string; swap: string }[] = [

@@ -158,7 +158,7 @@ console.log('\n=== The restart epochs: Day 1 is the day the new epoch is first r
   });
   truthy('an epoch-6 blob is stale', E.isStaleEpoch(old));
   const r = E.freshForNewEpoch(old, RESTART, at('15:20'), RESTART);
-  check('fresh state is on the current epoch, 9', [r.dataEpoch, E.DATA_EPOCH], [9, 9]);
+  check('fresh state is on the current epoch, 10', [r.dataEpoch, E.DATA_EPOCH], [10, 10]);
   check('course ticks are kept: they are finished lectures', Object.keys(r.foundation), ['ap-03', 'ap-04', 'ap-05']);
   check('day logs and DSA attempts are forgotten', [Object.keys(r.days).length, r.dsa.length], [0, 0]);
   const sameDay = E.freshForNewEpoch({ ...old, days: { ...old.days, [RESTART]: { planned: ['ap-06'], completed: ['ap-06'] } } }, RESTART, at('06:30'), RESTART);

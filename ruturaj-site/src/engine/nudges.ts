@@ -8,6 +8,7 @@ import { plannedHits } from './scoring';
 import { missedIds } from './missed';
 import { realityCheck } from './accountability';
 import { dayClock, formatClock } from './clock';
+import { stackHabits } from '@/data/health';
 
 /**
  * The phone notifications, from the same edited day as My Day: each study
@@ -26,8 +27,10 @@ export interface Nudge {
 }
 
 const WINDOW = 15;
-const FIRST_BLOCK_IDS = new Set(['block1', 'sat-a', 'sun-a', 'k-a', 'k-one']);
-const CLOSE_IDS = new Set(['block3', 'sat-plan', 'sun-prep', 'k-plan']);
+const FIRST_BLOCK_IDS = new Set(['block1', 'sat-a', 'sun-a', 'k-a', 'k-one', 'k-late']);
+const WAKE_IDS = new Set(['wake', 'sat-wake', 'sun-wake']);
+const SHAKE_IDS = new Set(['ready', 'sat-breakfast', 'sun-breakfast']);
+const CLOSE_IDS = new Set(['block3', 'sat-plan', 'sun-prep', 'k-plan', 'k-late-plan']);
 
 export function nudgesDue(state: AppState, now: Date = new Date()): Nudge[] {
   const date = todayISO(now);
@@ -48,6 +51,9 @@ export function nudgesDue(state: AppState, now: Date = new Date()): Nudge[] {
   const hits = plannedHits(state, date);
   const sofar = planned ? ` · ${hits} of ${planned} done so far` : '';
   const out: Nudge[] = [];
+  const stack = stackHabits(state.settings);
+  const tickedHabits = new Set(state.habits[date] ?? []);
+  const night = stack[2]?.label ?? 'Night supplement';
 
   for (const slot of slots) {
     if (slot.skipped) continue;
@@ -69,9 +75,17 @@ export function nudgesDue(state: AppState, now: Date = new Date()): Nudge[] {
     if (slot.kind === 'move' && due(slot.start) && !sessionFor(state, date).done) {
       out.push({ id: 'run', title: `Run time · ${formatClock(slot.start)}`, body: `${sessionFor(state, date).session.name}. Shoes on, then log the km.`, url: '/#/fitness' });
     }
+    // The daily stack (5 Dec 2026): on waking, after the run, and at night with warm milk.
+    if (WAKE_IDS.has(slot.id) && due(slot.start) && !tickedHabits.has('stack-am')) {
+      out.push({ id: 'stack:am', title: `${stack[0]?.label ?? 'Morning supplement'} · water first`, body: 'Then shoes on. Tick it on Fitness so the streak counts.', url: '/#/fitness' });
+    }
+    if (SHAKE_IDS.has(slot.id) && due(slot.start) && !tickedHabits.has('stack-run')) {
+      out.push({ id: 'stack:run', title: `${stack[1]?.label ?? 'Protein shake'} now`, body: 'Within half an hour of the run, then a protein-first breakfast.', url: '/#/fitness' });
+    }
     if (CLOSE_IDS.has(slot.id) && due(slot.start)) {
       const rc = realityCheck(state, date, clock);
-      out.push({ id: 'close', title: planned ? `${hits} of ${planned} done today` : 'The day is closing', body: `${rc.line} Log today and write tomorrow’s line.`, url: '/#/home' });
+      const milk = tickedHabits.has('stack-pm') ? '' : `${night}, then `;
+      out.push({ id: 'close', title: planned ? `${hits} of ${planned} done today` : 'The day is closing', body: `${rc.line} ${milk}log today, write tomorrow’s line and arm the alarm.`, url: '/#/home' });
     }
   }
   return out;

@@ -50,6 +50,14 @@ export interface Settings {
   /* exercise */
   /** The evening walk he aims for, in km. */
   walkTargetKm: number;
+  /**
+   * His own names for the daily stack (5 Dec 2026): what he takes on waking,
+   * after the run and at night with warm milk. Kept in the private synced
+   * settings, never in source; the routine says "morning supplement" until set.
+   */
+  stackMorning: string;
+  stackAfterRun: string;
+  stackNight: string;
   /** During surprise prep, the lecture block holds the next Apna College module. */
   parallelLecture: boolean;
   /* the switch */
@@ -108,6 +116,9 @@ export const DEFAULT_SETTINGS: Settings = {
   weekendWakeTime: '09:00',
   weekendSleepTime: '23:45',
   walkTargetKm: 5,
+  stackMorning: '',
+  stackAfterRun: '',
+  stackNight: '',
   parallelLecture: true,
   twoYearMark: '2027-01-15',
   storiesFrom: '2027-01-03',
@@ -129,4 +140,4 @@ export const DEFAULT_SETTINGS: Settings = {
 export const MAX_ALARMS = 8;
 
 /** Preferences that survive a timetable migration or an epoch change. */
-export const PREFERENCE_KEYS = ['emailEnabled', 'dsaTargetPerDay', 'deepWorkMinutes', 'name', 'theme', 'walkTargetKm', 'twoYearMark', 'storiesFrom', 'alarmTimes', 'alarmPuzzles', 'alarmVoice', 'alarmVoiceName', 'studyBell'] as const;
+export const PREFERENCE_KEYS = ['emailEnabled', 'dsaTargetPerDay', 'deepWorkMinutes', 'name', 'theme', 'walkTargetKm', 'twoYearMark', 'storiesFrom', 'alarmTimes', 'alarmPuzzles', 'alarmVoice', 'alarmVoiceName', 'studyBell', 'stackMorning', 'stackAfterRun', 'stackNight'] as const;

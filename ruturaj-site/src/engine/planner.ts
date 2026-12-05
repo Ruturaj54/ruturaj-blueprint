@@ -237,7 +237,8 @@ export function buildPlan(state: AppState, day: number = currentDay()): DailyPla
   const ctx = dayContext(day);
   const gateOpen = gateStatus(state).unlocked;
 
-  const recall = gateOpen ? null : buildRecall(state, ctx.date);
+  // Revision opens a day with room for it; a single short block (a late restart) goes to the module.
+  const recall = gateOpen || streamCapacity(state, ctx.date).ai < 100 ? null : buildRecall(state, ctx.date);
   const missions: Mission[] = gateOpen
     ? nextTaskMissions(state, ctx)
     : nextFoundationMissions(state, ctx.date, recall?.minutes ?? 0);

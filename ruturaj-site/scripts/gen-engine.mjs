@@ -81,6 +81,7 @@ const required = [
   'switchPlan', 'switchPhases', 'switchLine', 'setSwitchStep', 'switchForecast', 'designForecast', 'storiesBefore', 'APPLY_DAYS',
   'SHEET', 'sheetCandidates', 'sheetProgress', 'sheetCoreDate', 'sheetTopic', 'sheetPart', 'trackRoles',
   'realityCheck', 'setMissed', 'missedIds', 'dayMisses', 'nudgesDue', 'timeSplit',
+  'dressSlots', 'outingFor', 'PLACES', 'alarmTimesOn', 'weekendShift', 'kickoffFor', 'freshForNewEpoch',
 ];
 const missing = required.filter((name) => !(name in mod));
 if (missing.length) {

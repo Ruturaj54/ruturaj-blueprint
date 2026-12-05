@@ -65,7 +65,7 @@ console.log('\n=== Ready by the mark? ===');
 const f = E.switchForecast(r, MON);
 truthy('every part has a forecast', [f.course1, f.alpha, f.sheetCore, f.designP0].every((x) => x.date));
 // Since 1 Dec Apna has block 1 and the 19:45 session; design gets that session once Apna is done.
-check('Apna in both evening sessions closes Course 1 on 6 Jan, before the mark', [f.course1.date, f.course1.date <= r.settings.twoYearMark], ['2027-01-06', true]);
+check('Apna in both evening sessions closes Course 1 on 5 Jan (Installation and Terminal optional), before the mark', [f.course1.date, f.course1.date <= r.settings.twoYearMark], ['2027-01-05', true]);
 check('design waits for Apna: the P0 topics close on 16 Jan, a day past the mark', f.designP0.date, '2027-01-16');
 const alphaDone = structuredClone(r);
 for (const subject of E.FOUNDATION_SUBJECTS) if (subject.tier === 0) for (const m of subject.milestones) alphaDone.foundation[m.id] = true;
@@ -93,7 +93,7 @@ check('a ticked topic lands on the record and the day log', [designDone.foundati
 check('and stays in that day’s list', E.todayWork(designDone, SAT).extras.map((e) => e.id), ['sd-method', 'sd-estimate']);
 check('the next Saturday starts after it', E.todayWork(designDone, '2026-12-12').extras[0]?.id, 'sd-estimate');
 const fc = E.designForecast(r, MON);
-check('two hours a week while Apna runs, 5 h 45 from the day after it closes', [fc.weekly, fc.fullFrom, fc.weeklyFull], [120, '2027-01-07', 345]);
+check('two hours a week while Apna runs, 5 h 45 from the day after it closes', [fc.weekly, fc.fullFrom, fc.weeklyFull], [120, '2027-01-06', 345]);
 truthy('the P0 forecast comes before the end of the list', fc.p0Date < fc.allDate);
 check('P0 closes on 16 Jan at this pace', fc.p0Date, '2027-01-16');
 check('with Apna done the pace is the full week again', [E.designForecast(apnaDone, MON).weekly, E.designForecast(apnaDone, MON).fullFrom], [345, null]);

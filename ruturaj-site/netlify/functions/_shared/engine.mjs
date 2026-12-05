@@ -25,6 +25,9 @@ var DEFAULT_SETTINGS = {
   weekendWakeTime: "09:00",
   weekendSleepTime: "23:45",
   walkTargetKm: 5,
+  stackMorning: "",
+  stackAfterRun: "",
+  stackNight: "",
   parallelLecture: true,
   twoYearMark: "2027-01-15",
   storiesFrom: "2027-01-03",
@@ -42,12 +45,12 @@ var DEFAULT_SETTINGS = {
   theme: "light"
 };
 var MAX_ALARMS = 8;
-var PREFERENCE_KEYS = ["emailEnabled", "dsaTargetPerDay", "deepWorkMinutes", "name", "theme", "walkTargetKm", "twoYearMark", "storiesFrom", "alarmTimes", "alarmPuzzles", "alarmVoice", "alarmVoiceName", "studyBell"];
+var PREFERENCE_KEYS = ["emailEnabled", "dsaTargetPerDay", "deepWorkMinutes", "name", "theme", "walkTargetKm", "twoYearMark", "storiesFrom", "alarmTimes", "alarmPuzzles", "alarmVoice", "alarmVoiceName", "studyBell", "stackMorning", "stackAfterRun", "stackNight"];
 
 // src/lib/schema.ts
 var STATE_VERSION = 3;
-var DATA_EPOCH = 9;
-var EPOCH_DAY1 = "2026-12-03";
+var DATA_EPOCH = 10;
+var EPOCH_DAY1 = "2026-12-05";
 var PREP_WINDOW_DAYS = 28;
 var DEFAULT_PROGRAM = {
   phase: "general",
@@ -460,6 +463,10 @@ function weekdayOf(iso2) {
 function isSunday(iso2) {
   return weekdayOf(iso2) === 0;
 }
+function isWeekend(iso2) {
+  const d = weekdayOf(iso2);
+  return d === 0 || d === 6;
+}
 function weekOfDay(n) {
   return Math.ceil(n / 7);
 }
@@ -501,9 +508,13 @@ function weekdayRestart(date) {
 function kickoffFor(now, today, settings) {
   if (todayISO(now) !== today || weekdayRestart(today)) return void 0;
   const dinner = minutesOf(settings.dinnerStart, 20 * 60 + 30);
+  const lightsOut = minutesOf(settings.studyBlock3End, 0) || 24 * 60;
   const from = Math.floor(istMinutes(now) / 15) * 15;
-  if (from < 12 * 60 || from > dinner - 45) return void 0;
-  return { date: today, from: hhmm(from) };
+  if (from < 12 * 60) return void 0;
+  const afternoon = from <= dinner - 45;
+  const evening = from >= dinner && from <= lightsOut - 75;
+  if (!afternoon && !evening) return void 0;
+  return { date: today, from: hhmm(evening ? Math.min(from, lightsOut - 105) : from) };
 }
 function freshForNewEpoch(from, today = todayISO(), now = /* @__PURE__ */ new Date(), day1 = EPOCH_DAY1) {
   const fresh = defaultState();
@@ -6430,11 +6441,11 @@ function revisionsDue(state, today = todayISO()) {
 var PREP_NOTE = "Timer on, phone in another room. Restate, brute force, improve, code, dry run, complexity. Log every outcome honestly.";
 var WALK_NOTE = "A brisk pace in the society. Call home while you walk; you come back lighter and the day settles.";
 var WEEKDAY = [
-  { id: "wake", start: "wakeTime", end: "exerciseStart", label: "Wake \xB7 water \xB7 shoes on", kind: "wake", note: "A glass of water and daylight before the phone. The kit is laid out from last night, so there is nothing to decide." },
+  { id: "wake", start: "wakeTime", end: "exerciseStart", label: "Wake \xB7 water \xB7 morning supplement", kind: "wake", note: "A glass of water, the morning supplement, daylight before the phone. The kit is laid out from last night, so there is nothing to decide." },
   { id: "am-run", start: "exerciseStart", end: "exerciseEnd", label: "Run + exercise \xB7 warm-up, run, core", kind: "move", when: "run", note: "Today\u2019s session is on the Fitness tab: the home warm-up, the run, then the strength and core sets. Log the km before your bath." },
   { id: "am-rest", start: "exerciseStart", end: "exerciseEnd", label: "Rest morning \xB7 stretch", kind: "routine", when: "rest", note: "Planned rest. Fifteen minutes of stretching and a slow walk; the night walk still stands." },
   { id: "am-easy", start: "exerciseStart", end: "exerciseEnd", label: "Easy morning \xB7 stretch", kind: "routine", when: "evening", note: "The run is after block 1 today. Ten minutes of stretching now, then an unhurried start." },
-  { id: "ready", start: "exerciseEnd", end: "officeStart", label: "Bath \xB7 protein breakfast \xB7 get ready", kind: "meal", note: "Protein first: eggs, paneer, curd or a besan chilla before anything sweet. Out of the door by 10:00 AM." },
+  { id: "ready", start: "exerciseEnd", end: "officeStart", label: "Bath \xB7 breakfast + protein shake", kind: "meal", note: "The shake within half an hour of the run, then protein first: eggs, paneer, curd or a besan chilla before anything sweet. Out of the door by 10:00 AM." },
   { id: "office", start: "officeStart", end: "officeEnd", label: "Office", kind: "work", study: "office", note: "At your desk by 10:15 AM. The job comes first; the r\xE9sum\xE9 lines come from here. Pack fruit or chana so the 4 pm craving already has an answer." },
   { id: "settle", start: "officeEnd", end: "studyBlock1Start", label: "Head home \xB7 reset", kind: "free", note: "Out at 5:00 PM, the trip home, change, wash your face, something small to eat. The block starts at 5:30 PM sharp." },
   { id: "block1", start: "studyBlock1Start", end: "studyBlock1End", label: "Surprise prep", general: "AI track \u2014 revise, then the next module", kind: "study", study: "deep", note: PREP_NOTE },
@@ -6446,43 +6457,44 @@ var WEEKDAY = [
   { id: "block2", start: "studyBlock2Start", end: "studyBlock2End-45", label: "Lecture block", general: "Java DSA \u2014 Alpha lecture and its questions", kind: "study", study: "lecture", note: "One Alpha part, notes open, code along. Pause the video and type it yourself; watching is not learning." },
   { id: "sheet", start: "studyBlock2End-45", end: "studyBlock2End", label: "Surprise prep \u2014 one more set", general: "DSA sheet \u2014 on your own", kind: "study", study: "sheet", note: "Timer on and no hints for the first 25 minutes. Then log how it went: on your own, with a hint, or from the solution. Misses come back as cold re-solves." },
   { id: "walk", start: "studyBlock2End", end: "walkEnd", label: "Walk \xB7 call home", kind: "walk", note: WALK_NOTE },
-  { id: "block3", start: "walkEnd", end: "studyBlock3End", label: "Revise today \xB7 plan tomorrow", kind: "study", study: "review", when: "block3", note: "Five minutes on what you learned today, five on the mistakes notebook, then log today, write tomorrow\u2019s line and lay out the running kit." },
+  { id: "block3", start: "walkEnd", end: "studyBlock3End", label: "Night supplement + warm milk \xB7 revise \xB7 plan", kind: "study", study: "review", when: "block3", note: "Warm milk with the night supplement. Five minutes on what you learned today, five on the mistakes notebook, then log today, write tomorrow\u2019s line, lay out the running kit and arm the alarm." },
   { id: "sleep", start: "studyBlock3End", end: "wakeTime", label: "Sleep \xB7 lights out", kind: "sleep", when: "block3", note: "Screens off, phone across the room. Seven hours forty-five: the 8:00 AM run and the 5:30 PM block both run on it." },
   { id: "sleep-early", start: "walkEnd", end: "wakeTime", label: "Sleep", kind: "sleep", when: "noblock3", note: "Screens off. A longer night tonight is tomorrow\u2019s better run." }
 ];
 var SATURDAY = [
-  { id: "sat-wake", start: "weekendWakeTime", end: "weekendWakeTime+15", label: "Wake slow \xB7 water", kind: "wake", note: "No alarm panic. Water, then shoes." },
+  { id: "sat-wake", start: "weekendWakeTime", end: "weekendWakeTime+15", label: "Wake slow \xB7 water \xB7 morning supplement", kind: "wake", note: "No alarm panic. Water and the morning supplement, then shoes." },
   { id: "sat-move", start: "weekendWakeTime+15", end: "weekendWakeTime+75", label: "Longer easy run", kind: "move", note: "Slower and longer than a weekday, at a pace where you could still talk." },
-  { id: "sat-breakfast", start: "weekendWakeTime+75", end: "weekendWakeTime+120", label: "Shower \xB7 protein breakfast", kind: "meal", note: "A proper meal before the long block." },
+  { id: "sat-breakfast", start: "weekendWakeTime+75", end: "weekendWakeTime+120", label: "Shower \xB7 breakfast + protein shake", kind: "meal", note: "The shake after the long run, then a proper meal before the long block." },
   { id: "sat-a", start: "weekendWakeTime+120", end: "weekendWakeTime+300", label: "Surprise prep \u2014 the week\u2019s hardest set", general: "AI track \u2014 the long block", kind: "study", study: "deep", note: "Three uninterrupted hours, the longest block of your week. Mocks and asked problems go here." },
   { id: "sat-lunch", start: "weekendWakeTime+300", end: "weekendWakeTime+390", label: "Lunch \xB7 rest", kind: "meal", note: "Eat, walk ten minutes, lie down for twenty if you need it." },
   { id: "sat-design", start: "weekendWakeTime+390", end: "weekendWakeTime+510", label: "System design \u2014 one idea, one design", general: "System design \u2014 one idea, one design", kind: "study", study: "design", note: "Learn the concept first, then design a system with it on paper, out loud: requirements, numbers, API, data model, diagram, one deep dive. The topics are in Surprise Prep, System design." },
   { id: "sat-freelance", start: "weekendWakeTime+510", end: "weekendWakeTime+630", label: "Startup & freelance", kind: "work", when: "freelance", note: "The week\u2019s biggest startup block. Ship one thing a user or client can see." },
-  { id: "sat-free", start: "weekendWakeTime+630", end: "20:30", label: "Free evening \u2014 family, friends, rest", kind: "free", when: "freelance", note: "Fully earned. No laptop." },
-  { id: "sat-free", start: "weekendWakeTime+510", end: "20:30", label: "Free evening \u2014 family, friends, rest", kind: "free", when: "nofreelance", note: "Fully earned. No laptop." },
-  { id: "sat-dinner", start: "20:30", end: "21:15", label: "Protein dinner", kind: "meal", note: "Eating out is fine: paneer or egg dishes, grilled over fried, no dessert, no cold drinks." },
+  { id: "sat-free", start: "weekendWakeTime+630", end: "20:30", label: "Your time \xB7 friends", kind: "free", when: "freelance", note: "Fully earned. No laptop." },
+  { id: "sat-free", start: "weekendWakeTime+510", end: "20:30", label: "Your time \xB7 friends", kind: "free", when: "nofreelance", note: "Fully earned. No laptop." },
+  { id: "sat-dinner", start: "20:30", end: "21:15", label: "Protein dinner", kind: "meal", note: "Dinner out with friends works: paneer or egg dishes, grilled over fried, no dessert, no cold drinks. Home by 9:15 PM for the Alpha part." },
   { id: "sat-c", start: "21:15", end: "22:15", label: "Light block \u2014 revision", general: "Java DSA \u2014 Alpha part", kind: "study", study: "light", note: "Re-solves, an LP story said out loud, the mistakes notebook." },
   { id: "sat-walk", start: "22:15", end: "23:15", label: "Evening walk \xB7 call home", kind: "walk", note: WALK_NOTE },
-  { id: "sat-plan", start: "23:15", end: "weekendSleepTime", label: "Log today \xB7 plan Sunday", kind: "routine", note: "Today\u2019s numbers in, tomorrow in one line, screens off." },
+  { id: "sat-plan", start: "23:15", end: "weekendSleepTime", label: "Night supplement + warm milk \xB7 plan Sunday", kind: "routine", note: "Warm milk with the night supplement, today\u2019s numbers in, tomorrow in one line, screens off." },
   { id: "sat-sleep", start: "weekendSleepTime", end: "weekendWakeTime", label: "Sleep", kind: "sleep", note: "A full night." }
 ];
 var SUNDAY = [
-  { id: "sun-wake", start: "weekendWakeTime", end: "weekendWakeTime+15", label: "Wake slow \xB7 water", kind: "wake", note: "Another full night behind you." },
+  { id: "sun-wake", start: "weekendWakeTime", end: "weekendWakeTime+15", label: "Wake slow \xB7 water \xB7 morning supplement", kind: "wake", note: "Another full night behind you. Water and the morning supplement first." },
   { id: "sun-move", start: "weekendWakeTime+15", end: "weekendWakeTime+60", label: "Recovery walk + stretch", kind: "move", note: "Legs rest today. A brisk walk and twenty minutes of stretching keep the habit without the load." },
-  { id: "sun-breakfast", start: "weekendWakeTime+60", end: "weekendWakeTime+120", label: "Shower \xB7 breakfast", kind: "meal", note: "Unhurried." },
+  { id: "sun-breakfast", start: "weekendWakeTime+60", end: "weekendWakeTime+120", label: "Shower \xB7 breakfast + protein shake", kind: "meal", note: "Unhurried. The shake goes with breakfast on a rest day too." },
   { id: "sun-a", start: "weekendWakeTime+120", end: "weekendWakeTime+300", label: "Surprise prep \u2014 clear the carry-over", general: "AI track \u2014 clear the carry-over", kind: "study", study: "deep", note: "Anything still open from the week goes first, so Monday starts clean." },
   { id: "sun-lunch", start: "weekendWakeTime+300", end: "weekendWakeTime+390", label: "Lunch \xB7 rest", kind: "meal", note: "Home food if you can. Cook extra for Monday." },
   { id: "sun-mock", start: "weekendWakeTime+390", end: "weekendWakeTime+450", label: "Mock or timed set", general: "Java DSA \u2014 Alpha part", kind: "study", study: "dsa", note: "One Alpha part with its questions, typed, not watched." },
   { id: "sun-sheet", start: "weekendWakeTime+450", end: "weekendWakeTime+510", label: "DSA sheet \u2014 against the clock", general: "DSA sheet \u2014 against the clock", kind: "study", study: "sheet", note: "Two problems under time, out loud, no hints. Log the solve times and how each one went." },
-  { id: "sun-freelance", start: "weekendWakeTime+510", end: "weekendWakeTime+630", label: "Startup & freelance", kind: "work", when: "freelance", note: "Close the week\u2019s startup and client loose ends so Monday evening is free for prep." },
-  { id: "sun-free", start: "weekendWakeTime+630", end: "19:30", label: "Free time", kind: "free", when: "freelance", note: "Back by 7:30 PM so Sunday night resets the week." },
-  { id: "sun-free", start: "weekendWakeTime+510", end: "19:30", label: "Free time", kind: "free", when: "nofreelance", note: "Back by 7:30 PM so Sunday night resets the week." },
+  // 5 Dec 2026: an hour of the Sunday startup block became time for himself and friends; study is untouched.
+  { id: "sun-freelance", start: "weekendWakeTime+510", end: "weekendWakeTime+570", label: "Startup & freelance", kind: "work", when: "freelance", note: "One focused hour: close the week\u2019s startup and client loose ends so Monday evening is free." },
+  { id: "sun-free", start: "weekendWakeTime+570", end: "19:30", label: "Your time \xB7 friends", kind: "free", when: "freelance", note: "Back by 7:30 PM so Sunday night resets the week." },
+  { id: "sun-free", start: "weekendWakeTime+510", end: "19:30", label: "Your time \xB7 friends", kind: "free", when: "nofreelance", note: "Back by 7:30 PM so Sunday night resets the week." },
   { id: "sun-dinner", start: "19:30", end: "20:15", label: "Protein dinner", kind: "meal", note: "Light and early." },
   { id: "sun-review", start: "20:15", end: "21:00", label: "Weekly review \xB7 plan the week", kind: "study", study: "review", note: "Progress tab. Name one thing that slipped and the one change that fixes it." },
   { id: "sun-lecture", start: "21:00", end: "22:00", label: "Lecture block", general: "AI track \u2014 lecture block", kind: "study", study: "lecture", when: "nostories", note: "A shorter lecture to end the week warm." },
   { id: "sun-stories", start: "21:00", end: "22:00", label: "Stories \u2014 two STAR stories, out loud", general: "Stories \u2014 two STAR stories, out loud", kind: "study", study: "stories", when: "stories", note: "Two questions: Situation, Task, Action, Result, one number each. Then say each in under two minutes, out loud, recorded once." },
   { id: "sun-walk", start: "22:00", end: "23:00", label: "Evening walk \xB7 call home", kind: "walk", note: WALK_NOTE },
-  { id: "sun-prep", start: "23:00", end: "weekendSleepTime", label: "Prep Monday \xB7 log today", kind: "routine", note: "Bag, clothes, office snacks; today\u2019s numbers in; Monday in one line." },
+  { id: "sun-prep", start: "23:00", end: "weekendSleepTime", label: "Night supplement + warm milk \xB7 prep Monday", kind: "routine", note: "Warm milk with the night supplement; bag, clothes, office snacks; today\u2019s numbers in; Monday in one line; arm the alarm." },
   { id: "sun-sleep", start: "weekendSleepTime", end: "wakeTime", label: "Sleep \u2014 Monday starts at wake-up", kind: "sleep", note: "Screens off." }
 ];
 var KICKOFF = [
@@ -6490,11 +6502,14 @@ var KICKOFF = [
   { id: "k-break", start: "kickoffFrom+120", end: "kickoffFrom+150", label: "Break \xB7 water \xB7 10-minute walk", kind: "free", when: "kick-long", note: "Away from the screen. Not the phone." },
   { id: "k-b", start: "kickoffFrom+150", end: "dinnerStart", label: "Block 2 \u2014 AI track, next module", kind: "study", study: "deep", when: "kick-long", note: "Finish the module and push the notebook before dinner." },
   { id: "k-one", start: "kickoffFrom", end: "dinnerStart", label: "Study block \u2014 AI track, revise then new", kind: "study", study: "deep", when: "kick-short", note: "Recall first, then the next module." },
-  { id: "k-dinner", start: "dinnerStart", end: "studyBlock2Start", label: "Protein dinner", kind: "meal", note: "Tonight\u2019s plate is on My Day. The kitchen closes after this." },
-  { id: "k-night", start: "studyBlock2Start", end: "studyBlock2End", label: "Java DSA \u2014 Alpha, lecture 1", kind: "study", study: "lecture", note: "Set up Java, then the first Alpha parts and their questions. Type every line." },
-  { id: "k-walk", start: "studyBlock2End", end: "walkEnd", label: "Evening walk \xB7 call home", kind: "walk", note: WALK_NOTE },
-  { id: "k-plan", start: "walkEnd", end: "studyBlock3End", label: "Revise today \xB7 plan tomorrow \xB7 lay out running kit", kind: "study", study: "review", note: "One page of what you learned today from memory, tomorrow in one line, shoes by the door." },
-  { id: "k-sleep", start: "studyBlock3End", end: "wakeTime", label: "Sleep", kind: "sleep", note: "Tomorrow starts with the run at 8:00 AM." }
+  { id: "k-dinner", start: "dinnerStart", end: "studyBlock2Start", label: "Protein dinner", kind: "meal", when: "kick-early", note: "Tonight\u2019s plate is on My Day. The kitchen closes after this." },
+  { id: "k-night", start: "studyBlock2Start", end: "studyBlock2End", label: "Java DSA \u2014 Alpha, lecture 1", kind: "study", study: "lecture", when: "kick-early", note: "Set up Java, then the first Alpha parts and their questions. Type every line." },
+  { id: "k-walk", start: "studyBlock2End", end: "walkEnd", label: "Evening walk \xB7 call home", kind: "walk", when: "kick-early", note: WALK_NOTE },
+  { id: "k-plan", start: "walkEnd", end: "studyBlock3End", label: "Night supplement + warm milk \xB7 revise \xB7 plan", kind: "study", study: "review", when: "kick-early", note: "Warm milk with the night supplement, one page of what you learned today from memory, tomorrow in one line, shoes by the door." },
+  // After dinner, back from a late run (5 Dec 2026): one lecture, the night routine, sleep on time.
+  { id: "k-late", start: "kickoffFrom", end: "kickoffFrom+90", label: "Day 1 lecture \u2014 revise 10 minutes, then the next module", kind: "study", study: "deep", when: "kick-late", note: "Ten minutes writing what you remember from your last module, then the next one, code typed in. One module tonight is a real Day 1." },
+  { id: "k-late-plan", start: "kickoffFrom+90", end: "studyBlock3End", label: "Night supplement + warm milk \xB7 revise \xB7 plan", kind: "study", study: "review", when: "kick-late", note: "Warm milk with the night supplement, then three lines on tonight\u2019s module and tomorrow in one line. Arm the alarm before you put the phone down." },
+  { id: "k-sleep", start: "studyBlock3End", end: "kickoffNextWake", label: "Sleep", kind: "sleep", note: "Screens off. Tomorrow starts with water, the morning supplement and the run." }
 ];
 var ROUTINES = {
   weekday: WEEKDAY,
@@ -6511,8 +6526,8 @@ var DAY_TYPE_LABEL = {
 
 // src/engine/clock.ts
 var HHMM3 = /^\d{1,2}:\d{2}$/;
-var toMinutes = (hhmm2) => {
-  const [h, m] = hhmm2.split(":").map(Number);
+var toMinutes = (hhmm3) => {
+  const [h, m] = hhmm3.split(":").map(Number);
   return (h ?? 0) * 60 + (m ?? 0);
 };
 var toHHMM = (minutes) => {
@@ -6528,13 +6543,13 @@ function blockMinutes(start, end) {
   const wrapped = 24 * 60 - a + b;
   return wrapped > 14 * 60 ? 0 : wrapped;
 }
-function dayClock(hhmm2) {
-  const m = toMinutes(hhmm2);
+function dayClock(hhmm3) {
+  const m = toMinutes(hhmm3);
   return m < DAY_START_HOUR * 60 ? m + 1440 : m;
 }
-function formatClock(hhmm2) {
-  if (!HHMM3.test(hhmm2)) return hhmm2;
-  const total = toMinutes(hhmm2) % 1440;
+function formatClock(hhmm3) {
+  if (!HHMM3.test(hhmm3)) return hhmm3;
+  const total = toMinutes(hhmm3) % 1440;
   const h = Math.floor(total / 60);
   const h12 = h % 12 === 0 ? 12 : h % 12;
   return `${h12}:${String(total % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
@@ -6599,8 +6614,8 @@ function boundaryOk(slots, i, t2) {
     return left >= MIN_BLOCK && left <= blockMinutes(slot.start, slot.end) + forwardMinutes(t2, slot.start);
   }
   const into = forwardMinutes(prev.start, t2);
-  const span2 = forwardMinutes(prev.start, slot.end);
-  return into >= MIN_BLOCK && span2 - into >= MIN_BLOCK;
+  const span3 = forwardMinutes(prev.start, slot.end);
+  return into >= MIN_BLOCK && span3 - into >= MIN_BLOCK;
 }
 function span(s) {
   const a = dayClock(s.start);
@@ -6698,9 +6713,9 @@ function setEveningShift(draft, date, minutes) {
   else delete e.shift;
   tidy(draft, date);
 }
-function setBlockStart(draft, date, slotId, hhmm2) {
+function setBlockStart(draft, date, slotId, hhmm3) {
   const e = editOf(draft, date);
-  if (hhmm2 && HHMM3.test(hhmm2)) (e.starts ??= {})[slotId] = hhmm2;
+  if (hhmm3 && HHMM3.test(hhmm3)) (e.starts ??= {})[slotId] = hhmm3;
   else if (e.starts) delete e.starts[slotId];
   tidy(draft, date);
 }
@@ -6752,7 +6767,8 @@ var APNA_SUBJECTS = [
       { ...part(6, "Python Fundamentals Part 3"), proof: "watch" },
       { ...part(7, "Python Fundamentals Part 4"), proof: "watch" },
       { ...part(8, "Python Fundamentals Part 5"), proof: "watch" },
-      { ...part(9, "Installation", 30), proof: "watch" }
+      // Optional since 5 Dec 2026: Python is already installed and used daily at work.
+      { ...part(9, "Installation", 30), proof: "watch", mandatory: false }
     ]
   },
   {
@@ -6819,7 +6835,8 @@ var APNA_SUBJECTS = [
     track: "devops",
     blurb: "Mostly familiar ground. Quick to clear.",
     milestones: [
-      { ...part(37, "Terminal", 60), proof: "watch" },
+      // Optional since 5 Dec 2026: he lives in the terminal at work; Git & GitHub stays.
+      { ...part(37, "Terminal", 60), proof: "watch", mandatory: false },
       { ...part(38, "Git & GitHub"), proof: "implement" }
     ]
   },
@@ -6978,12 +6995,12 @@ var CORE_SUBJECTS = [
     name: "PPA \u2014 C",
     source: "PPA course revision",
     track: "systems",
-    blurb: "Your working language. Revision pace \u2014 interview-grade recall of pointers and memory.",
+    blurb: "Optional since 5 Dec 2026: C is your working language and Java covers the DSA rounds; revise it only if a role asks. Your working language. Revision pace \u2014 interview-grade recall of pointers and memory.",
     milestones: [
-      { id: "c-1", title: "Pointers, memory (stack vs heap), malloc/free", proof: "exercise", mandatory: true, estMinutes: 120 },
-      { id: "c-2", title: "Arrays, strings, structs", proof: "exercise", mandatory: true, estMinutes: 90 },
-      { id: "c-3", title: "File I/O, function pointers, recursion", proof: "implement", mandatory: true, estMinutes: 90 },
-      { id: "c-4", title: "Five programs from scratch \u2014 reverse string, linked list, sort", proof: "exercise", mandatory: true, estMinutes: 150 }
+      { id: "c-1", title: "Pointers, memory (stack vs heap), malloc/free", proof: "exercise", mandatory: false, estMinutes: 120 },
+      { id: "c-2", title: "Arrays, strings, structs", proof: "exercise", mandatory: false, estMinutes: 90 },
+      { id: "c-3", title: "File I/O, function pointers, recursion", proof: "implement", mandatory: false, estMinutes: 90 },
+      { id: "c-4", title: "Five programs from scratch \u2014 reverse string, linked list, sort", proof: "exercise", mandatory: false, estMinutes: 150 }
     ]
   },
   {
@@ -6992,12 +7009,12 @@ var CORE_SUBJECTS = [
     name: "PPA \u2014 C++",
     source: "PPA course revision",
     track: "systems",
-    blurb: "Your fastest DSA language. Target STL fluency and modern idioms.",
+    blurb: "Optional since 5 Dec 2026: Java is your interview language now, so C++ is not on the path to the switch. Your fastest DSA language. Target STL fluency and modern idioms.",
     milestones: [
-      { id: "cpp-1", title: "Classes, objects, constructors, destructors, copy semantics", proof: "notes", mandatory: true, estMinutes: 90 },
-      { id: "cpp-2", title: "Inheritance, polymorphism, virtual functions, abstract classes", proof: "notes", mandatory: true, estMinutes: 120 },
-      { id: "cpp-3", title: "STL \u2014 vector, map, set, queue, stack, priority_queue", proof: "exercise", mandatory: true, estMinutes: 120 },
-      { id: "cpp-4", title: "Smart pointers and move semantics (unique_ptr, shared_ptr)", proof: "notes", mandatory: true, estMinutes: 90 }
+      { id: "cpp-1", title: "Classes, objects, constructors, destructors, copy semantics", proof: "notes", mandatory: false, estMinutes: 90 },
+      { id: "cpp-2", title: "Inheritance, polymorphism, virtual functions, abstract classes", proof: "notes", mandatory: false, estMinutes: 120 },
+      { id: "cpp-3", title: "STL \u2014 vector, map, set, queue, stack, priority_queue", proof: "exercise", mandatory: false, estMinutes: 120 },
+      { id: "cpp-4", title: "Smart pointers and move semantics (unique_ptr, shared_ptr)", proof: "notes", mandatory: false, estMinutes: 90 }
     ]
   },
   {
@@ -7035,13 +7052,13 @@ var CORE_SUBJECTS = [
     name: "Linux System Programming",
     source: "LSP course",
     track: "systems",
-    blurb: "Direct leverage on your telecom work, and a differentiator almost no AI candidate has.",
+    blurb: "Optional since 5 Dec 2026: it does not fit before the 28 Feb target and the switch does not depend on it, so it waits until after. Direct leverage on your telecom work, and a differentiator almost no AI candidate has.",
     milestones: [
-      { id: "lsp-1", title: "Processes \u2014 fork/exec/wait, process lifecycle", proof: "implement", mandatory: true, estMinutes: 150 },
-      { id: "lsp-2", title: "File descriptors, I/O, pipes, redirection", proof: "implement", mandatory: true, estMinutes: 120 },
-      { id: "lsp-3", title: "Threads and synchronisation \u2014 mutex, condition variables, races", proof: "implement", mandatory: true, estMinutes: 180 },
-      { id: "lsp-4", title: "IPC \u2014 shared memory, message queues, semaphores", proof: "notes", mandatory: true, estMinutes: 120 },
-      { id: "lsp-5", title: "Sockets \u2014 a working TCP client and server", proof: "project", mandatory: true, estMinutes: 180 },
+      { id: "lsp-1", title: "Processes \u2014 fork/exec/wait, process lifecycle", proof: "implement", mandatory: false, estMinutes: 150 },
+      { id: "lsp-2", title: "File descriptors, I/O, pipes, redirection", proof: "implement", mandatory: false, estMinutes: 120 },
+      { id: "lsp-3", title: "Threads and synchronisation \u2014 mutex, condition variables, races", proof: "implement", mandatory: false, estMinutes: 180 },
+      { id: "lsp-4", title: "IPC \u2014 shared memory, message queues, semaphores", proof: "notes", mandatory: false, estMinutes: 120 },
+      { id: "lsp-5", title: "Sockets \u2014 a working TCP client and server", proof: "project", mandatory: false, estMinutes: 180 },
       { id: "lsp-6", title: "Signals and the memory layout of a running process", proof: "notes", mandatory: false, estMinutes: 90 }
     ]
   }
@@ -7283,11 +7300,11 @@ var ENGINEERING_SUBJECTS = [
     name: "Hugging Face and fine-tuning",
     source: "Roadmap step 3",
     track: "ai",
-    blurb: "The library every transformer job uses, and fine-tuning that fits a free GPU.",
+    blurb: "Optional since 5 Dec 2026: it does not fit before the 28 Feb target and the switch does not depend on it, so it waits until after. The library every transformer job uses, and fine-tuning that fits a free GPU.",
     milestones: [
-      { id: "ae-hf-1", title: "Hugging Face course chapters 1\u20132 \u2014 pipelines, models and tokenizers", proof: "notes", mandatory: true, estMinutes: 240, link: HF },
-      { id: "ae-hf-2", title: "Hugging Face course chapters 3\u20134 \u2014 fine-tune a pretrained model, share it on the Hub", proof: "implement", mandatory: true, estMinutes: 240, link: HF },
-      { id: "ae-lora", title: "LoRA and QLoRA with PEFT \u2014 fine-tune a small model on your own data", proof: "project", mandatory: true, estMinutes: 180, link: link("Hugging Face PEFT docs", "https://huggingface.co/docs/peft/index") }
+      { id: "ae-hf-1", title: "Hugging Face course chapters 1\u20132 \u2014 pipelines, models and tokenizers", proof: "notes", mandatory: false, estMinutes: 240, link: HF },
+      { id: "ae-hf-2", title: "Hugging Face course chapters 3\u20134 \u2014 fine-tune a pretrained model, share it on the Hub", proof: "implement", mandatory: false, estMinutes: 240, link: HF },
+      { id: "ae-lora", title: "LoRA and QLoRA with PEFT \u2014 fine-tune a small model on your own data", proof: "project", mandatory: false, estMinutes: 180, link: link("Hugging Face PEFT docs", "https://huggingface.co/docs/peft/index") }
     ]
   },
   {
@@ -7296,16 +7313,16 @@ var ENGINEERING_SUBJECTS = [
     name: "Neural Networks: Zero to Hero",
     source: "Roadmap step 3 \xB7 Andrej Karpathy",
     track: "ai",
-    blurb: "Backprop, a language model and a GPT, built from scratch in Python. The understanding most practitioners skip.",
+    blurb: "Optional since 5 Dec 2026: it does not fit before the 28 Feb target and the switch does not depend on it, so it waits until after. Backprop, a language model and a GPT, built from scratch in Python. The understanding most practitioners skip.",
     milestones: [
-      { id: "ae-kp-1", title: "Lecture 1 \u2014 micrograd: backpropagation from scratch", proof: "implement", mandatory: true, estMinutes: 180, link: KARPATHY },
-      { id: "ae-kp-2", title: "Lecture 2 \u2014 makemore, part 1: a bigram language model", proof: "implement", mandatory: true, estMinutes: 180, link: KARPATHY },
-      { id: "ae-kp-3", title: "Lecture 3 \u2014 makemore, part 2: an MLP", proof: "implement", mandatory: true, estMinutes: 180, link: KARPATHY },
-      { id: "ae-kp-4", title: "Lecture 4 \u2014 makemore, part 3: activations, gradients, BatchNorm", proof: "implement", mandatory: true, estMinutes: 180, link: KARPATHY },
-      { id: "ae-kp-5", title: "Lecture 5 \u2014 makemore, part 4: backprop by hand", proof: "implement", mandatory: true, estMinutes: 180, link: KARPATHY },
-      { id: "ae-kp-6", title: "Lecture 6 \u2014 makemore, part 5: a WaveNet", proof: "implement", mandatory: true, estMinutes: 150, link: KARPATHY },
-      { id: "ae-kp-7", title: "Lecture 7 \u2014 build GPT from scratch, in code", proof: "project", mandatory: true, estMinutes: 240, link: KARPATHY },
-      { id: "ae-kp-8", title: "Lecture 8 \u2014 build the GPT tokenizer", proof: "implement", mandatory: true, estMinutes: 210, link: KARPATHY },
+      { id: "ae-kp-1", title: "Lecture 1 \u2014 micrograd: backpropagation from scratch", proof: "implement", mandatory: false, estMinutes: 180, link: KARPATHY },
+      { id: "ae-kp-2", title: "Lecture 2 \u2014 makemore, part 1: a bigram language model", proof: "implement", mandatory: false, estMinutes: 180, link: KARPATHY },
+      { id: "ae-kp-3", title: "Lecture 3 \u2014 makemore, part 2: an MLP", proof: "implement", mandatory: false, estMinutes: 180, link: KARPATHY },
+      { id: "ae-kp-4", title: "Lecture 4 \u2014 makemore, part 3: activations, gradients, BatchNorm", proof: "implement", mandatory: false, estMinutes: 180, link: KARPATHY },
+      { id: "ae-kp-5", title: "Lecture 5 \u2014 makemore, part 4: backprop by hand", proof: "implement", mandatory: false, estMinutes: 180, link: KARPATHY },
+      { id: "ae-kp-6", title: "Lecture 6 \u2014 makemore, part 5: a WaveNet", proof: "implement", mandatory: false, estMinutes: 150, link: KARPATHY },
+      { id: "ae-kp-7", title: "Lecture 7 \u2014 build GPT from scratch, in code", proof: "project", mandatory: false, estMinutes: 240, link: KARPATHY },
+      { id: "ae-kp-8", title: "Lecture 8 \u2014 build the GPT tokenizer", proof: "implement", mandatory: false, estMinutes: 210, link: KARPATHY },
       { id: "ae-kp-9", title: "Lecture 9 \u2014 reproduce GPT-2 (124M)", proof: "project", mandatory: false, estMinutes: 360, link: KARPATHY }
     ]
   },
@@ -7623,7 +7640,8 @@ function scheduleSettingsFor(state, iso2) {
     ...state.settings,
     storiesActive: iso2 >= state.settings.storiesFrom,
     apnaOpen: apnaOpen(state),
-    ...k ? { kickoffFrom: k.from } : {}
+    // A Saturday restart wakes into Sunday's late morning; a Sunday one into Monday's run.
+    ...k ? { kickoffFrom: k.from, kickoffNextWake: weekdayOf(iso2) === 6 ? state.settings.weekendWakeTime : state.settings.wakeTime } : {}
   };
 }
 
@@ -7635,7 +7653,7 @@ function resolveTime(ref, settings) {
   const key = match[1];
   const isTime = (v) => typeof v === "string" && HHMM3.test(v);
   const raw = settings[key];
-  const fallback = key === "kickoffFrom" || key === "storiesActive" || key === "apnaOpen" ? void 0 : DEFAULT_SETTINGS[key];
+  const fallback = key === "kickoffFrom" || key === "kickoffNextWake" || key === "storiesActive" || key === "apnaOpen" ? void 0 : DEFAULT_SETTINGS[key];
   const base = isTime(raw) ? raw : isTime(fallback) ? fallback : "00:00";
   return toHHMM(toMinutes(base) + Number(match[2] ?? 0));
 }
@@ -7643,10 +7661,15 @@ function conditionHolds(when, exercise, settings) {
   if (when !== void 0 && typeof when !== "string") return when.every((c) => conditionHolds(c, exercise, settings));
   switch (when) {
     case "kick-long":
-    case "kick-short": {
+    case "kick-short":
+    case "kick-early":
+    case "kick-late": {
       const from = toMinutes(settings.kickoffFrom ?? settings.studyBlock1Start);
-      const long = from + 180 <= toMinutes(settings.dinnerStart);
-      return when === "kick-long" ? long : !long;
+      const late = from >= toMinutes(settings.dinnerStart);
+      const long = !late && from + 180 <= toMinutes(settings.dinnerStart);
+      if (when === "kick-late") return late;
+      if (when === "kick-early") return !late;
+      return when === "kick-long" ? long : !long && !late;
     }
     case void 0:
       return true;
@@ -8295,10 +8318,75 @@ function withDinner(slots, date, walkKm) {
   });
 }
 
+// src/data/places.ts
+var PLACES = [
+  { id: "baner-hill", name: "Baner Hill", kind: "hill", km: 2, best: "Sunrise or the last hour of light", note: "A short climb with the whole city below; the small Tukai Mata temple sits up top. Good for the Saturday run or a quiet hour alone." },
+  { id: "pashan-lake", name: "Pashan Lake", kind: "nature", km: 4, best: "Early morning", note: "Water, trees and birds a few minutes from home. Walk the edge slowly, phone in the pocket." },
+  { id: "someshwar", name: "Someshwar Temple, Pashan", kind: "temple", km: 4, best: "Morning or after sunset", note: "An old Shiva temple by the Ram river. Ten quiet minutes here resets the week." },
+  { id: "sppu", name: "Pune University campus", kind: "nature", km: 5, best: "Morning walk", note: "Old trees and the heritage main building; one of the greenest walks in the city." },
+  { id: "chaturshringi", name: "Chaturshringi Temple", kind: "temple", km: 6, best: "Morning or evening aarti", note: "The hill temple on Senapati Bapat Road; the steps up count as the day\u2019s walk." },
+  { id: "vetal-tekdi", name: "Vetal Tekdi", kind: "hill", km: 7, best: "Sunrise or late afternoon", note: "The biggest hill forest inside the city. An hour of trails, better with a friend." },
+  { id: "balewadi-high-street", name: "Balewadi High Street", kind: "hangout", km: 3, best: "Evening with friends", note: "Caf\xE9s and restaurants in one strip. Pick paneer or egg dishes, skip the dessert and the cold drinks." },
+  { id: "iti-road", name: "ITI Road, Aundh", kind: "hangout", km: 5, best: "Evening with friends", note: "A street of caf\xE9s and food stalls. Walk it end to end and eat one proper meal, not five snacks." },
+  { id: "westend", name: "Westend Mall, Aundh", kind: "hangout", km: 5, best: "Evening with friends", note: "A film or a walk around with friends. Eat before or after at a place with a real protein dish." },
+  { id: "khadakwasla", name: "Khadakwasla Dam", kind: "ride", km: 22, best: "Late afternoon to sunset", note: "An easy ride to the water. Bhutta and tea by the dam with friends; back before dark." },
+  { id: "sinhagad", name: "Sinhagad Fort", kind: "ride", km: 32, best: "Leave by 6 AM", note: "A proper trek with friends for a holiday morning; back by noon and the afternoon block still holds." },
+  { id: "mulshi", name: "Mulshi lake", kind: "ride", km: 38, best: "A holiday morning", note: "Through Pirangut to the lake; quiet roads and wide views. Plan it as the whole morning of a holiday." }
+];
+var SOLO = ["baner-hill", "pashan-lake", "sppu", "someshwar", "vetal-tekdi", "chaturshringi"];
+var EVENING = ["balewadi-high-street", "iti-road", "westend"];
+var LONG = ["khadakwasla", "vetal-tekdi"];
+var LONG_SLOT_MINUTES = 180;
+var placeById = (id) => PLACES.find((p) => p.id === id);
+var pick = (list, n) => placeById(list[n % list.length]);
+function weekIndex(date) {
+  return Math.max(0, Math.floor(daysBetween("2026-11-30", date) / 7));
+}
+function outingFor(date) {
+  const w = weekIndex(date);
+  return { saturdaySolo: pick(SOLO, w * 2), solo: pick(SOLO, w * 2 + 1), friends: pick(EVENING, w), longFriends: pick(LONG, w) };
+}
+
+// src/data/day-labels.ts
+function span2(start, end) {
+  const m = (t2) => Number(t2.slice(0, 2)) * 60 + Number(t2.slice(3, 5));
+  return (m(end) - m(start) + 1440) % 1440;
+}
+var MORNING_IDS = /* @__PURE__ */ new Set(["wake", "sat-wake", "sun-wake"]);
+var SHAKE_IDS = /* @__PURE__ */ new Set(["ready", "sat-breakfast", "sun-breakfast"]);
+var NIGHT_IDS = /* @__PURE__ */ new Set(["block3", "sat-plan", "sun-prep", "k-plan", "k-late-plan"]);
+var FREE_IDS = /* @__PURE__ */ new Set(["sat-free", "sun-free"]);
+function dressSlots(slots, date, s) {
+  const outing = outingFor(date);
+  return withDinner(slots, date, s.walkTargetKm).map((x) => {
+    if (MORNING_IDS.has(x.id)) return { ...x, label: x.label.replace("morning supplement", s.stackMorning || "morning supplement") };
+    if (SHAKE_IDS.has(x.id)) return { ...x, label: x.label.replace("protein shake", s.stackAfterRun || "protein shake") };
+    if (NIGHT_IDS.has(x.id)) return { ...x, label: x.label.replace("Night supplement + warm milk", s.stackNight || "Night supplement + warm milk") };
+    if (FREE_IDS.has(x.id)) {
+      const long = x.start && x.end ? span2(x.start, x.end) >= LONG_SLOT_MINUTES : false;
+      const f = long ? outing.longFriends : outing.friends;
+      return {
+        ...x,
+        label: `${x.label} \xB7 ${f.name}`,
+        note: `With friends: ${f.name}, about ${f.km} km. ${f.note} On your own instead: ${outing.solo.name}. No laptop.`
+      };
+    }
+    if (x.id === "sat-move") {
+      const p = outing.saturdaySolo;
+      return { ...x, label: `${x.label} \xB7 ${p.name}`, note: `${x.note} ${p.name}, about ${p.km} km: ${p.note}` };
+    }
+    if (x.id === "sun-move") {
+      const p = outing.solo;
+      return { ...x, label: `Recovery walk \xB7 ${p.name}`, note: `${p.note} About ${p.km} km from home. ${x.note}` };
+    }
+    return x;
+  });
+}
+
 // src/data/quotes.ts
 var QUOTES = [
   { line: "Day 2 is stasis. Followed by irrelevance. Followed by excruciating, painful decline. Followed by death. And that is why it is always Day 1.", by: "Jeff Bezos", source: "2016 letter to Amazon shareholders" },
-  { line: "Nobody is watching the 5:30 PM block. That is exactly why it counts." },
+  { line: "Nobody is watching the evening block. That is exactly why it counts." },
   { line: "At dawn, when you have trouble getting out of bed, tell yourself: I have to go to work, as a human being.", by: "Marcus Aurelius", source: "Meditations, Book 5 (Hays translation)" },
   { line: "A problem you solved with the solution open is a problem you have read. Close the tab and do it again." },
   { line: "The first principle is that you must not fool yourself, and you are the easiest person to fool.", by: "Richard Feynman", source: "Caltech commencement address, 1974" },
@@ -10457,7 +10545,7 @@ function buildDsaMission(state, ctx) {
 function buildPlan(state, day = currentDay()) {
   const ctx = dayContext(day);
   const gateOpen = gateStatus(state).unlocked;
-  const recall = gateOpen ? null : buildRecall(state, ctx.date);
+  const recall = gateOpen || streamCapacity(state, ctx.date).ai < 100 ? null : buildRecall(state, ctx.date);
   const missions = gateOpen ? nextTaskMissions(state, ctx) : nextFoundationMissions(state, ctx.date, recall?.minutes ?? 0);
   const plannedIds = [
     ...recall ? [recall.id] : [],
@@ -10923,7 +11011,7 @@ function statsFor(state, date) {
     score: dayScore(state, date)
   };
 }
-function priorBest(state, date, pick) {
+function priorBest(state, date, pick2) {
   const dates = /* @__PURE__ */ new Set([
     ...state.dsa.map((a) => a.date),
     ...state.runs.map((r) => r.date),
@@ -10933,7 +11021,7 @@ function priorBest(state, date, pick) {
   let best = 0;
   for (const d of dates) {
     if (d >= date) continue;
-    best = Math.max(best, pick(statsFor(state, d)));
+    best = Math.max(best, pick2(statsFor(state, d)));
   }
   return best;
 }
@@ -11065,7 +11153,9 @@ var TOUGH_LINES = {
     "Clean days stack. One more tonight and the gap to your target gets visibly smaller.",
     "Strong run. Do not celebrate by skipping; celebrate by doing it again tonight.",
     "You are well ahead of the version of you that started on 29 Nov. Stay there.",
-    "Your interviewer will never see these evenings, but you will feel them in the room. Keep going."
+    "Your interviewer will never see these evenings, but you will feel them in the room. Keep going.",
+    "This is what winning looks like up close: boring, daily, done. Do it again tomorrow and it becomes who you are.",
+    "Every box ticked tonight is a question you will answer calmly in an interview. Same again tomorrow."
   ],
   steady: [
     "Half the plan done is half a switch. Close the other half tonight.",
@@ -11084,7 +11174,9 @@ var TOUGH_LINES = {
     "The people you will compete with studied last night. That gap is yours to close, nobody else\u2019s.",
     "You promised yourself a switch. Yesterday you broke that promise. Keep the next one.",
     "Sleeping through 5:30 PM felt good for an hour. Staying stuck feels bad for a year.",
-    "Your friends are moving ahead while you plan to start tomorrow. Start tonight."
+    "Your friends are moving ahead while you plan to start tomorrow. Start tonight.",
+    "You are doing just enough to feel busy and not enough to change anything. That is the most expensive kind of tired.",
+    "Half-days do not get offers. The candidate who beats you finished the whole list."
   ],
   off: [
     "This is what staying stuck looks like: same desk, same salary, same excuses, one more year.",
@@ -11094,7 +11186,10 @@ var TOUGH_LINES = {
     "You wrote this plan yourself. Ignoring it is choosing to stay where you are.",
     "Excuses feel like rest. They are the reason nothing changes.",
     "Your switch date is fixed. Every empty evening makes it less likely, not later.",
-    "Stop scrolling. Open the first task, timer on, twenty-five minutes. That is all tonight asks."
+    "Stop scrolling. Open the first task, timer on, twenty-five minutes. That is all tonight asks.",
+    "Zero is not a bad day, it is a missing one. Every missing day moves you back in the queue for the job you want.",
+    "The job, the phone and the excuses all got your time today. Your future got none.",
+    "You told yourself you want to win. Today, you did not even play."
   ]
 };
 var NO_HISTORY_LINES = [
@@ -11163,23 +11258,48 @@ function realityCheck(state, today, nowMinutes = null) {
   }
   const streak = executionStreak(state, today);
   const pool = avg === null && tone !== "fresh" && tone !== "strong" ? NO_HISTORY_LINES : TOUGH_LINES[tone];
-  const line = pool[dayIndex(today) % pool.length];
+  const line = `${pool[dayIndex(today) % pool.length]}${stakes(state, today, tone, hits, planned)}`;
   const headline = tone === "fresh" ? "No finished day on record yet" : tone === "strong" && streak >= 2 ? `${streak} days in a row at 50% or more` : avg !== null ? `Last ${recent.length === 1 ? "day" : `${recent.length} days`}: ${avg}% of the plan done${yesterdayLine && tone !== "strong" ? ` \xB7 ${yesterdayLine}` : ""}` : "Today is what counts";
   return { tone, line, headline, avg, streak, today: { planned, hits, missed } };
+}
+function stakes(state, today, tone, hits, planned) {
+  const mark = state.settings.twoYearMark;
+  const daysToMark = mark ? daysBetween(today, mark) : null;
+  const c1 = courseProgress(state, Math.max(1, dayForDate(today))).find((c) => c.tier === 1);
+  const left = c1 && c1.status !== "done" ? c1.total - c1.done : null;
+  const parts = [];
+  if (daysToMark !== null && daysToMark > 0) parts.push(`${daysToMark} days to your two-year mark`);
+  if (left !== null) parts.push(`${left} Apna modules left`);
+  if (!parts.length) return "";
+  const facts = parts.join(", ");
+  if (tone === "strong") return planned > 0 && hits >= planned ? ` ${facts}, and today moved them.` : ` ${facts}. Keep closing.`;
+  if (tone === "off" || tone === "slipping") return ` ${facts.charAt(0).toUpperCase()}${facts.slice(1)}. An empty evening spends one of those days for nothing.`;
+  return "";
+}
+
+// src/data/health.ts
+function stackHabits(names) {
+  return [
+    { id: "stack-am", label: names.stackMorning || "Morning supplement", when: "morning" },
+    { id: "stack-run", label: names.stackAfterRun || "Protein shake after the run", when: "morning" },
+    { id: "stack-pm", label: names.stackNight || "Night supplement with warm milk", when: "night" }
+  ];
 }
 
 // src/engine/nudges.ts
 var WINDOW = 15;
-var FIRST_BLOCK_IDS = /* @__PURE__ */ new Set(["block1", "sat-a", "sun-a", "k-a", "k-one"]);
-var CLOSE_IDS = /* @__PURE__ */ new Set(["block3", "sat-plan", "sun-prep", "k-plan"]);
+var FIRST_BLOCK_IDS = /* @__PURE__ */ new Set(["block1", "sat-a", "sun-a", "k-a", "k-one", "k-late"]);
+var WAKE_IDS = /* @__PURE__ */ new Set(["wake", "sat-wake", "sun-wake"]);
+var SHAKE_IDS2 = /* @__PURE__ */ new Set(["ready", "sat-breakfast", "sun-breakfast"]);
+var CLOSE_IDS = /* @__PURE__ */ new Set(["block3", "sat-plan", "sun-prep", "k-plan", "k-late-plan"]);
 function nudgesDue(state, now = /* @__PURE__ */ new Date()) {
   const date = todayISO(now);
   const info = programInfo(state, date);
   if (!info.started || info.upcoming) return [];
   const m = istMinutes(now);
   const clock = m < DAY_START_HOUR * 60 ? m + 1440 : m;
-  const due = (hhmm2) => {
-    const t2 = dayClock(hhmm2);
+  const due = (hhmm3) => {
+    const t2 = dayClock(hhmm3);
     return clock >= t2 && clock < t2 + WINDOW;
   };
   const work = todayWork(state, date);
@@ -11190,6 +11310,9 @@ function nudgesDue(state, now = /* @__PURE__ */ new Date()) {
   const hits = plannedHits(state, date);
   const sofar = planned ? ` \xB7 ${hits} of ${planned} done so far` : "";
   const out = [];
+  const stack = stackHabits(state.settings);
+  const tickedHabits = new Set(state.habits[date] ?? []);
+  const night = stack[2]?.label ?? "Night supplement";
   for (const slot of slots) {
     if (slot.skipped) continue;
     if (slot.kind === "study" && slot.capacity > 0 && slot.study !== "office" && slot.study !== "review" && due(slot.start)) {
@@ -11207,15 +11330,22 @@ function nudgesDue(state, now = /* @__PURE__ */ new Date()) {
     if (slot.kind === "move" && due(slot.start) && !sessionFor(state, date).done) {
       out.push({ id: "run", title: `Run time \xB7 ${formatClock(slot.start)}`, body: `${sessionFor(state, date).session.name}. Shoes on, then log the km.`, url: "/#/fitness" });
     }
+    if (WAKE_IDS.has(slot.id) && due(slot.start) && !tickedHabits.has("stack-am")) {
+      out.push({ id: "stack:am", title: `${stack[0]?.label ?? "Morning supplement"} \xB7 water first`, body: "Then shoes on. Tick it on Fitness so the streak counts.", url: "/#/fitness" });
+    }
+    if (SHAKE_IDS2.has(slot.id) && due(slot.start) && !tickedHabits.has("stack-run")) {
+      out.push({ id: "stack:run", title: `${stack[1]?.label ?? "Protein shake"} now`, body: "Within half an hour of the run, then a protein-first breakfast.", url: "/#/fitness" });
+    }
     if (CLOSE_IDS.has(slot.id) && due(slot.start)) {
       const rc = realityCheck(state, date, clock);
-      out.push({ id: "close", title: planned ? `${hits} of ${planned} done today` : "The day is closing", body: `${rc.line} Log today and write tomorrow\u2019s line.`, url: "/#/home" });
+      const milk = tickedHabits.has("stack-pm") ? "" : `${night}, then `;
+      out.push({ id: "close", title: planned ? `${hits} of ${planned} done today` : "The day is closing", body: `${rc.line} ${milk}log today, write tomorrow\u2019s line and arm the alarm.`, url: "/#/home" });
     }
   }
   return out;
 }
-function addMinutes(hhmm2, n) {
-  const [h, m] = hhmm2.split(":").map(Number);
+function addMinutes(hhmm3, n) {
+  const [h, m] = hhmm3.split(":").map(Number);
   const t2 = ((h ?? 0) * 60 + (m ?? 0) + n) % 1440;
   return `${String(Math.floor(t2 / 60)).padStart(2, "0")}:${String(t2 % 60).padStart(2, "0")}`;
 }
@@ -11283,13 +11413,13 @@ function switchPhases(state, today) {
   const buildFrom = begun < pack ? begun : addDays(pack, -1);
   const applyTo = addDays(mark, APPLY_DAYS - 1);
   const target = TARGET_DATE > applyTo ? TARGET_DATE : addDays(applyTo, 14);
-  const span2 = {
+  const span3 = {
     build: [buildFrom, addDays(pack, -1)],
     package: [pack, addDays(mark, -1)],
     apply: [mark, applyTo],
     interview: [addDays(applyTo, 1), target]
   };
-  return Object.keys(PHASE_COPY).map((id) => ({ id, from: span2[id][0], to: span2[id][1], ...PHASE_COPY[id] }));
+  return Object.keys(PHASE_COPY).map((id) => ({ id, from: span3[id][0], to: span3[id][1], ...PHASE_COPY[id] }));
 }
 function switchPlan(state, today) {
   const phases = switchPhases(state, today);
@@ -11384,9 +11514,19 @@ function designForecast(state, today, courses = courseProgress(state, dayForDate
 // src/engine/alarm.ts
 var RING_WINDOW = 60;
 var alarmMs = (a) => Date.parse(`${a.date}T${a.time}:00+05:30`);
-function occurrences(times, now, extra) {
+function weekendShift(settings) {
+  if (!settings.wakeTime || !settings.weekendWakeTime) return 0;
+  return Math.max(0, toMinutes(settings.weekendWakeTime) - toMinutes(settings.wakeTime));
+}
+var hhmm2 = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+function alarmTimesOn(settings, date) {
+  const shift = isWeekend(date) ? weekendShift(settings) : 0;
+  const times = settings.alarmTimes.map((t2) => shift && toMinutes(t2) < 12 * 60 ? hhmm2(Math.min(toMinutes(t2) + shift, 12 * 60 - 1)) : t2);
+  return [...new Set(times)].sort();
+}
+function occurrences(settings, now, extra) {
   const today = istDateISO(now);
-  const daily = [addDays(today, -1), today, addDays(today, 1)].flatMap((date) => [...times].sort().map((time) => ({ date, time })));
+  const daily = [addDays(today, -1), today, addDays(today, 1)].flatMap((date) => alarmTimesOn(settings, date).map((time) => ({ date, time })));
   return [...daily, ...extra].sort((a, b) => alarmMs(a) - alarmMs(b));
 }
 function handled(a, wake) {
@@ -11399,7 +11539,7 @@ function handled(a, wake) {
 }
 function dueAlarm(settings, wake, now = /* @__PURE__ */ new Date(), extra = []) {
   const ms = now.getTime();
-  const ringing = occurrences(settings.alarmTimes, now, extra).filter((a) => {
+  const ringing = occurrences(settings, now, extra).filter((a) => {
     const at = alarmMs(a);
     return at <= ms && ms <= at + RING_WINDOW * 6e4 && !handled(a, wake);
   });
@@ -11407,11 +11547,11 @@ function dueAlarm(settings, wake, now = /* @__PURE__ */ new Date(), extra = []) 
 }
 function nextAlarm(settings, wake, now = /* @__PURE__ */ new Date(), extra = []) {
   const ms = now.getTime();
-  return occurrences(settings.alarmTimes, now, extra).find((a) => alarmMs(a) > ms && !handled(a, wake)) ?? null;
+  return occurrences(settings, now, extra).find((a) => alarmMs(a) > ms && !handled(a, wake)) ?? null;
 }
 function upcomingAlarms(settings, wake, now = /* @__PURE__ */ new Date(), extra = []) {
   const ms = now.getTime();
-  return occurrences(settings.alarmTimes, now, extra).filter((a) => alarmMs(a) > ms && alarmMs(a) - ms <= 36 * 36e5 && !handled(a, wake));
+  return occurrences(settings, now, extra).filter((a) => alarmMs(a) > ms && alarmMs(a) - ms <= 36 * 36e5 && !handled(a, wake));
 }
 var minutesUntil = (alarm, now = /* @__PURE__ */ new Date()) => Math.max(0, Math.ceil((alarmMs(alarm) - now.getTime()) / 6e4));
 function alarmIn(minutes, now = /* @__PURE__ */ new Date()) {
@@ -11609,6 +11749,7 @@ export {
   FAT_LOSS_NOTE,
   FOUNDATION_SUBJECTS,
   ONE_OFFS,
+  PLACES,
   PREP_WINDOW_DAYS,
   PROTEIN_DINNERS,
   RING_WINDOW,
@@ -11622,6 +11763,7 @@ export {
   activityWeek,
   addDays,
   alarmIn,
+  alarmTimesOn,
   amazonItem,
   amazonLoggedOn,
   amazonSlotItems,
@@ -11653,6 +11795,7 @@ export {
   designForecast,
   designTopic,
   dinnerFor,
+  dressSlots,
   dsaStreak,
   dsaTotals,
   dueAlarm,
@@ -11679,6 +11822,7 @@ export {
   isStaleEpoch,
   istClock,
   istMinutes,
+  kickoffFor,
   lcUrl,
   lectureActive,
   lectureMinutes,
@@ -11692,6 +11836,7 @@ export {
   nextAlarm,
   nudgesDue,
   openApnaModules,
+  outingFor,
   parseState,
   pauseFocus,
   pendingOneOffs,
@@ -11745,5 +11890,6 @@ export {
   walkStreak,
   weekdayOf,
   weekdaySleepHours,
+  weekendShift,
   withDinner
 };

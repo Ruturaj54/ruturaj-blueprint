@@ -8,7 +8,7 @@ import { slotAt, nextSlot, formatHM, formatClock, formatClockRange, blockMinutes
 import { scheduleFor } from '@/engine/day-plan';
 import { openDayEditor } from '@/components/plan/planEvents';
 import { DAY_TYPE_LABEL } from '@/data/routine';
-import { withDinner } from '@/data/meals';
+import { dressSlots } from '@/data/day-labels';
 
 /** A dot with a ring that keeps breathing outward: this card is live. */
 function LiveDot({ reduce }: { reduce: boolean }) {
@@ -38,7 +38,7 @@ export function NowCard({ items, date, onOpen, onFocus }: { items: SlotItem[]; d
   const reduce = useReducedMotion();
   const clock = useClock();
   const schedule = scheduleFor(state, date, items);
-  const slots = withDinner(schedule.slots, date, state.settings.walkTargetKm);
+  const slots = dressSlots(schedule.slots, date, state.settings);
   const now = slotAt(slots, clock);
   const next = nextSlot(slots, clock) ?? slots[0] ?? null;
   const completed = new Set(state.days[date]?.completed ?? []);

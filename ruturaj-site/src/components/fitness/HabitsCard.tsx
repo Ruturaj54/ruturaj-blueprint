@@ -3,7 +3,8 @@ import { useAppState, useUpdateState } from '@/hooks/useAppState';
 import { Card, SectionTitle, Chip } from '@/components/ui/primitives';
 import { TaskCheckbox } from '@/components/ui/controls';
 import { todayISO, addDays } from '@/engine/dates';
-import { DAILY_HABITS } from '@/data/health';
+import { DAILY_HABITS, stackHabits } from '@/data/health';
+import { StackNames } from './StackNames';
 
 const WHEN_LABEL = { morning: 'Morning', day: 'All day', night: 'Night' } as const;
 
@@ -18,14 +19,15 @@ function lowSugarStreak(habits: Record<string, string[]>, today: string): number
   return streak;
 }
 
-/** The two daily habits, ticked for today, with the low-sugar streak. */
+/** The daily stack and the two food habits, ticked for today, with the low-sugar streak. */
 export function HabitsCard() {
   const state = useAppState();
   const update = useUpdateState();
   const today = todayISO();
   const done = new Set(state.habits[today] ?? []);
   const streak = lowSugarStreak(state.habits, today);
-  const ticked = DAILY_HABITS.filter((h) => done.has(h.id)).length;
+  const habits = [...stackHabits(state.settings), ...DAILY_HABITS];
+  const ticked = habits.filter((h) => done.has(h.id)).length;
 
   const toggle = (id: string, next: boolean) =>
     update((draft) => {
@@ -40,7 +42,7 @@ export function HabitsCard() {
       <SectionTitle
         action={
           <span className="tnum text-[11px] text-faint">
-            {ticked} of {DAILY_HABITS.length}
+            {ticked} of {habits.length}
           </span>
         }
       >
@@ -50,7 +52,7 @@ export function HabitsCard() {
         </span>
       </SectionTitle>
       <Card className="p-1.5">
-        {DAILY_HABITS.map((h) => (
+        {habits.map((h) => (
           <TaskCheckbox
             key={h.id}
             checked={done.has(h.id)}
@@ -66,6 +68,7 @@ export function HabitsCard() {
             <span>No low-sugar streak yet. It starts the first day you tick it.</span>
           )}
         </div>
+        <StackNames />
       </Card>
     </section>
   );

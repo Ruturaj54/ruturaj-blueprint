@@ -10,21 +10,26 @@ import { RefreshCw } from 'lucide-react';
 import { screenIn } from '@/lib/motion';
 import { LEGACY_ROUTES } from '@/nav';
 import { MyDay } from '@/screens/MyDay';
-import { Roadmap } from '@/screens/Roadmap';
-import { Sheets } from '@/screens/Sheets';
-import { Fitness } from '@/screens/Fitness';
 import { Focus } from '@/screens/Focus';
 import { AlarmOverlay } from '@/components/alarm/AlarmOverlay';
 import { useStudyBell } from '@/hooks/useStudyBell';
 import { useOneOffs } from '@/hooks/useOneOffs';
 
-// The screens he opens least load on their own, fetched in the background
-// right after the first paint so opening one later is still instant.
+// My Day and Focus come with the first load; every other screen loads on its
+// own (5 Dec 2026: Roadmap, Sheets and Fitness too, for a lighter first open),
+// fetched in the background right after the first paint so opening one later
+// is still instant.
+const loadRoadmap = () => import('@/screens/Roadmap').then((m) => ({ default: m.Roadmap }));
+const loadSheets = () => import('@/screens/Sheets').then((m) => ({ default: m.Sheets }));
+const loadFitness = () => import('@/screens/Fitness').then((m) => ({ default: m.Fitness }));
 const loadAmazon = () => import('@/screens/Amazon').then((m) => ({ default: m.Amazon }));
 const loadProjects = () => import('@/screens/Projects').then((m) => ({ default: m.Projects }));
 const loadProgress = () => import('@/screens/Progress').then((m) => ({ default: m.Progress }));
 const loadSettings = () => import('@/screens/Settings').then((m) => ({ default: m.Settings }));
 const loadAlarm = () => import('@/screens/Alarm').then((m) => ({ default: m.Alarm }));
+const Roadmap = lazy(loadRoadmap);
+const Sheets = lazy(loadSheets);
+const Fitness = lazy(loadFitness);
 const Amazon = lazy(loadAmazon);
 const Projects = lazy(loadProjects);
 const Progress = lazy(loadProgress);
@@ -82,7 +87,7 @@ export function App() {
 
   // Warm the lazy screens once the first screen is up.
   useEffect(() => {
-    const warm = () => void Promise.all([loadSettings(), loadProgress(), loadProjects(), loadAmazon(), loadAlarm()]);
+    const warm = () => void Promise.all([loadRoadmap(), loadSheets(), loadFitness(), loadAlarm(), loadSettings(), loadProgress(), loadProjects(), loadAmazon()]);
     const w = window as Window & { requestIdleCallback?: (cb: () => void) => number };
     if (w.requestIdleCallback) w.requestIdleCallback(warm);
     else setTimeout(warm, 1200);

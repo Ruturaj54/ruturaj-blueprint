@@ -11,7 +11,7 @@ import { blockMinutes, formatHM, formatClock } from '@/engine/schedule';
 import { slotsFor, usualSlotsFor } from '@/engine/day-plan';
 import { todayWork } from '@/engine/today-items';
 import { boundaryOk, boundaryRange, canSkip, dayEditFor, moveItem, resetDay, setBlockStart, setSkipped } from '@/engine/day-edit';
-import { withDinner } from '@/data/meals';
+import { dressSlots } from '@/data/day-labels';
 import { KIND_ICON } from './kindIcons';
 import { useDayEditorRequests } from './planEvents';
 import { EveningShift, BusyEditor } from './DayExtras';
@@ -70,7 +70,7 @@ function EditorBody({ date }: { date: string }) {
   const update = useUpdateState();
   const reduce = useReducedMotion();
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const slots = withDinner(slotsFor(state, date), date, state.settings.walkTargetKm);
+  const slots = dressSlots(slotsFor(state, date), date, state.settings);
   const usual = new Map(usualSlotsFor(state, date).map((s) => [s.id, s.start]));
   const deferred = todayWork(state, date).deferred;
 

@@ -38,7 +38,8 @@ export const APNA_SUBJECTS: readonly FoundationSubject[] = [
       { ...part(6, 'Python Fundamentals Part 3'), proof: 'watch' },
       { ...part(7, 'Python Fundamentals Part 4'), proof: 'watch' },
       { ...part(8, 'Python Fundamentals Part 5'), proof: 'watch' },
-      { ...part(9, 'Installation', 30), proof: 'watch' },
+      // Optional since 5 Dec 2026: Python is already installed and used daily at work.
+      { ...part(9, 'Installation', 30), proof: 'watch', mandatory: false },
     ],
   },
   {
@@ -105,7 +106,8 @@ export const APNA_SUBJECTS: readonly FoundationSubject[] = [
     track: 'devops',
     blurb: 'Mostly familiar ground. Quick to clear.',
     milestones: [
-      { ...part(37, 'Terminal', 60), proof: 'watch' },
+      // Optional since 5 Dec 2026: he lives in the terminal at work; Git & GitHub stays.
+      { ...part(37, 'Terminal', 60), proof: 'watch', mandatory: false },
       { ...part(38, 'Git & GitHub'), proof: 'implement' },
     ],
   },

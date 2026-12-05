@@ -9,7 +9,7 @@ import { formatHM, formatClockRange } from '@/engine/schedule';
 import { scheduleFor } from '@/engine/day-plan';
 import { todayWork } from '@/engine/today-items';
 import { canTarget, moveItem, TOMORROW } from '@/engine/day-edit';
-import { withDinner } from '@/data/meals';
+import { dressSlots } from '@/data/day-labels';
 import { KIND_ICON } from './kindIcons';
 import { useMoveRequests, type MoveRequest } from './planEvents';
 
@@ -41,7 +41,7 @@ function Targets({ req, onDone }: { req: MoveRequest; onDone: () => void }) {
   const { date, item } = req;
   const work = todayWork(state, date);
   const schedule = scheduleFor(state, date, work.items);
-  const slots = withDinner(schedule.slots, date, state.settings.walkTargetKm);
+  const slots = dressSlots(schedule.slots, date, state.settings);
   const current = slots.find((s) => s.items.some((i) => i.id === item.id))?.id ?? null;
   const pinnedTo = state.dayEdits[date]?.moves?.[item.id] ?? null;
   const targets = slots.filter(canTarget);

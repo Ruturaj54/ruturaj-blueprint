@@ -29,7 +29,15 @@ export function RealityCard({ date }: { date: string }) {
   return (
     <Card tone={s.card}>
       <p className={`flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-[0.12em] ${s.text}`}>
-        <s.Icon size={14} /> {s.label}
+        {/* A slow beat on the icon: a warning when the days are slipping, a flicker when they are being won. */}
+        <motion.span
+          className="inline-flex"
+          animate={reduce || rc.tone === 'steady' || rc.tone === 'fresh' ? undefined : { scale: rc.tone === 'strong' ? [1, 1.12, 1] : [1, 1.2, 1] }}
+          transition={{ duration: rc.tone === 'strong' ? 1.6 : 1.1, repeat: Infinity, ease: 'easeInOut' }}
+        >
+          <s.Icon size={14} />
+        </motion.span>
+        {s.label}
       </p>
       <motion.p
         key={rc.line}
@@ -45,6 +53,16 @@ export function RealityCard({ date }: { date: string }) {
         {rc.today.planned > 0 && ` · today ${rc.today.hits} of ${rc.today.planned}`}
         {rc.today.missed > 0 && `, ${rc.today.missed} marked not done`}
       </p>
+      {rc.today.planned > 0 && (
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-fg/10" aria-hidden>
+          <motion.div
+            className={`h-full rounded-full ${rc.tone === 'strong' ? 'bg-success' : rc.tone === 'off' ? 'bg-danger' : rc.tone === 'slipping' ? 'bg-warn' : 'bg-accent'}`}
+            initial={reduce ? false : { width: 0 }}
+            animate={{ width: `${Math.round((100 * rc.today.hits) / rc.today.planned)}%` }}
+            transition={softSpring}
+          />
+        </div>
+      )}
     </Card>
   );
 }
